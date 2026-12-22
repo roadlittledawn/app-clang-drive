@@ -2,7 +2,7 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import { MongoClient, type Db } from "mongodb";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { AuthContext } from "../auth/context.js";
-import { UsersRepository } from "./repository.js";
+import { UsersRepository, type UserDoc } from "./repository.js";
 
 const auth: AuthContext = {
   userId: "u1",
@@ -60,5 +60,34 @@ describe("UsersRepository", () => {
     now = new Date("2026-01-01T00:30:00Z");
     await repo.recordSeen({ ...auth, roles: ["admin"] });
     expect((await repo.findById("u1"))?.roles).toEqual(["user"]);
+  });
+
+  describe("search", () => {
+    beforeEach(async () => {
+      const now = new Date();
+      await db.collection<UserDoc>("users").insertMany([
+        { _id: "u1", email: "clinton@example.com", name: "Clinton Langosch", roles: [], firstSeenAt: now, lastSeenAt: now },
+        { _id: "u2", email: "mom@example.com", name: "Mom", roles: [], firstSeenAt: now, lastSeenAt: now },
+        { _id: "u3", email: "dad.l@example.com", name: "dad", roles: [], firstSeenAt: now, lastSeenAt: now },
+        { _id: "u4", email: "a+b@example.com", name: null, roles: [], firstSeenAt: now, lastSeenAt: now },
+      ]);
+    });
+    const ids = async (q?: string) => (await new UsersRepository(async () => db).search(q)).map((u) => u._id);
+
+    it("matches name or email anywhere, ignoring case, sorted by name", async () => {
+      expect(await ids("LANG")).toEqual(["u1"]);
+      expect(await ids("mom@")).toEqual(["u2"]);
+      expect(await ids("example")).toEqual(["u4", "u1", "u3", "u2"]);
+    });
+
+    it("treats regex characters literally", async () => {
+      expect(await ids("a+b")).toEqual(["u4"]);
+      expect(await ids(".*")).toEqual([]);
+    });
+
+    it("lists everyone without a query, up to the limit", async () => {
+      expect(await ids()).toHaveLength(4);
+      expect(await new UsersRepository(async () => db).search(undefined, 2)).toHaveLength(2);
+    });
   });
 });

@@ -24,6 +24,9 @@ jobs:
           cache: npm
 
       - run: npm ci
+      # api/schema.graphql is checked by an API test; the web types generated from it must match too.
+      - name: Generated GraphQL types are current
+        run: npm run codegen -w web && git diff --exit-code -- web/src/gql
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test

@@ -62,22 +62,22 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 ## Milestone B: Drives, folders and the app shell
 
-- [ ] **7. feat(api): access core and personal drives**
+- [x] **7. feat(api): access core and personal drives**
   - Covers: N1, R4
   - Change: `effectiveRole` and the action matrix; the `drives` collection; personal drive auto-created on the first request; `drives` and `drive` queries.
   - Verify: an exhaustive table test of role × action; a test that a personal drive is created exactly once under concurrent first requests.
 
-- [ ] **8. feat(api): shared drives, membership, pending members and the last-manager rule**
+- [x] **8. feat(api): shared drives, membership, pending members and the last-manager rule**
   - Covers: R5, R6, R7, R8, R10, R11
   - Change: `createSharedDrive`, `renameDrive`, `setMember` (by userId or email → pending); pending members resolved at first sign-in; the conditional update for the last-manager rule; the admin override.
   - Verify: integration tests: the creator becomes manager; the last manager can't leave, be removed or be demoted; an admin can promote; a pending member resolves on sign-in; a non-manager is forbidden.
 
-- [ ] **9. feat(api): folders and listing with sorting and pagination**
+- [x] **9. feat(api): folders and listing with sorting and pagination**
   - Covers: R12, R13, R14
   - Change: the `items` collection and indexes; `createFolder` (name conflicts, ancestors, pathText); the `folder` query with sort and cursor.
   - Verify: integration tests for nesting, conflicts, sort orders, pagination and access denied.
 
-- [ ] **10. feat(web): design tokens and app shell**
+- [x] **10. feat(web): design tokens and app shell**
   - Covers: R38, N7, N8
   - Change:
     - OKLCH tokens (light/dark), type pair, spacing scale (frontend-design skill)
@@ -86,12 +86,12 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - GraphQL client and codegen
   - Verify: component tests for the rail rendering the user's drives. Manual: look over desktop, phone width and dark mode.
 
-- [ ] **11. feat(web): browse folders with breadcrumbs, list/grid, sorting and new folder**
+- [x] **11. feat(web): browse folders with breadcrumbs, list/grid, sorting and new folder**
   - Covers: R12, R13, R14
   - Change: folder route, breadcrumbs, list and grid views, sort control, "New folder", keyboard navigation, empty states.
   - Verify: component tests for sort and keyboard navigation. Manual: create nested folders and browse.
 
-- [ ] **12. feat(web): shared drive creation and member management panel**
+- [x] **12. feat(web): shared drive creation and member management panel**
   - Covers: R5, R6, R7, R8, R10, R11
   - Change: "New shared drive"; side panel with members, roles and pending invites; last-manager message; rename.
   - Verify: component tests for the last-manager message. Manual: create a "Family" drive and add a member by email.
@@ -148,7 +148,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 - [ ] **21. feat(api): share with users, pending email shares, and Shared with me**
   - Covers: R3, R28, R29, R30, R31, R35, N1
-  - Change: `shares` collection; `share` mutation (owner/manager only); pending shares resolved at sign-in; share role in `effectiveRole` (ancestors); `sharedWithMe` and `users` queries.
+  - Change: `shares` collection; `share` mutation (owner/manager only); pending shares resolved at sign-in; share role in `effectiveRole` (ancestors); the `sharedWithMe` query (the `users` picker query already exists, from task 12). Load share grants in `access/resolve.ts` (`roleOn`), which every item resolver already calls. For a user with no drive role, trim `Item.path` and `FolderPage` breadcrumbs to start at the shared root, so folder names above it don't leak (R35).
   - Verify: integration tests: folder share covers new children; revoke; an editor can't re-share; no leaks in listings or search for unshared siblings.
 
 - [ ] **22. feat(web): share panel and Shared with me view**

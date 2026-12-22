@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { browserDeps, gql, NoAccessError, type GqlDeps } from "./graphql";
+import { ApiError, browserDeps, gql, NoAccessError, type GqlDeps } from "./graphql";
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
@@ -41,8 +41,11 @@ describe("gql", () => {
     expect(d.refresh).not.toHaveBeenCalled();
   });
 
-  it("throws the first GraphQL error", async () => {
-    await expect(gql("{ ok }", undefined, deps([json(200, { errors: [{ message: "nope" }] })]))).rejects.toThrow("nope");
+  it("throws the first GraphQL error with its code and reason", async () => {
+    const body = { errors: [{ message: "nope", extensions: { code: "CONFLICT", reason: "NAME_TAKEN" } }] };
+    const err = await gql("{ ok }", undefined, deps([json(200, body)])).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ message: "nope", code: "CONFLICT", reason: "NAME_TAKEN" });
   });
 });
 

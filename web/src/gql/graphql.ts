@@ -1,0 +1,335 @@
+/* eslint-disable */
+/** Internal type. DO NOT USE DIRECTLY. */
+type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
+/** Internal type. DO NOT USE DIRECTLY. */
+export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
+export type DriveKind =
+  | 'PERSONAL'
+  | 'SHARED';
+
+export type DriveRole =
+  | 'EDITOR'
+  | 'MANAGER'
+  | 'VIEWER';
+
+export type ItemKind =
+  | 'FILE'
+  | 'FOLDER';
+
+/** Exactly one of userId (someone from the users list) or email. */
+export type PrincipalInput = {
+  email?: string | null | undefined;
+  userId?: string | number | null | undefined;
+};
+
+export type Role =
+  | 'EDITOR'
+  | 'MANAGER'
+  | 'NONE'
+  | 'OWNER'
+  | 'VIEWER';
+
+export type SortDirection =
+  | 'ASC'
+  | 'DESC';
+
+export type SortField =
+  | 'MODIFIED'
+  | 'NAME'
+  | 'SIZE'
+  | 'TYPE';
+
+export type SortInput = {
+  direction?: SortDirection;
+  field?: SortField;
+};
+
+export type DrivesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type DrivesQuery = { drives: Array<{ id: string, kind: DriveKind, name: string, myRole: Role, members: Array<{ person: { id: string, name: string | null, email: string } }> }> };
+
+export type MeQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type MeQuery = { me: { id: string, email: string, name: string | null, isAdmin: boolean } };
+
+export type FolderQueryVariables = Exact<{
+  driveId: string | number;
+  id?: string | number | null | undefined;
+  sort?: SortInput | null | undefined;
+  after?: string | null | undefined;
+}>;
+
+
+export type FolderQuery = { folder: { myRole: Role, nextCursor: string | null, drive: { id: string, name: string, kind: DriveKind }, folder: { id: string, name: string, path: Array<{ id: string, name: string }> } | null, items: Array<{ id: string, kind: ItemKind, name: string, size: number | null, category: string | null, ext: string | null, modifiedAt: string, uploaderName: string }> } };
+
+export type CreateFolderMutationVariables = Exact<{
+  driveId: string | number;
+  parentId?: string | number | null | undefined;
+  name: string;
+}>;
+
+
+export type CreateFolderMutation = { createFolder: { id: string, name: string } };
+
+export type DriveDetailsQueryVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type DriveDetailsQuery = { drive: { id: string, kind: DriveKind, name: string, myRole: Role, members: Array<{ role: DriveRole, addedAt: string, person: { id: string, name: string | null, email: string } }>, pendingMembers: Array<{ email: string, role: DriveRole, addedAt: string }> } | null };
+
+export type DriveDetailsFragment = { id: string, kind: DriveKind, name: string, myRole: Role, members: Array<{ role: DriveRole, addedAt: string, person: { id: string, name: string | null, email: string } }>, pendingMembers: Array<{ email: string, role: DriveRole, addedAt: string }> };
+
+export type UsersQueryVariables = Exact<{
+  q?: string | null | undefined;
+}>;
+
+
+export type UsersQuery = { users: Array<{ id: string, name: string | null, email: string }> };
+
+export type CreateSharedDriveMutationVariables = Exact<{
+  name: string;
+}>;
+
+
+export type CreateSharedDriveMutation = { createSharedDrive: { id: string, kind: DriveKind, name: string, myRole: Role, members: Array<{ role: DriveRole, addedAt: string, person: { id: string, name: string | null, email: string } }>, pendingMembers: Array<{ email: string, role: DriveRole, addedAt: string }> } };
+
+export type RenameDriveMutationVariables = Exact<{
+  id: string | number;
+  name: string;
+}>;
+
+
+export type RenameDriveMutation = { renameDrive: { id: string, kind: DriveKind, name: string, myRole: Role, members: Array<{ role: DriveRole, addedAt: string, person: { id: string, name: string | null, email: string } }>, pendingMembers: Array<{ email: string, role: DriveRole, addedAt: string }> } };
+
+export type SetMemberMutationVariables = Exact<{
+  driveId: string | number;
+  user: PrincipalInput;
+  role?: DriveRole | null | undefined;
+}>;
+
+
+export type SetMemberMutation = { setMember: { id: string, kind: DriveKind, name: string, myRole: Role, members: Array<{ role: DriveRole, addedAt: string, person: { id: string, name: string | null, email: string } }>, pendingMembers: Array<{ email: string, role: DriveRole, addedAt: string }> } };
+
+export class TypedDocumentString<TResult, TVariables>
+  extends String
+  implements DocumentTypeDecoration<TResult, TVariables>
+{
+  __apiType?: NonNullable<DocumentTypeDecoration<TResult, TVariables>['__apiType']>;
+  private value: string;
+  public __meta__?: Record<string, any> | undefined;
+
+  constructor(value: string, __meta__?: Record<string, any> | undefined) {
+    super(value);
+    this.value = value;
+    this.__meta__ = __meta__;
+  }
+
+  override toString(): string & DocumentTypeDecoration<TResult, TVariables> {
+    return this.value;
+  }
+}
+export const DriveDetailsFragmentDoc = new TypedDocumentString(`
+    fragment DriveDetails on Drive {
+  id
+  kind
+  name
+  myRole
+  members {
+    person {
+      id
+      name
+      email
+    }
+    role
+    addedAt
+  }
+  pendingMembers {
+    email
+    role
+    addedAt
+  }
+}
+    `, {"fragmentName":"DriveDetails"}) as unknown as TypedDocumentString<DriveDetailsFragment, unknown>;
+export const DrivesDocument = new TypedDocumentString(`
+    query Drives {
+  drives {
+    id
+    kind
+    name
+    myRole
+    members {
+      person {
+        id
+        name
+        email
+      }
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<DrivesQuery, DrivesQueryVariables>;
+export const MeDocument = new TypedDocumentString(`
+    query Me {
+  me {
+    id
+    email
+    name
+    isAdmin
+  }
+}
+    `) as unknown as TypedDocumentString<MeQuery, MeQueryVariables>;
+export const FolderDocument = new TypedDocumentString(`
+    query Folder($driveId: ID!, $id: ID, $sort: SortInput, $after: String) {
+  folder(driveId: $driveId, id: $id, sort: $sort, after: $after) {
+    myRole
+    drive {
+      id
+      name
+      kind
+    }
+    folder {
+      id
+      name
+      path {
+        id
+        name
+      }
+    }
+    items {
+      id
+      kind
+      name
+      size
+      category
+      ext
+      modifiedAt
+      uploaderName
+    }
+    nextCursor
+  }
+}
+    `) as unknown as TypedDocumentString<FolderQuery, FolderQueryVariables>;
+export const CreateFolderDocument = new TypedDocumentString(`
+    mutation CreateFolder($driveId: ID!, $parentId: ID, $name: String!) {
+  createFolder(driveId: $driveId, parentId: $parentId, name: $name) {
+    id
+    name
+  }
+}
+    `) as unknown as TypedDocumentString<CreateFolderMutation, CreateFolderMutationVariables>;
+export const DriveDetailsDocument = new TypedDocumentString(`
+    query DriveDetails($id: ID!) {
+  drive(id: $id) {
+    ...DriveDetails
+  }
+}
+    fragment DriveDetails on Drive {
+  id
+  kind
+  name
+  myRole
+  members {
+    person {
+      id
+      name
+      email
+    }
+    role
+    addedAt
+  }
+  pendingMembers {
+    email
+    role
+    addedAt
+  }
+}`) as unknown as TypedDocumentString<DriveDetailsQuery, DriveDetailsQueryVariables>;
+export const UsersDocument = new TypedDocumentString(`
+    query Users($q: String) {
+  users(q: $q) {
+    id
+    name
+    email
+  }
+}
+    `) as unknown as TypedDocumentString<UsersQuery, UsersQueryVariables>;
+export const CreateSharedDriveDocument = new TypedDocumentString(`
+    mutation CreateSharedDrive($name: String!) {
+  createSharedDrive(name: $name) {
+    ...DriveDetails
+  }
+}
+    fragment DriveDetails on Drive {
+  id
+  kind
+  name
+  myRole
+  members {
+    person {
+      id
+      name
+      email
+    }
+    role
+    addedAt
+  }
+  pendingMembers {
+    email
+    role
+    addedAt
+  }
+}`) as unknown as TypedDocumentString<CreateSharedDriveMutation, CreateSharedDriveMutationVariables>;
+export const RenameDriveDocument = new TypedDocumentString(`
+    mutation RenameDrive($id: ID!, $name: String!) {
+  renameDrive(id: $id, name: $name) {
+    ...DriveDetails
+  }
+}
+    fragment DriveDetails on Drive {
+  id
+  kind
+  name
+  myRole
+  members {
+    person {
+      id
+      name
+      email
+    }
+    role
+    addedAt
+  }
+  pendingMembers {
+    email
+    role
+    addedAt
+  }
+}`) as unknown as TypedDocumentString<RenameDriveMutation, RenameDriveMutationVariables>;
+export const SetMemberDocument = new TypedDocumentString(`
+    mutation SetMember($driveId: ID!, $user: PrincipalInput!, $role: DriveRole) {
+  setMember(driveId: $driveId, user: $user, role: $role) {
+    ...DriveDetails
+  }
+}
+    fragment DriveDetails on Drive {
+  id
+  kind
+  name
+  myRole
+  members {
+    person {
+      id
+      name
+      email
+    }
+    role
+    addedAt
+  }
+  pendingMembers {
+    email
+    role
+    addedAt
+  }
+}`) as unknown as TypedDocumentString<SetMemberMutation, SetMemberMutationVariables>;

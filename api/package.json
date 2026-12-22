@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@fastify/aws-lambda": "^6.4.2",
+    "@fastify/cors": "^11.4.3",
     "fastify": "^5.12.10",
     "graphql": "^17.1.0",
     "mercurius": "^16.14.3"

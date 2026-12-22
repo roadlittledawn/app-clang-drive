@@ -24,7 +24,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - committed `samconfig.toml` template; `samconfig.local.toml` gitignored
   - Verify: the workflow's smoke step. Manual: you create the OIDC deploy role and the DNS records; `curl https://api.drive.clintonlangosch.com/health` returns ok.
 
-- [ ] **3. feat(web): deploy the web app to Netlify at drive.clintonlangosch.com, calling the api cross-origin** 🧑
+- [x] **3. feat(web): deploy the web app to Netlify at drive.clintonlangosch.com, calling the api cross-origin** 🧑
   - Covers: (foundation)
   - Change:
     - `netlify.toml`

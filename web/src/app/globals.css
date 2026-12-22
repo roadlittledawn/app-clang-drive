@@ -80,6 +80,19 @@ body {
   }
 }
 
+/*
+ * Everything clickable shows the pointer. Tailwind 4 resets buttons to the default arrow; restore
+ * the pointer for every interactive control, and show "not allowed" when one is disabled.
+ */
+@layer base {
+  :where(button, [role="button"], select, summary, label[for], input[type="checkbox"], input[type="radio"], input[type="file"]):not(:disabled, [aria-disabled="true"]) {
+    cursor: pointer;
+  }
+  :where(button, [role="button"], select, input):is(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+}
+
 /* One focus style everywhere: an ink-blue ring that clears the element. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--color-accent);

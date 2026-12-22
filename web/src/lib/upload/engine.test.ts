@@ -1,16 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { FileUpload, PART_CONCURRENCY, TransferError, type Ticket, type Transport, type UploadApi } from "./engine";
+import { ApiError } from "@/lib/api/graphql";
+import { describeError, FileUpload, isTransient, PART_CONCURRENCY, TransferError, type Ticket, type Transport, type UploadApi } from "./engine";
 
 const MB = 1024 * 1024;
 const PART = 16 * MB;
 const target = { driveId: "d1", parentId: null };
 const instant: (ms: number, signal: AbortSignal) => Promise<void> = () => Promise.resolve();
 
-class ApiError extends Error {
-  constructor(message: string, readonly code: string, readonly reason?: string) {
-    super(message);
-  }
-}
 
 /** A sized File without allocating its bytes. */
 function fakeFile(name: string, size: number, type = "application/octet-stream"): File {
@@ -236,5 +232,35 @@ describe("FileUpload", () => {
     await expect(run).rejects.toMatchObject({ name: "AbortError" });
     expect(f.aborted).toEqual(["item1"]);
     expect(f.completed).toEqual([]);
+  });
+
+  it("sends the API only its input fields, whatever else the target carries", async () => {
+    const f = fakes(5 * MB);
+    const withExtras = { driveId: "d1", parentId: "f1", folderName: "Letters" };
+    await new FileUpload(fakeFile("a.pdf", 5 * MB, "application/pdf"), withExtras, { ...f, sleep: instant }).run();
+    expect(f.api.begin).toHaveBeenCalledWith({ driveId: "d1", parentId: "f1", name: "a.pdf", size: 5 * MB, mimeType: "application/pdf" });
+  });
+
+  it("fails at once with the API's message when it rejects a request, even without a code", async () => {
+    const f = fakes(5 * MB);
+    f.api.begin = vi.fn().mockRejectedValue(new ApiError("Graphql validation error"));
+    const sleep = vi.fn(instant);
+    const err = await new FileUpload(fakeFile("a.bin", 5 * MB), target, { ...f, sleep }).run().catch((e: unknown) => e);
+    expect(f.api.begin).toHaveBeenCalledTimes(1);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(describeError(err)).toBe("Graphql validation error");
+  });
+});
+
+describe("isTransient", () => {
+  it("retries the network and an unreachable API, nothing the API decided", () => {
+    expect(isTransient(new TypeError("Failed to fetch"))).toBe(true);
+    expect(isTransient(new Error("API request failed (502)"))).toBe(true);
+    expect(isTransient(new Error("API request failed (400)"))).toBe(false);
+    expect(isTransient(new ApiError("nope"))).toBe(false);
+    expect(isTransient(new ApiError("nope", "FORBIDDEN"))).toBe(false);
+    expect(isTransient(new Error("Signed out"))).toBe(false);
+    expect(isTransient(new TransferError("net", 0))).toBe(true);
+    expect(isTransient(new TransferError("bad", 400))).toBe(false);
   });
 });

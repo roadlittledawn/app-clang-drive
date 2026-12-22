@@ -1,3 +1,4 @@
+import { ApiError } from "@/lib/api/graphql";
 import { runPool } from "./pool";
 
 /** What beginUpload returns (the parts the engine needs). */
@@ -77,11 +78,17 @@ const defaultSleep = (ms: number, signal: AbortSignal) =>
 
 const code = (err: unknown) => (err as CodedError | undefined)?.code;
 
-/** Worth another try: the network, S3 being busy, or an expired URL (re-signed before retrying). */
+/**
+ * Worth another try: the network, S3 being busy, or an expired URL (re-signed before retrying).
+ * An answer from the API (with or without a code) is a decision, not a glitch.
+ */
 export function isTransient(err: unknown): boolean {
   if (err instanceof TransferError) return err.status === 0 || err.status === 403 || err.status === 408 || err.status === 429 || err.status >= 500;
-  // An API error with a code is a decision, not a glitch; no code means the request didn't get through.
-  return !(err instanceof DOMException && err.name === "AbortError") && code(err) === undefined;
+  if (err instanceof ApiError || code(err) !== undefined) return false;
+  if (err instanceof DOMException && err.name === "AbortError") return false;
+  // fetch rejects with a TypeError when the request didn't get through; gql() throws
+  // "API request failed (502)" and the like when the API itself was unreachable.
+  return err instanceof TypeError || (err instanceof Error && /^API request failed \((?:5\d\d|408|429)\)$/.test(err.message));
 }
 
 /** The message to show for a failed upload. */
@@ -89,8 +96,9 @@ export function describeError(err: unknown): string {
   if (err instanceof TransferError) {
     return err.status === 0 ? "The connection dropped." : `Storage refused the upload (${err.status}).`;
   }
-  if (err instanceof Error && code(err)) return err.message;
-  return "The connection dropped.";
+  if (err instanceof TypeError) return "The connection dropped.";
+  if (err instanceof Error && err.message) return err.message;
+  return "Something went wrong.";
 }
 
 /**
@@ -132,8 +140,10 @@ export class FileUpload {
     if (!this.ticket) {
       this.ticket = await this.retry(
         () =>
+          // Exactly the API's input fields: callers' targets carry extras (the folder's name).
           this.deps.api.begin({
-            ...this.target,
+            driveId: this.target.driveId,
+            parentId: this.target.parentId,
             name: this.file.name,
             size: this.file.size,
             mimeType: this.file.type,

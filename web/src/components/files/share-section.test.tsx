@@ -34,6 +34,7 @@ const item = (over: Partial<ItemDetails> = {}): ItemDetails =>
     myRole: "OWNER",
     drive: { id: "d1", name: "My Files", kind: "PERSONAL", myRole: "OWNER", members: [{ person: { id: "alice" } }] },
     shares: [],
+    links: [],
     ...over,
   }) as ItemDetails;
 

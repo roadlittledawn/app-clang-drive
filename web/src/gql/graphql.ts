@@ -194,7 +194,24 @@ export type SearchQueryVariables = Exact<{
 
 export type SearchQuery = { search: { text: string, nextCursor: string | null, applied: { ignored: Array<string> }, hits: Array<{ driveName: string, item: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, category: string | null, size: number | null, modifiedAt: string, uploaderName: string, path: Array<{ id: string, name: string }>, drive: { myRole: Role } }, highlights: Array<{ field: string, parts: Array<{ text: string, hit: boolean }> }> }> } };
 
-export type ItemDetailsFragment = { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }> };
+export type ItemDetailsFragment = { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> };
+
+export type LinkEntryFragment = { id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } };
+
+export type CreateLinkMutationVariables = Exact<{
+  itemId: string | number;
+  expiresAt: string;
+}>;
+
+
+export type CreateLinkMutation = { createLink: { token: string, link: { id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } } } };
+
+export type RevokeLinkMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type RevokeLinkMutation = { revokeLink: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> };
 
 export type ShareEntryFragment = { id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null };
 
@@ -219,7 +236,7 @@ export type ItemQueryVariables = Exact<{
 }>;
 
 
-export type ItemQuery = { item: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }> } };
+export type ItemQuery = { item: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
 
 export type RenameItemMutationVariables = Exact<{
   id: string | number;
@@ -227,7 +244,7 @@ export type RenameItemMutationVariables = Exact<{
 }>;
 
 
-export type RenameItemMutation = { renameItem: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }> } };
+export type RenameItemMutation = { renameItem: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
 
 export type MoveItemsMutationVariables = Exact<{
   ids: Array<string | number> | string | number;
@@ -236,7 +253,7 @@ export type MoveItemsMutationVariables = Exact<{
 }>;
 
 
-export type MoveItemsMutation = { moveItems: Array<{ id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }> }> };
+export type MoveItemsMutation = { moveItems: Array<{ id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> }> };
 
 export type UpdateMetadataMutationVariables = Exact<{
   id: string | number;
@@ -244,7 +261,7 @@ export type UpdateMetadataMutationVariables = Exact<{
 }>;
 
 
-export type UpdateMetadataMutation = { updateMetadata: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }> } };
+export type UpdateMetadataMutation = { updateMetadata: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
 
 export type DownloadUrlQueryVariables = Exact<{
   id: string | number;
@@ -316,6 +333,18 @@ export const ShareEntryFragmentDoc = new TypedDocumentString(`
   }
 }
     `, {"fragmentName":"ShareEntry"}) as unknown as TypedDocumentString<ShareEntryFragment, unknown>;
+export const LinkEntryFragmentDoc = new TypedDocumentString(`
+    fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}
+    `, {"fragmentName":"LinkEntry"}) as unknown as TypedDocumentString<LinkEntryFragment, unknown>;
 export const ItemDetailsFragmentDoc = new TypedDocumentString(`
     fragment ItemDetails on Item {
   id
@@ -366,8 +395,21 @@ export const ItemDetailsFragmentDoc = new TypedDocumentString(`
   shares {
     ...ShareEntry
   }
+  links {
+    ...LinkEntry
+  }
 }
-    fragment ShareEntry on Share {
+    fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}
+fragment ShareEntry on Share {
   id
   person {
     id
@@ -642,6 +684,41 @@ export const SearchDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<SearchQuery, SearchQueryVariables>;
+export const CreateLinkDocument = new TypedDocumentString(`
+    mutation CreateLink($itemId: ID!, $expiresAt: DateTime!) {
+  createLink(itemId: $itemId, expiresAt: $expiresAt) {
+    token
+    link {
+      ...LinkEntry
+    }
+  }
+}
+    fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}`) as unknown as TypedDocumentString<CreateLinkMutation, CreateLinkMutationVariables>;
+export const RevokeLinkDocument = new TypedDocumentString(`
+    mutation RevokeLink($id: ID!) {
+  revokeLink(id: $id) {
+    ...LinkEntry
+  }
+}
+    fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}`) as unknown as TypedDocumentString<RevokeLinkMutation, RevokeLinkMutationVariables>;
 export const ShareDocument = new TypedDocumentString(`
     mutation Share($itemId: ID!, $user: PrincipalInput!, $role: ShareRole) {
   share(itemId: $itemId, user: $user, role: $role) {
@@ -749,6 +826,19 @@ export const ItemDocument = new TypedDocumentString(`
   shares {
     ...ShareEntry
   }
+  links {
+    ...LinkEntry
+  }
+}
+fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
 }
 fragment ShareEntry on Share {
   id
@@ -824,6 +914,19 @@ export const RenameItemDocument = new TypedDocumentString(`
   }
   shares {
     ...ShareEntry
+  }
+  links {
+    ...LinkEntry
+  }
+}
+fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
   }
 }
 fragment ShareEntry on Share {
@@ -901,6 +1004,19 @@ export const MoveItemsDocument = new TypedDocumentString(`
   shares {
     ...ShareEntry
   }
+  links {
+    ...LinkEntry
+  }
+}
+fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
 }
 fragment ShareEntry on Share {
   id
@@ -976,6 +1092,19 @@ export const UpdateMetadataDocument = new TypedDocumentString(`
   }
   shares {
     ...ShareEntry
+  }
+  links {
+    ...LinkEntry
+  }
+}
+fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
   }
 }
 fragment ShareEntry on Share {

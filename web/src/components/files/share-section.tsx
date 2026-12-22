@@ -8,6 +8,7 @@ import type { ShareRole } from "@/gql/graphql";
 import { initials, useMe, type Principal } from "@/lib/hooks/drives";
 import type { ItemDetails } from "@/lib/hooks/items";
 import { useShare } from "@/lib/hooks/shares";
+import { PublicLinks } from "./public-links";
 
 export const SHARE_ROLES: ShareRole[] = ["VIEWER", "EDITOR"];
 export const SHARE_ROLE_NAME: Record<ShareRole, string> = { VIEWER: "Viewer", EDITOR: "Editor" };
@@ -156,6 +157,7 @@ export function ShareSection({ item, inputRef }: { item: ItemDetails; inputRef?:
           />
         </div>
       )}
+      {canShare && <PublicLinks itemId={item.id} links={item.links} isFolder={item.kind === "FOLDER"} />}
     </section>
   );
 }

@@ -266,6 +266,41 @@ export const ItemDetailsFragment = graphql(`
     shares {
       ...ShareEntry
     }
+    links {
+      ...LinkEntry
+    }
+  }
+`);
+
+export const LinkEntryFragment = graphql(`
+  fragment LinkEntry on Link {
+    id
+    expiresAt
+    createdAt
+    createdBy {
+      id
+      name
+      email
+    }
+  }
+`);
+
+export const CreateLinkMutation = graphql(`
+  mutation CreateLink($itemId: ID!, $expiresAt: DateTime!) {
+    createLink(itemId: $itemId, expiresAt: $expiresAt) {
+      token
+      link {
+        ...LinkEntry
+      }
+    }
+  }
+`);
+
+export const RevokeLinkMutation = graphql(`
+  mutation RevokeLink($id: ID!) {
+    revokeLink(id: $id) {
+      ...LinkEntry
+    }
   }
 `);
 

@@ -156,7 +156,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: share side panel (people picker with email fallback, roles, revoke); Shared with me page showing who shared and when.
   - Verify: component tests. Manual: share a folder with a second account and check it from that account.
 
-- [ ] **23. feat: public links**
+- [x] **23. feat: public links**
   - Covers: R32, R33, R34, N3
   - Change: api `createLink` and `revokeLink` (256-bit token, stored as a hash, expiry required); `/public/:token/*` routes with subtree and trash checks and per-IP rate limiting; web `/s/:token` page; link management in the share panel.
   - Verify: integration tests for expired, revoked, out-of-subtree, trashed and rate-limited links. Manual: open a link in a private window.

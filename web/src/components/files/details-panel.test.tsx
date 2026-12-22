@@ -36,6 +36,7 @@ const ITEM: ItemDetails = {
   date: "1985-06",
   myRole: "EDITOR",
   shares: [],
+  links: [],
   drive: { id: "d2", name: "Family", kind: "SHARED", myRole: "EDITOR", members: [{ person: { id: "a" } }, { person: { id: "b" } }, { person: { id: "c" } }] },
 } as ItemDetails;
 

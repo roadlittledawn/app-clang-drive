@@ -95,7 +95,7 @@ async function sharesOf(ctx: Ctx, item: ItemDoc): Promise<ShareParent[]> {
     });
 }
 
-async function person(ctx: Ctx, id: string) {
+export async function person(ctx: Ctx, id: string) {
   const p = (await repos(ctx).users.findByIds([id])).get(id);
   return { id, email: p?.email ?? "", name: p?.name ?? null };
 }

@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Download, ExternalLink, Info, X } from "luci
 import dynamic from "next/dynamic";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { formatBytes } from "@/lib/format";
-import { downloadFile, usePreviewUrl } from "@/lib/hooks/download";
+import { downloadFile, previewUrlKey, useFileSource, usePreviewUrl } from "@/lib/hooks/download";
 import { typeLabel } from "@/lib/items/labels";
 import { previewKind } from "@/lib/items/preview";
 import { ItemIcon } from "./item-icon";
@@ -39,8 +39,10 @@ export function FilePreview({
   files: PreviewItem[];
   onNavigate: (id: string) => void;
   onClose: () => void;
-  onDetails: (id: string) => void;
+  /** Left out where there are no details to show (a public link). */
+  onDetails?: (id: string) => void;
 }) {
+  const source = useFileSource();
   const dialog = useRef<HTMLDialogElement>(null);
   const kind = previewKind(item);
   const index = files.findIndex((f) => f.id === item.id);
@@ -58,7 +60,7 @@ export function FilePreview({
   const download = async () => {
     setDownloadError(undefined);
     try {
-      await downloadFile(item.id);
+      await downloadFile(item.id, undefined, source);
     } catch (err) {
       setDownloadError(messageOf(err));
     }
@@ -102,9 +104,11 @@ export function FilePreview({
         <button type="button" onClick={() => void download()} aria-label="Download" title="Download" className={iconButton}>
           <Download size={19} aria-hidden />
         </button>
-        <button type="button" onClick={() => onDetails(item.id)} aria-label="Details" title="Details" className={`${iconButton} hidden sm:grid`}>
-          <Info size={19} aria-hidden />
-        </button>
+        {onDetails && (
+          <button type="button" onClick={() => onDetails(item.id)} aria-label="Details" title="Details" className={`${iconButton} hidden sm:grid`}>
+            <Info size={19} aria-hidden />
+          </button>
+        )}
         <button type="button" onClick={onClose} aria-label="Close preview" className={iconButton} autoFocus>
           <X size={20} aria-hidden />
         </button>
@@ -141,6 +145,7 @@ function NoPreview({ item, onDownload, reason }: { item: PreviewItem; onDownload
 
 function PreviewBody({ item, kind, onDownload }: { item: PreviewItem; kind: NonNullable<ReturnType<typeof previewKind>>; onDownload: () => void }) {
   const client = useQueryClient();
+  const source = useFileSource();
   const link = usePreviewUrl(item.id);
   const [failed, setFailed] = useState(false);
   const resumeAt = useRef<{ time: number; playing: boolean }>(undefined);
@@ -158,7 +163,7 @@ function PreviewBody({ item, kind, onDownload }: { item: PreviewItem; kind: NonN
     if (Date.now() - lastRefresh.current < 60_000) return setFailed(true);
     lastRefresh.current = Date.now();
     resumeAt.current = { time: el.currentTime, playing: !el.paused };
-    void client.invalidateQueries({ queryKey: ["preview-url", item.id] });
+    void client.invalidateQueries({ queryKey: previewUrlKey(source, item.id) });
   };
   const onLoaded = (e: SyntheticEvent<HTMLMediaElement>) => {
     const r = resumeAt.current;

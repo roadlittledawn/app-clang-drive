@@ -33,6 +33,13 @@ input BeginUploadInput {
   size: Float!
 }
 
+type CreatedLink {
+  link: Link!
+
+  """Goes in the address: /s/<token>. Shown once."""
+  token: String!
+}
+
 scalar DateTime
 
 type Description {
@@ -122,6 +129,11 @@ type Item {
 
   """Who last renamed, moved, edited or uploaded it."""
   lastEditor: Person!
+
+  """
+  Public links to it that still work. Empty for people who can't share it.
+  """
+  links: [Link!]!
   mimeType: String
   modifiedAt: DateTime!
 
@@ -152,6 +164,13 @@ type Item {
 enum ItemKind {
   FILE
   FOLDER
+}
+
+type Link {
+  createdAt: DateTime!
+  createdBy: Person!
+  expiresAt: DateTime!
+  id: ID!
 }
 
 """Null or an empty list clears a field."""
@@ -196,6 +215,14 @@ type Mutation {
   """Creates a folder (editors). parentId null = the drive's root."""
   createFolder(driveId: ID!, name: String!, parentId: ID): Item!
 
+  """
+  Makes a view-only public link to a file or folder: anyone with it can view and download,
+  without signing in, until it expires or is revoked (R32). For the same people who can share.
+  expiresAt is required, at most a year away. The token is in the answer only: it isn't stored,
+  so it can't be shown again.
+  """
+  createLink(expiresAt: DateTime!, itemId: ID!): CreatedLink!
+
   """Creates a shared drive; you become its first manager."""
   createSharedDrive(name: String!): Drive!
 
@@ -213,6 +240,11 @@ type Mutation {
   Renames a file or folder (editors). A file's type follows its new extension.
   """
   renameItem(id: ID!, name: String!): Item!
+
+  """
+  Stops a public link working (R33). Returns the item's links that still work.
+  """
+  revokeLink(id: ID!): [Link!]!
 
   """
   Adds, changes or removes (role: null) a member of a shared drive. An email for someone who hasn't

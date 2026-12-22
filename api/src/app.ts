@@ -15,6 +15,9 @@ import { joinPendingDrives } from "./drives/resolvers.js";
 import { createS3Client, FileStore } from "./files/store.js";
 import { ItemsRepository } from "./items/repository.js";
 import { SharesRepository } from "./shares/repository.js";
+import { RateLimiter } from "./limits/rate-limit.js";
+import { LinksRepository } from "./links/repository.js";
+import { registerPublicRoutes, type PublicLimits } from "./links/routes.js";
 import { healthReport } from "./health.js";
 import { resolvers, schema, type Repos } from "./schema.js";
 import { ssmSecret } from "./secrets.js";
@@ -29,6 +32,8 @@ export interface AppOptions {
   db?: () => Promise<Db>;
   /** Overrides the S3 client (tests: the AWS Emulator). */
   s3?: S3Client;
+  /** Overrides the public-link rate limits (tests). */
+  publicLimits?: Partial<PublicLimits>;
 }
 
 /** Builds the Fastify app. Shared by the Lambda handler, the local dev server and tests. */
@@ -46,7 +51,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   const s3 = opts.s3 ?? (config.filesBucket ? createS3Client({ region: config.awsRegion }) : undefined);
   const files = s3 && config.filesBucket ? new FileStore(s3, config.filesBucket) : undefined;
   const repos: Repos | undefined = db
-    ? { drives: new DrivesRepository(db), items: new ItemsRepository(db), shares: new SharesRepository(db), users: new UsersRepository(db) }
+    ? { drives: new DrivesRepository(db), items: new ItemsRepository(db), shares: new SharesRepository(db), links: new LinksRepository(db), users: new UsersRepository(db) }
     : undefined;
 
   // The web app (drive.clintonlangosch.com) calls this API (api.drive.…) with the
@@ -68,6 +73,11 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     });
     return reply.code(report.ok ? 200 : 503).send(report);
   });
+
+  // Public links: no sign-in, so the routes check the link themselves (R34).
+  if (db && repos) {
+    registerPublicRoutes(app, { links: repos.links, items: repos.items, drives: repos.drives, files, limiter: new RateLimiter(db), limits: opts.publicLimits });
+  }
 
   const authHook = createAuthHook({
     verify: createVerifier({ jwksUrl: config.auth.jwksUrl, issuer: config.auth.issuer, keys: opts.authKeys }),

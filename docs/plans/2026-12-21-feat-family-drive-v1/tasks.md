@@ -62,7 +62,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 ## Milestone B: Drives, folders and the app shell
 
-- [ ] **7. feat(api): access core and personal drives**
+- [x] **7. feat(api): access core and personal drives**
   - Covers: N1, R4
   - Change: `effectiveRole` and the action matrix; the `drives` collection; personal drive auto-created on the first request; `drives` and `drive` queries.
   - Verify: an exhaustive table test of role × action; a test that a personal drive is created exactly once under concurrent first requests.

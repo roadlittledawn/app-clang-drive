@@ -8,9 +8,11 @@ import type { Db } from "mongodb";
 import { createAuthHook } from "./auth/hook.js";
 import { createVerifier } from "./auth/verify.js";
 import { loadConfig, type Config } from "./config.js";
+import { withIndexes } from "./db/indexes.js";
 import { createDbProvider } from "./db/mongo.js";
+import { DrivesRepository } from "./drives/repository.js";
 import { healthReport } from "./health.js";
-import { resolvers, schema } from "./schema.js";
+import { resolvers, schema, type Repos } from "./schema.js";
 import { ssmSecret } from "./secrets.js";
 import { UsersRepository } from "./users/repository.js";
 
@@ -35,9 +37,11 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     : config.mongo.uriParam
       ? ssmSecret(config.mongo.uriParam, config.awsRegion)
       : undefined;
-  const db = opts.db ?? (mongoUri ? createDbProvider(mongoUri, config.mongo.dbName) : undefined);
+  const rawDb = opts.db ?? (mongoUri ? createDbProvider(mongoUri, config.mongo.dbName) : undefined);
+  const db = rawDb && withIndexes(rawDb);
   const s3 = opts.s3 ?? (config.filesBucket ? new S3Client({ region: config.awsRegion }) : undefined);
   const users = db ? new UsersRepository(db) : undefined;
+  const repos: Repos | undefined = db ? { drives: new DrivesRepository(db) } : undefined;
 
   // The web app (drive.clintonlangosch.com) calls this API (api.drive.…) with the
   // clang-auth cookie, so CORS must name exact origins and allow credentials.
@@ -84,7 +88,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     resolvers,
     path: "/graphql",
     graphiql: false,
-    context: (request) => ({ auth: request.auth! }),
+    context: (request) => ({ auth: request.auth!, repos }),
   });
 
   return app;

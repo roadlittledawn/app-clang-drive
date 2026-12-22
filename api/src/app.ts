@@ -14,6 +14,7 @@ import { DrivesRepository } from "./drives/repository.js";
 import { joinPendingDrives } from "./drives/resolvers.js";
 import { createS3Client, FileStore } from "./files/store.js";
 import { ItemsRepository } from "./items/repository.js";
+import { SharesRepository } from "./shares/repository.js";
 import { healthReport } from "./health.js";
 import { resolvers, schema, type Repos } from "./schema.js";
 import { ssmSecret } from "./secrets.js";
@@ -45,7 +46,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   const s3 = opts.s3 ?? (config.filesBucket ? createS3Client({ region: config.awsRegion }) : undefined);
   const files = s3 && config.filesBucket ? new FileStore(s3, config.filesBucket) : undefined;
   const repos: Repos | undefined = db
-    ? { drives: new DrivesRepository(db), items: new ItemsRepository(db), users: new UsersRepository(db) }
+    ? { drives: new DrivesRepository(db), items: new ItemsRepository(db), shares: new SharesRepository(db), users: new UsersRepository(db) }
     : undefined;
 
   // The web app (drive.clintonlangosch.com) calls this API (api.drive.…) with the
@@ -73,11 +74,14 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     appSlug: config.auth.appSlug,
     allowedOrigins: config.corsOrigins,
     // Best effort: a directory write failing must never block the request. When the user is
-    // (re)recorded, which includes their first sign-in, pending drive invites become memberships.
+    // (re)recorded, which includes their first sign-in, pending drive invites become memberships and pending shares become theirs.
     onAuthenticated: repos
       ? async (auth) => {
           try {
-            if (await repos.users.recordSeen(auth)) await joinPendingDrives(repos.drives, auth.userId, auth.email);
+            if (await repos.users.recordSeen(auth)) {
+              await joinPendingDrives(repos.drives, auth.userId, auth.email);
+              await repos.shares.resolvePending(auth.userId, auth.email.toLowerCase());
+            }
           } catch (err) {
             app.log.warn({ err, userId: auth.userId }, "users directory update failed");
           }

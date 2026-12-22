@@ -137,6 +137,9 @@ type Item {
   people: [String!]!
   place: String
 
+  """Who it's shared with, on it or on a folder above it (R23)."""
+  shares: [Share!]!
+
   """Files only."""
   size: Float
   tags: [Tag!]!
@@ -218,6 +221,14 @@ type Mutation {
   member a manager. A drive always keeps at least one manager (code CONFLICT, reason LAST_MANAGER).
   """
   setMember(driveId: ID!, role: DriveRole, user: PrincipalInput!): Drive!
+
+  """
+  Shares a file or folder with someone as viewer or editor, changes their role, or (role null)
+  stops sharing (R28, R29). For the owner of a My Files item or a manager of a shared drive. A
+  folder's share covers everything in it, including what's added later (R30). An email for
+  someone who hasn't signed in yet waits until their first sign-in. Returns the item's shares.
+  """
+  share(itemId: ID!, role: ShareRole, user: PrincipalInput!): [Share!]!
 
   """
   Presigned URLs for parts of a multipart upload (at most 100 per call). Each expires in 15 minutes.
@@ -304,6 +315,11 @@ type Query {
   search(after: String, filters: SearchFilters, first: Int, q: String!): SearchPage!
 
   """
+  Files and folders shared with you, newest first, with who shared them and when (R31).
+  """
+  sharedWithMe(after: String, first: Int): SharedWithMePage!
+
+  """
   People who use Clang Drive, matching name or email (for sharing and membership pickers, R3).
   """
   users(q: String): [Person!]!
@@ -358,6 +374,43 @@ type SearchPage {
 
   """The words ranked by, after taking out the filters."""
   text: String!
+}
+
+type Share {
+  """
+  The invited address, while pending (shown only to people who can share).
+  """
+  email: String
+  id: ID!
+  pending: Boolean!
+
+  """Null until the person first signs in."""
+  person: Person
+  role: ShareRole!
+  sharedAt: DateTime!
+  sharedBy: Person!
+
+  """The folder the share is on, when it's a folder above this item."""
+  via: FolderRef
+}
+
+enum ShareRole {
+  EDITOR
+  VIEWER
+}
+
+type SharedEntry {
+  item: Item!
+  role: ShareRole!
+  sharedAt: DateTime!
+  sharedBy: Person!
+}
+
+type SharedWithMePage {
+  entries: [SharedEntry!]!
+
+  """Null on the last page."""
+  nextCursor: String
 }
 
 type SignedUrl {

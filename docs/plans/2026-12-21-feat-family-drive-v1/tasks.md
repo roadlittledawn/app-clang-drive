@@ -146,7 +146,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 ## Milestone D: Sharing and trash
 
-- [ ] **21. feat(api): share with users, pending email shares, and Shared with me**
+- [x] **21. feat(api): share with users, pending email shares, and Shared with me**
   - Covers: R3, R28, R29, R30, R31, R35, N1
   - Change: `shares` collection; `share` mutation (owner/manager only); pending shares resolved at sign-in; share role in `effectiveRole` (ancestors); the `sharedWithMe` query (the `users` picker query already exists, from task 12). Load share grants in `access/resolve.ts` (`roleOn`), which every item resolver already calls. For a user with no drive role, trim `Item.path` and `FolderPage` breadcrumbs to start at the shared root, so folder names above it don't leak (R35).
   - Verify: integration tests: folder share covers new children; revoke; an editor can't re-share; no leaks in listings or search for unshared siblings.

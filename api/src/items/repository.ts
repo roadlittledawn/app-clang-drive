@@ -121,6 +121,12 @@ export class ItemsRepository {
     return (await this.collection()).findOne({ _id: new ObjectId(id) });
   }
 
+  async findByIds(ids: ObjectId[]): Promise<Map<string, ItemDoc>> {
+    if (!ids.length) return new Map();
+    const docs = await (await this.collection()).find({ _id: { $in: ids } }).toArray();
+    return new Map(docs.map((d) => [d._id.toHexString(), d]));
+  }
+
   /** Inserts a folder. Throws NameTakenError when the folder already has an item with that name. */
   async createFolder(input: {
     driveId: ObjectId;

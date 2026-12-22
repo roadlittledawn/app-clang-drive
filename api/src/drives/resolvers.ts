@@ -88,7 +88,8 @@ export const driveSchema = /* GraphQL */ `
   }
 `;
 
-export type DriveParent = DriveDoc & { myRole: Role };
+/** viaShare: reached through a shared item by someone who isn't a member. */
+export type DriveParent = DriveDoc & { myRole: Role; viaShare?: boolean };
 type Ctx = MercuriusContext;
 
 export const withRole = (userId: string, d: DriveDoc): DriveParent => ({ ...d, myRole: driveRole(userId, d) });
@@ -215,6 +216,8 @@ export const driveResolvers = {
     kind: (d: DriveParent) => d.kind.toUpperCase(),
     myRole: (d: DriveParent) => d.myRole.toUpperCase(),
     members: async (d: DriveParent, _args: unknown, ctx: Ctx) => {
+      // Someone who only has a share in this drive doesn't get its member list.
+      if (d.viaShare) return [];
       const members = d.members ?? [];
       const people = await repos(ctx).users.findByIds(members.map((m) => m.userId));
       return members.map((m) => {

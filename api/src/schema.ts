@@ -8,6 +8,7 @@ import type { FileStore } from "./files/store.js";
 import { organizeResolvers, organizeSchema } from "./items/organize.js";
 import { itemResolvers, itemSchema } from "./items/resolvers.js";
 import { searchResolvers, searchSchema } from "./search/resolvers.js";
+import { shareResolvers, shareSchema } from "./shares/resolvers.js";
 import { gqlError } from "./graphql/errors.js";
 
 // The GraphQL schema: base types here, one module per area (SDL + resolvers) merged below.
@@ -35,7 +36,7 @@ const baseSchema = /* GraphQL */ `
   }
 `;
 
-export const schema = [baseSchema, driveSchema, itemSchema, organizeSchema, fileSchema, searchSchema].join("\n");
+export const schema = [baseSchema, driveSchema, itemSchema, organizeSchema, fileSchema, searchSchema, shareSchema].join("\n");
 
 export type { Repos };
 
@@ -85,15 +86,19 @@ export const resolvers = {
     ...searchResolvers.Query,
     ...organizeResolvers.Query,
     ...fileResolvers.Query,
+    ...shareResolvers.Query,
   },
   Mutation: {
     ...driveResolvers.Mutation,
     ...itemResolvers.Mutation,
     ...organizeResolvers.Mutation,
+    ...shareResolvers.Mutation,
     ...fileResolvers.Mutation,
   },
   Drive: driveResolvers.Drive,
-  Item: { ...itemResolvers.Item, ...organizeResolvers.Item },
+  Item: { ...itemResolvers.Item, ...organizeResolvers.Item, ...shareResolvers.Item },
+  Share: shareResolvers.Share,
+  SharedEntry: shareResolvers.SharedEntry,
   FolderPage: itemResolvers.FolderPage,
   AppliedSearch: searchResolvers.AppliedSearch,
 };

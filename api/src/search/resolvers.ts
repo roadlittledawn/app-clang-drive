@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import type { MercuriusContext } from "mercurius";
 import { ObjectId } from "mongodb";
 import { PERSONAL_DRIVE_NAME, type DriveDoc } from "../drives/repository.js";
+import { accessScope, roleOn } from "../access/resolve.js";
+import { can } from "../access/roles.js";
 import { repos } from "../graphql/context.js";
 import { gqlError } from "../graphql/errors.js";
 import type { ItemDoc } from "../items/repository.js";
@@ -142,11 +144,12 @@ export const searchResolvers = {
       const parsed = parseQuery(args.q);
       const f = args.filters ?? {};
 
-      const mine = await drives.listForUser(me);
+      const scope = await accessScope(ctx);
+      const mine = scope.drives;
       const spec: SearchSpec = {
         text: parsed.text,
         driveIds: mine.map((d) => d._id),
-        sharedRootIds: [],
+        sharedRootIds: scope.sharedRootIds,
         filters: {
           categories: f.category ? [f.category] : parsed.categories.length ? parsed.categories : undefined,
           kind: f.kind ? (f.kind.toLowerCase() as "file" | "folder") : parsed.kind,
@@ -158,7 +161,7 @@ export const searchResolvers = {
       };
       const hasFilter = Object.values(spec.filters).some((v) => v !== undefined) || f.driveId || f.folderId || f.ownerId || parsed.owner || parsed.drive;
       if (!spec.text && !hasFilter) return empty("", parsed);
-      if (spec.driveIds.length === 0) return empty(spec.text, parsed);
+      if (spec.driveIds.length === 0 && spec.sharedRootIds.length === 0) return empty(spec.text, parsed);
 
       // Who: owner:me, owner:<name or email>, or an id.
       if (f.ownerId) spec.filters.uploaderIds = [f.ownerId];
@@ -181,7 +184,8 @@ export const searchResolvers = {
       }
       if (f.folderId) {
         const folder = await items.findById(f.folderId);
-        if (!folder || folder.kind !== "folder" || !spec.driveIds.some((id) => id.equals(folder.driveId))) return empty(spec.text, parsed);
+        const drive = folder && folder.kind === "folder" && !folder.trashed ? await drives.findById(folder.driveId) : null;
+        if (!folder || !drive || !can(await roleOn(ctx, drive, folder), "list")) return empty(spec.text, parsed);
         spec.filters.folderId = oid(f.folderId);
       }
 
@@ -206,7 +210,7 @@ export const searchResolvers = {
         hits: found.map((h) => ({
           item: h,
           score: h._score,
-          driveName: names.get(h.driveId.toHexString()) ?? "",
+          driveName: names.get(h.driveId.toHexString()) ?? "Shared with me",
           highlights: (h._highlights ?? []).map((x) => ({ field: x.path, parts: x.texts.map((t) => ({ text: t.value, hit: t.type === "hit" })) })),
         })),
       };

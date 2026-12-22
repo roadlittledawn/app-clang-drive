@@ -134,3 +134,43 @@ export const SetMemberMutation = graphql(`
     }
   }
 `);
+
+export const BeginUploadMutation = graphql(`
+  mutation BeginUpload($input: BeginUploadInput!) {
+    beginUpload(input: $input) {
+      item {
+        id
+        name
+      }
+      method
+      url
+      contentType
+      partSize
+      partCount
+    }
+  }
+`);
+
+export const SignPartsMutation = graphql(`
+  mutation SignParts($itemId: ID!, $partNumbers: [Int!]!) {
+    signParts(itemId: $itemId, partNumbers: $partNumbers) {
+      partNumber
+      url
+    }
+  }
+`);
+
+export const CompleteUploadMutation = graphql(`
+  mutation CompleteUpload($itemId: ID!, $parts: [PartInput!]) {
+    completeUpload(itemId: $itemId, parts: $parts) {
+      id
+      name
+    }
+  }
+`);
+
+export const AbortUploadMutation = graphql(`
+  mutation AbortUpload($itemId: ID!) {
+    abortUpload(itemId: $itemId)
+  }
+`);

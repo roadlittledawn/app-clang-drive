@@ -98,17 +98,17 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 ## Milestone C: Files
 
-- [ ] **13. feat(api): single and multipart uploads**
+- [x] **13. feat(api): single and multipart uploads**
   - Covers: R15, R17, N5
   - Change: `beginUpload`, `signParts`, `completeUpload` (HeadObject size check, `bytesUsed`), `abortUpload`; immutable S3 keys.
   - Verify: integration tests against the S3 emulator: single, multipart, size mismatch rejected, abort, no access → forbidden.
 
-- [ ] **14. feat(web): upload tray with drag-and-drop and retry**
+- [x] **14. feat(web): upload tray with drag-and-drop and retry**
   - Covers: R15, R17
   - Change: file picker; drop target on the folder ("Drop into *X*"); tray with per-file progress; part retries (3×); retry for a failed file; 4 parts in parallel.
   - Verify: unit tests for the part scheduler and retry. Manual: upload a 1 GB+ file and a batch of small files; cut the network mid-upload, then retry.
 
-- [ ] **15. feat: folder upload that keeps its structure**
+- [x] **15. feat: folder upload that keeps its structure**
   - Covers: R16
   - Change: api `relativePath` with idempotent folder creation; web walks dropped directories and `webkitdirectory`.
   - Verify: integration test of parallel uploads into the same new folder, with no duplicates. Manual: drop a nested folder from Finder.
@@ -191,6 +191,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - category router; text from text files, PDF text layers and Office files; sharp thumbnails (arm64 native-module spike); `extractedText` capped at 100 KB, with the full text in S3
     - status and retry, shown in the details panel
   - Verify: unit tests for the router and extractors with fixture files; an integration test from enqueue to done. Manual: upload a PDF, then find it by a word that only appears inside it.
+  - Note: task 13's completeUpload doesn't set `processing` or enqueue yet; add both here, and backfill files uploaded before this task.
 
 - [ ] **29. feat(processor): AI OCR, descriptions and tags with cost controls**
   - Covers: R48, R49, R50, N6

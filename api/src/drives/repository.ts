@@ -106,6 +106,11 @@ export class DrivesRepository {
     );
   }
 
+  /** Adds (or, negative, subtracts) stored bytes. The janitor recomputes the total weekly to fix drift. */
+  async addBytes(id: ObjectId, bytes: number): Promise<void> {
+    await (await this.collection()).updateOne({ _id: id }, { $inc: { bytesUsed: bytes } });
+  }
+
   async findById(id: string | ObjectId): Promise<DriveDoc | null> {
     if (typeof id === "string" && !ObjectId.isValid(id)) return null;
     return (await this.collection()).findOne({ _id: new ObjectId(id) });

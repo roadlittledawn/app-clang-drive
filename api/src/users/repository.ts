@@ -1,4 +1,5 @@
 import type { Collection, Db } from "mongodb";
+import { escapeRegex } from "../db/regex.js";
 import type { AuthContext } from "../auth/context.js";
 
 /** A person who has signed in to Clang Drive at least once. `_id` is the clang-auth `sub`. */
@@ -82,4 +83,3 @@ export class UsersRepository {
   }
 }
 
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

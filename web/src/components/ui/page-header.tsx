@@ -8,7 +8,8 @@ export function PageHeader({ eyebrow, title, actions }: { eyebrow?: string; titl
         {eyebrow && <p className="label-caps mb-1.5">{eyebrow}</p>}
         <h1 className="font-display text-display leading-[1.05] tracking-tight text-balance">{title}</h1>
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {/* Wraps on narrow screens instead of pushing the page sideways. */}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }

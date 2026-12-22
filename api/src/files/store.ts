@@ -1,0 +1,101 @@
+import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
+  DeleteObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+  UploadPartCommand,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+/** Presigned URLs live 15 minutes: well inside the Lambda role's credential lifetime (design: Uploads). */
+export const URL_TTL_SECONDS = 15 * 60;
+
+/**
+ * The S3 client for presigning. Checksums only when an operation requires one: by default the SDK
+ * signs the CRC32 of an *empty* body into presigned PUT and UploadPart URLs, and S3 then rejects
+ * the browser's real bytes.
+ */
+export function createS3Client(opts: { region?: string; forcePathStyle?: boolean } = {}): S3Client {
+  return new S3Client({ ...opts, requestChecksumCalculation: "WHEN_REQUIRED" });
+}
+
+const named = (err: unknown, ...names: string[]) => err instanceof Error && names.includes(err.name);
+
+/**
+ * File bytes in the private S3 bucket. Browsers only ever get presigned URLs scoped to one object
+ * (N2); the API never proxies bytes.
+ */
+export class FileStore {
+  constructor(
+    private readonly s3: S3Client,
+    readonly bucket: string,
+  ) {}
+
+  /** A PUT URL for exactly this object, content type and size (they're part of the signature). */
+  presignPut(key: string, contentType: string, size: number): Promise<string> {
+    return getSignedUrl(
+      this.s3,
+      new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: contentType, ContentLength: size }),
+      { expiresIn: URL_TTL_SECONDS },
+    );
+  }
+
+  async createMultipart(key: string, contentType: string): Promise<string> {
+    const out = await this.s3.send(new CreateMultipartUploadCommand({ Bucket: this.bucket, Key: key, ContentType: contentType }));
+    if (!out.UploadId) throw new Error("S3 returned no UploadId");
+    return out.UploadId;
+  }
+
+  presignPart(key: string, uploadId: string, partNumber: number): Promise<string> {
+    return getSignedUrl(
+      this.s3,
+      new UploadPartCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId, PartNumber: partNumber }),
+      { expiresIn: URL_TTL_SECONDS },
+    );
+  }
+
+  /** Assembles the parts. Resolves false when S3 rejects them (missing, wrong ETag, too small). */
+  async completeMultipart(key: string, uploadId: string, parts: { partNumber: number; etag: string }[]): Promise<boolean> {
+    try {
+      await this.s3.send(
+        new CompleteMultipartUploadCommand({
+          Bucket: this.bucket,
+          Key: key,
+          UploadId: uploadId,
+          MultipartUpload: { Parts: parts.map((p) => ({ PartNumber: p.partNumber, ETag: p.etag })) },
+        }),
+      );
+      return true;
+    } catch (err) {
+      if (named(err, "InvalidPart", "InvalidPartOrder", "EntityTooSmall", "NoSuchUpload")) return false;
+      throw err;
+    }
+  }
+
+  /** The stored object's size, or undefined when it doesn't exist. */
+  async size(key: string): Promise<number | undefined> {
+    try {
+      const out = await this.s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
+      return out.ContentLength;
+    } catch (err) {
+      if (named(err, "NotFound", "NoSuchKey")) return undefined;
+      throw err;
+    }
+  }
+
+  async abortMultipart(key: string, uploadId: string): Promise<void> {
+    try {
+      await this.s3.send(new AbortMultipartUploadCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId }));
+    } catch (err) {
+      if (!named(err, "NoSuchUpload")) throw err;
+    }
+  }
+
+  /** Deletes the current version. (The bucket is versioned; the old version expires after 7 days.) */
+  async delete(key: string): Promise<void> {
+    await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+}

@@ -5,6 +5,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MembersPanel } from "@/components/drives/members-panel";
 import { driveHref } from "@/components/shell/nav";
+import { DropOverlay, type Dropped } from "@/components/upload/drop-overlay";
+import { UploadButton } from "@/components/upload/upload-button";
+import { useUploads } from "@/components/upload/upload-provider";
+import type { PathedFile } from "@/lib/upload/manager";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ApiError } from "@/lib/api/graphql";
@@ -39,6 +43,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const query = useFolder(driveId, folderId, sort);
   const create = useCreateFolder(driveId, folderId);
   const listRef = useRef<HTMLDivElement>(null);
+  const uploads = useUploads();
 
   const replaceParams = (next: URLSearchParams) => {
     const qs = next.toString();
@@ -133,6 +138,12 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const empty = items.length === 0 && !creating;
 
   const shared = drive.kind === "SHARED";
+  const destination = { driveId, parentId: folder?.id ?? null, folderName: title };
+  const upload = (files: (File | PathedFile)[]) => uploads.add(files, destination);
+  const onDrop = ({ files, unreadable }: Dropped) => {
+    for (const path of unreadable) uploads.reject(path, "Couldn't be read from your computer.", destination);
+    if (files.length) upload(files);
+  };
 
   return (
     <div className="flex min-h-full">
@@ -160,10 +171,13 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
                   type="button"
                   onClick={() => setCreating(true)}
                   disabled={creating}
-                  className="inline-flex h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-60"
+                  className="inline-flex h-10 items-center gap-2 rounded-md border border-rule-strong px-3.5 text-sm font-medium text-ink hover:bg-paper-sunken disabled:opacity-60"
                 >
                   <FolderPlus size={17} aria-hidden /> New folder
                 </button>
+              )}
+              {editable && (
+                <UploadButton onFiles={upload} />
               )}
             </>
           }
@@ -181,8 +195,8 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
             )}
             {editable ? (
               <p>
-                Drag files or whole folders onto this page to upload them, or make a <strong>New folder</strong> to start
-                organizing.
+                Drag files or whole folders onto this page, or use <strong>Upload</strong>. Folders keep their structure.
+                Or make a <strong>New folder</strong> to start organizing.
               </p>
             ) : (
               <p>You can view this drive. Ask a manager if you need to add things.</p>
@@ -212,6 +226,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
 
         {query.hasNextPage && <LoadMore onMore={() => query.fetchNextPage()} loading={query.isFetchingNextPage} />}
       </div>
+      {editable && <DropOverlay folderName={title} onDrop={onDrop} />}
       {shared && panelOpen && <MembersPanel driveId={driveId} onClose={() => setPanel(false)} />}
     </div>
   );

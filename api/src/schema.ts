@@ -3,6 +3,8 @@ import type { MercuriusContext } from "mercurius";
 import type { AuthContext } from "./auth/context.js";
 import { driveResolvers, driveSchema } from "./drives/resolvers.js";
 import { repos, type Repos } from "./graphql/context.js";
+import { fileResolvers, fileSchema } from "./files/resolvers.js";
+import type { FileStore } from "./files/store.js";
 import { itemResolvers, itemSchema } from "./items/resolvers.js";
 import { gqlError } from "./graphql/errors.js";
 
@@ -31,7 +33,7 @@ const baseSchema = /* GraphQL */ `
   }
 `;
 
-export const schema = [baseSchema, driveSchema, itemSchema].join("\n");
+export const schema = [baseSchema, driveSchema, itemSchema, fileSchema].join("\n");
 
 export type { Repos };
 
@@ -40,6 +42,8 @@ declare module "mercurius" {
     auth: AuthContext;
     /** Undefined when the API runs without a database (some tests, local dev without Mongo). */
     repos?: Repos;
+    /** Undefined when no files bucket is configured. */
+    files?: FileStore;
   }
 }
 
@@ -80,6 +84,7 @@ export const resolvers = {
   Mutation: {
     ...driveResolvers.Mutation,
     ...itemResolvers.Mutation,
+    ...fileResolvers.Mutation,
   },
   Drive: driveResolvers.Drive,
   Item: itemResolvers.Item,

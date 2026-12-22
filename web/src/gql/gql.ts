@@ -25,6 +25,10 @@ type Documents = {
     "\n  mutation CreateSharedDrive($name: String!) {\n    createSharedDrive(name: $name) {\n      ...DriveDetails\n    }\n  }\n": typeof types.CreateSharedDriveDocument,
     "\n  mutation RenameDrive($id: ID!, $name: String!) {\n    renameDrive(id: $id, name: $name) {\n      ...DriveDetails\n    }\n  }\n": typeof types.RenameDriveDocument,
     "\n  mutation SetMember($driveId: ID!, $user: PrincipalInput!, $role: DriveRole) {\n    setMember(driveId: $driveId, user: $user, role: $role) {\n      ...DriveDetails\n    }\n  }\n": typeof types.SetMemberDocument,
+    "\n  mutation BeginUpload($input: BeginUploadInput!) {\n    beginUpload(input: $input) {\n      item {\n        id\n        name\n      }\n      method\n      url\n      contentType\n      partSize\n      partCount\n    }\n  }\n": typeof types.BeginUploadDocument,
+    "\n  mutation SignParts($itemId: ID!, $partNumbers: [Int!]!) {\n    signParts(itemId: $itemId, partNumbers: $partNumbers) {\n      partNumber\n      url\n    }\n  }\n": typeof types.SignPartsDocument,
+    "\n  mutation CompleteUpload($itemId: ID!, $parts: [PartInput!]) {\n    completeUpload(itemId: $itemId, parts: $parts) {\n      id\n      name\n    }\n  }\n": typeof types.CompleteUploadDocument,
+    "\n  mutation AbortUpload($itemId: ID!) {\n    abortUpload(itemId: $itemId)\n  }\n": typeof types.AbortUploadDocument,
 };
 const documents: Documents = {
     "\n  query Drives {\n    drives {\n      id\n      kind\n      name\n      myRole\n      members {\n        person {\n          id\n          name\n          email\n        }\n      }\n    }\n  }\n": types.DrivesDocument,
@@ -37,6 +41,10 @@ const documents: Documents = {
     "\n  mutation CreateSharedDrive($name: String!) {\n    createSharedDrive(name: $name) {\n      ...DriveDetails\n    }\n  }\n": types.CreateSharedDriveDocument,
     "\n  mutation RenameDrive($id: ID!, $name: String!) {\n    renameDrive(id: $id, name: $name) {\n      ...DriveDetails\n    }\n  }\n": types.RenameDriveDocument,
     "\n  mutation SetMember($driveId: ID!, $user: PrincipalInput!, $role: DriveRole) {\n    setMember(driveId: $driveId, user: $user, role: $role) {\n      ...DriveDetails\n    }\n  }\n": types.SetMemberDocument,
+    "\n  mutation BeginUpload($input: BeginUploadInput!) {\n    beginUpload(input: $input) {\n      item {\n        id\n        name\n      }\n      method\n      url\n      contentType\n      partSize\n      partCount\n    }\n  }\n": types.BeginUploadDocument,
+    "\n  mutation SignParts($itemId: ID!, $partNumbers: [Int!]!) {\n    signParts(itemId: $itemId, partNumbers: $partNumbers) {\n      partNumber\n      url\n    }\n  }\n": types.SignPartsDocument,
+    "\n  mutation CompleteUpload($itemId: ID!, $parts: [PartInput!]) {\n    completeUpload(itemId: $itemId, parts: $parts) {\n      id\n      name\n    }\n  }\n": types.CompleteUploadDocument,
+    "\n  mutation AbortUpload($itemId: ID!) {\n    abortUpload(itemId: $itemId)\n  }\n": types.AbortUploadDocument,
 };
 
 /**
@@ -79,6 +87,22 @@ export function graphql(source: "\n  mutation RenameDrive($id: ID!, $name: Strin
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation SetMember($driveId: ID!, $user: PrincipalInput!, $role: DriveRole) {\n    setMember(driveId: $driveId, user: $user, role: $role) {\n      ...DriveDetails\n    }\n  }\n"): typeof import('./graphql').SetMemberDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation BeginUpload($input: BeginUploadInput!) {\n    beginUpload(input: $input) {\n      item {\n        id\n        name\n      }\n      method\n      url\n      contentType\n      partSize\n      partCount\n    }\n  }\n"): typeof import('./graphql').BeginUploadDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation SignParts($itemId: ID!, $partNumbers: [Int!]!) {\n    signParts(itemId: $itemId, partNumbers: $partNumbers) {\n      partNumber\n      url\n    }\n  }\n"): typeof import('./graphql').SignPartsDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CompleteUpload($itemId: ID!, $parts: [PartInput!]) {\n    completeUpload(itemId: $itemId, parts: $parts) {\n      id\n      name\n    }\n  }\n"): typeof import('./graphql').CompleteUploadDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation AbortUpload($itemId: ID!) {\n    abortUpload(itemId: $itemId)\n  }\n"): typeof import('./graphql').AbortUploadDocument;
 
 
 export function graphql(source: string) {

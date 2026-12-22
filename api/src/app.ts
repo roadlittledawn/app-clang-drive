@@ -1,4 +1,4 @@
-import { S3Client } from "@aws-sdk/client-s3";
+import type { S3Client } from "@aws-sdk/client-s3";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -12,6 +12,7 @@ import { withIndexes } from "./db/indexes.js";
 import { createDbProvider } from "./db/mongo.js";
 import { DrivesRepository } from "./drives/repository.js";
 import { joinPendingDrives } from "./drives/resolvers.js";
+import { createS3Client, FileStore } from "./files/store.js";
 import { ItemsRepository } from "./items/repository.js";
 import { healthReport } from "./health.js";
 import { resolvers, schema, type Repos } from "./schema.js";
@@ -25,8 +26,8 @@ export interface AppOptions {
   authKeys?: JWTVerifyGetKey;
   /** Overrides the database (tests). */
   db?: () => Promise<Db>;
-  /** Overrides the S3 client (tests). */
-  s3?: Pick<S3Client, "send">;
+  /** Overrides the S3 client (tests: the AWS Emulator). */
+  s3?: S3Client;
 }
 
 /** Builds the Fastify app. Shared by the Lambda handler, the local dev server and tests. */
@@ -41,7 +42,8 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
       : undefined;
   const rawDb = opts.db ?? (mongoUri ? createDbProvider(mongoUri, config.mongo.dbName) : undefined);
   const db = rawDb && withIndexes(rawDb);
-  const s3 = opts.s3 ?? (config.filesBucket ? new S3Client({ region: config.awsRegion }) : undefined);
+  const s3 = opts.s3 ?? (config.filesBucket ? createS3Client({ region: config.awsRegion }) : undefined);
+  const files = s3 && config.filesBucket ? new FileStore(s3, config.filesBucket) : undefined;
   const repos: Repos | undefined = db
     ? { drives: new DrivesRepository(db), items: new ItemsRepository(db), users: new UsersRepository(db) }
     : undefined;
@@ -92,7 +94,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     resolvers,
     path: "/graphql",
     graphiql: false,
-    context: (request) => ({ auth: request.auth!, repos }),
+    context: (request) => ({ auth: request.auth!, repos, files }),
   });
 
   return app;

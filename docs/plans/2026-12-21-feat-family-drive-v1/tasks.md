@@ -72,7 +72,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: `createSharedDrive`, `renameDrive`, `setMember` (by userId or email → pending); pending members resolved at first sign-in; the conditional update for the last-manager rule; the admin override.
   - Verify: integration tests: the creator becomes manager; the last manager can't leave, be removed or be demoted; an admin can promote; a pending member resolves on sign-in; a non-manager is forbidden.
 
-- [ ] **9. feat(api): folders and listing with sorting and pagination**
+- [x] **9. feat(api): folders and listing with sorting and pagination**
   - Covers: R12, R13, R14
   - Change: the `items` collection and indexes; `createFolder` (name conflicts, ancestors, pathText); the `folder` query with sort and cursor.
   - Verify: integration tests for nesting, conflicts, sort orders, pagination and access denied.
@@ -148,7 +148,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 - [ ] **21. feat(api): share with users, pending email shares, and Shared with me**
   - Covers: R3, R28, R29, R30, R31, R35, N1
-  - Change: `shares` collection; `share` mutation (owner/manager only); pending shares resolved at sign-in; share role in `effectiveRole` (ancestors); `sharedWithMe` and `users` queries.
+  - Change: `shares` collection; `share` mutation (owner/manager only); pending shares resolved at sign-in; share role in `effectiveRole` (ancestors); `sharedWithMe` and `users` queries. Load share grants in `access/resolve.ts` (`roleOn`), which every item resolver already calls. For a user with no drive role, trim `Item.path` and `FolderPage` breadcrumbs to start at the shared root, so folder names above it don't leak (R35).
   - Verify: integration tests: folder share covers new children; revoke; an editor can't re-share; no leaks in listings or search for unshared siblings.
 
 - [ ] **22. feat(web): share panel and Shared with me view**

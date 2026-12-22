@@ -18,3 +18,11 @@ export function cleanEmail(raw: string): string {
   if (!EMAIL.test(email) || email.length > 254) throw gqlError("BAD_USER_INPUT", "That doesn't look like an email address.");
   return email;
 }
+
+/** A file or folder name: a plain name, not a path. */
+export function cleanItemName(raw: string, what: string): string {
+  const name = cleanName(raw, what, 255);
+  if (/[/\\]/.test(name)) throw gqlError("BAD_USER_INPUT", `${what} can't contain / or \\.`);
+  if (name === "." || name === "..") throw gqlError("BAD_USER_INPUT", `${what} can't be . or ..`);
+  return name;
+}

@@ -3,13 +3,8 @@ import type { ObjectId } from "mongodb";
 import { can, driveRole, type DriveRole, type Role } from "../access/roles.js";
 import { gqlError } from "../graphql/errors.js";
 import { cleanEmail, cleanName } from "../graphql/validate.js";
-import type { UsersRepository } from "../users/repository.js";
+import { repos } from "../graphql/context.js";
 import type { DriveDoc, DrivesRepository, MemberChange } from "./repository.js";
-
-export interface DriveRepos {
-  drives: DrivesRepository;
-  users: UsersRepository;
-}
 
 export const driveSchema = /* GraphQL */ `
   extend type Query {
@@ -93,15 +88,10 @@ export const driveSchema = /* GraphQL */ `
   }
 `;
 
-type DriveParent = DriveDoc & { myRole: Role };
+export type DriveParent = DriveDoc & { myRole: Role };
 type Ctx = MercuriusContext;
 
-function repos(ctx: Ctx): DriveRepos {
-  if (!ctx.repos) throw new Error("database not configured");
-  return ctx.repos;
-}
-
-const withRole = (userId: string, d: DriveDoc): DriveParent => ({ ...d, myRole: driveRole(userId, d) });
+export const withRole = (userId: string, d: DriveDoc): DriveParent => ({ ...d, myRole: driveRole(userId, d) });
 
 /** Loads a live drive the caller can see, or NOT_FOUND (missing and inaccessible look the same). */
 async function visibleDrive(ctx: Ctx, id: string, opts: { allowAdmin?: boolean } = {}): Promise<DriveParent> {

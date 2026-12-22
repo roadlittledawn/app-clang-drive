@@ -1,7 +1,9 @@
 import { GraphQLScalarType, Kind } from "graphql";
 import type { MercuriusContext } from "mercurius";
 import type { AuthContext } from "./auth/context.js";
-import { driveResolvers, driveSchema, type DriveRepos } from "./drives/resolvers.js";
+import { driveResolvers, driveSchema } from "./drives/resolvers.js";
+import type { Repos } from "./graphql/context.js";
+import { itemResolvers, itemSchema } from "./items/resolvers.js";
 import { gqlError } from "./graphql/errors.js";
 
 // The GraphQL schema: base types here, one module per area (SDL + resolvers) merged below.
@@ -27,9 +29,9 @@ const baseSchema = /* GraphQL */ `
   }
 `;
 
-export const schema = [baseSchema, driveSchema].join("\n");
+export const schema = [baseSchema, driveSchema, itemSchema].join("\n");
 
-export type Repos = DriveRepos;
+export type { Repos };
 
 declare module "mercurius" {
   interface MercuriusContext {
@@ -67,9 +69,13 @@ export const resolvers = {
       isAdmin: ctx.auth.isAdmin,
     }),
     ...driveResolvers.Query,
+    ...itemResolvers.Query,
   },
   Mutation: {
     ...driveResolvers.Mutation,
+    ...itemResolvers.Mutation,
   },
   Drive: driveResolvers.Drive,
+  Item: itemResolvers.Item,
+  FolderPage: itemResolvers.FolderPage,
 };

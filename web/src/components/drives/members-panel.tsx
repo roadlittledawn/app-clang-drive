@@ -14,8 +14,8 @@ import {
   useSetMember,
   type Principal,
 } from "@/lib/hooks/drives";
-import { AddMember } from "./add-member";
-import { LAST_MANAGER_HINT, ROLE_NAME, ROLES } from "./roles";
+import { AddPerson } from "@/components/people/add-person";
+import { LAST_MANAGER_HINT, ROLE_HELP, ROLE_NAME, ROLES } from "./roles";
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : "Something went wrong.");
 
@@ -195,7 +195,14 @@ export function MembersPanel({ driveId, onClose }: { driveId: string; onClose: (
           <h3 id="add-people" className="label-caps mb-2">
             Add people
           </h3>
-          <AddMember exclude={exclude} onAdd={(user, role) => setMember.mutateAsync({ user, role })} />
+          <AddPerson
+            exclude={exclude}
+            onAdd={(user, role: DriveRole) => setMember.mutateAsync({ user, role })}
+            roles={ROLES}
+            roleName={ROLE_NAME}
+            roleHelp={ROLE_HELP}
+            defaultRole="EDITOR"
+          />
         </section>
       )}
 

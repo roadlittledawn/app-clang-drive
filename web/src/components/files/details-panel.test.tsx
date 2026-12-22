@@ -35,7 +35,8 @@ const ITEM: ItemDetails = {
   place: null,
   date: "1985-06",
   myRole: "EDITOR",
-  drive: { id: "d2", name: "Family", kind: "SHARED", members: [{ person: { id: "a" } }, { person: { id: "b" } }, { person: { id: "c" } }] },
+  shares: [],
+  drive: { id: "d2", name: "Family", kind: "SHARED", myRole: "EDITOR", members: [{ person: { id: "a" } }, { person: { id: "b" } }, { person: { id: "c" } }] },
 } as ItemDetails;
 
 function respond(item: ItemDetails, update?: (vars: Record<string, unknown>) => Promise<unknown>) {
@@ -80,7 +81,7 @@ describe("DetailsPanel (R23)", () => {
     expect(field("From").textContent).toBe("Jun 1985");
     expect(field("People").textContent).toBe("Mom, Dad");
     expect(field("Place").textContent).toBe("—");
-    expect(field("Who can see it").textContent).toBe("Everyone in Family can see this (3 people).");
+    expect(screen.getByRole("region", { name: "Who can see it" }).textContent).toContain("Everyone in Family (3 people).");
     expect(field("Description").textContent).toContain("(suggested by AI)");
     expect(screen.getByRole("link", { name: "wedding" }).getAttribute("href")).toBe("/search?q=wedding");
     expect(screen.getByRole("link", { name: /family/ }).textContent).toContain("suggested by AI");

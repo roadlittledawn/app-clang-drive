@@ -1,9 +1,7 @@
 "use client";
 
 import { useDeferredValue, useId, useState } from "react";
-import type { DriveRole } from "@/gql/graphql";
 import { initials, useUsers, type Principal } from "@/lib/hooks/drives";
-import { ROLE_HELP, ROLE_NAME, ROLES } from "./roles";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -14,23 +12,39 @@ interface Person {
 }
 
 /**
- * Add someone by name (from people who use Clang Drive) or by any email address. A combobox: type to
- * filter, arrows to choose, Enter to pick; Enter again adds.
+ * Add someone by name (from people who use Clang Drive) or by any email address, with a role. A
+ * combobox: type to filter, arrows to choose, Enter to pick; Enter again adds. Used for drive
+ * members and for sharing.
  */
-export function AddMember({
+export function AddPerson<R extends string>({
   exclude,
   onAdd,
+  roles,
+  roleName,
+  roleHelp,
+  defaultRole,
+  action = "Add",
+  pendingAction = "Adding…",
+  inputRef,
 }: {
-  /** User ids and emails already in the drive. */
+  /** User ids and emails already there. */
   exclude: Set<string>;
-  onAdd: (user: Principal, role: DriveRole) => Promise<unknown>;
+  onAdd: (user: Principal, role: R) => Promise<unknown>;
+  roles: R[];
+  roleName: Record<R, string>;
+  roleHelp: Record<R, string>;
+  defaultRole: R;
+  /** The button's label, and while it works. */
+  action?: string;
+  pendingAction?: string;
+  inputRef?: React.Ref<HTMLInputElement>;
 }) {
   const id = useId();
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<Person>();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [role, setRole] = useState<DriveRole>("EDITOR");
+  const [role, setRole] = useState<R>(defaultRole);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const q = useDeferredValue(text.trim());
@@ -82,6 +96,7 @@ export function AddMember({
       </label>
       <div className="relative">
         <input
+          ref={inputRef}
           id={`${id}-who`}
           role="combobox"
           aria-expanded={showList}
@@ -159,12 +174,12 @@ export function AddMember({
         <select
           id={`${id}-role`}
           value={role}
-          onChange={(e) => setRole(e.target.value as DriveRole)}
+          onChange={(e) => setRole(e.target.value as R)}
           className="h-10 rounded-sm border border-rule-strong bg-paper px-2 text-sm text-ink"
         >
-          {ROLES.map((r) => (
+          {roles.map((r) => (
             <option key={r} value={r}>
-              {ROLE_NAME[r]}
+              {roleName[r]}
             </option>
           ))}
         </select>
@@ -173,7 +188,7 @@ export function AddMember({
           disabled={pending}
           className="h-10 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-60"
         >
-          {pending ? "Adding…" : "Add"}
+          {pending ? pendingAction : action}
         </button>
       </div>
       {error ? (
@@ -182,7 +197,7 @@ export function AddMember({
         </p>
       ) : (
         <p id={`${id}-hint`} className="text-xs leading-snug text-ink-muted">
-          {ROLE_HELP[role]} Someone who hasn&apos;t signed in yet gets an invite that starts working at their first sign-in.
+          {roleHelp[role]} Someone who hasn&apos;t signed in yet gets an invite that starts working at their first sign-in.
         </p>
       )}
     </form>

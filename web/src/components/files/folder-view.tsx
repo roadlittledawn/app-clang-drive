@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderPlus, Users } from "lucide-react";
+import { FolderPlus, Share2, Users } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MembersPanel } from "@/components/drives/members-panel";
@@ -18,6 +18,7 @@ import { useCreateFolder, useFolder } from "@/lib/hooks/folder";
 import { useViewMode } from "@/lib/hooks/view-mode";
 import { Breadcrumbs, type Crumb } from "./breadcrumbs";
 import { DetailsPanel } from "./details-panel";
+import { canShareRole } from "./share-section";
 import { FilePreview } from "./file-preview";
 import { MoveDialog, type MoveSubject } from "./move-dialog";
 import { RenameField } from "./rename-field";
@@ -72,12 +73,14 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
     replaceParams(next);
     if (!open) requestAnimationFrame(() => membersButton.current?.focus());
   };
-  const showDetails = (id: string | undefined) => {
+  const showDetails = (id: string | undefined, opts: { share?: boolean } = {}) => {
     const next = new URLSearchParams(params);
     next.delete("panel");
     next.delete("preview");
+    next.delete("share");
     if (id) next.set("item", id);
     else next.delete("item");
+    if (id && opts.share) next.set("share", "1");
     replaceParams(next);
   };
   const showPreview = (id: string | undefined) => {
@@ -170,12 +173,14 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   }
 
   const { drive, folder, myRole } = first;
+  // Someone with only a share starts from Shared with me, not the drive (which they can't open).
+  const viaShare = drive.myRole === "NONE";
   const driveTitle = drive.kind === "PERSONAL" ? "My Files" : drive.name;
   const title = folder ? folder.name : driveTitle;
   const editable = canEdit(myRole);
   const crumbs: Crumb[] = folder
     ? [
-        { label: driveTitle, href: driveHref(driveId), folderId: null },
+        viaShare ? { label: "Shared with me", href: "/shared" } : { label: driveTitle, href: driveHref(driveId), folderId: null },
         ...folder.path.map((p) => ({ label: p.name, href: folderHref(driveId, p.id), folderId: p.id })),
         { label: folder.name, href: folderHref(driveId, folder.id) },
       ]
@@ -183,7 +188,9 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const parentHref = folder
     ? folder.path.length
       ? folderHref(driveId, folder.path[folder.path.length - 1]!.id)
-      : driveHref(driveId)
+      : viaShare
+        ? "/shared"
+        : driveHref(driveId)
     : undefined;
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -239,6 +246,15 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
                   className="inline-flex h-10 items-center gap-2 rounded-md border border-rule-strong px-3.5 text-sm font-medium text-ink hover:bg-paper-sunken aria-expanded:bg-accent-soft aria-expanded:text-accent-strong"
                 >
                   <Users size={17} aria-hidden /> Members
+                </button>
+              )}
+              {folder && canShareRole(myRole) && (
+                <button
+                  type="button"
+                  onClick={() => showDetails(folder.id, { share: true })}
+                  className="inline-flex h-10 items-center gap-2 rounded-md border border-rule-strong px-3.5 text-sm font-medium text-ink hover:bg-paper-sunken"
+                >
+                  <Share2 size={17} aria-hidden /> Share
                 </button>
               )}
               {editable && (
@@ -332,6 +348,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
           onClose={closeDetails}
           onMove={(item) => setMoving([{ id: item.id, name: item.name, kind: item.kind, parentId: item.parentId ?? null }])}
           onPreview={(item) => showPreview(item.id)}
+          startSharing={params.get("share") === "1"}
         />
       )}
       {previewItem && (

@@ -37,6 +37,7 @@ export const FolderQuery = graphql(`
         id
         name
         kind
+        myRole
       }
       folder {
         id
@@ -198,6 +199,9 @@ export const SearchQuery = graphql(`
             id
             name
           }
+          drive {
+            myRole
+          }
         }
         highlights {
           field
@@ -252,11 +256,73 @@ export const ItemDetailsFragment = graphql(`
       id
       name
       kind
+      myRole
       members {
         person {
           id
         }
       }
+    }
+    shares {
+      ...ShareEntry
+    }
+  }
+`);
+
+export const ShareEntryFragment = graphql(`
+  fragment ShareEntry on Share {
+    id
+    person {
+      id
+      name
+      email
+    }
+    email
+    pending
+    role
+    sharedBy {
+      id
+      name
+    }
+    sharedAt
+    via {
+      id
+      name
+    }
+  }
+`);
+
+export const ShareMutation = graphql(`
+  mutation Share($itemId: ID!, $user: PrincipalInput!, $role: ShareRole) {
+    share(itemId: $itemId, user: $user, role: $role) {
+      ...ShareEntry
+    }
+  }
+`);
+
+export const SharedWithMeQuery = graphql(`
+  query SharedWithMe($after: String) {
+    sharedWithMe(after: $after) {
+      entries {
+        role
+        sharedAt
+        sharedBy {
+          id
+          name
+          email
+        }
+        item {
+          id
+          kind
+          name
+          driveId
+          size
+          ext
+          category
+          modifiedAt
+        }
+      }
+      nextCursor
     }
   }
 `);

@@ -19,6 +19,7 @@ const hit = (over: Partial<Hit["item"]> = {}, highlights: Hit["highlights"] = []
     modifiedAt: "2019-03-04T10:00:00.000Z",
     uploaderName: "Mom",
     path: [{ id: "p1", name: "Grandma's Recipes" }],
+    drive: { myRole: "EDITOR" },
     ...over,
   },
 });
@@ -28,6 +29,8 @@ describe("locationHref", () => {
     expect(locationHref(hit().item)).toBe("/drive/d1/folder/p1?item=f1");
     expect(locationHref(hit({ parentId: null, path: [] }).item)).toBe("/drive/d1?item=f1");
     expect(locationHref(hit({ kind: "FOLDER", id: "p9" }).item)).toBe("/drive/d1/folder/p9");
+    // A file shared on its own: its folder isn't the user's to open.
+    expect(locationHref(hit({ parentId: null, path: [], drive: { myRole: "NONE" } }).item)).toBe("/shared?item=f1");
   });
 });
 

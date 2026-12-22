@@ -14,6 +14,8 @@ export interface UploadEntry {
   size: number;
   loaded: number;
   status: UploadStatus;
+  /** Paused until the browser is back online. */
+  waiting?: boolean;
   error?: string;
   destination: Destination;
 }
@@ -53,7 +55,16 @@ export class UploadManager {
   add(files: Iterable<File>, destination: Destination): void {
     for (const file of files) {
       const id = `u${++this.seq}`;
-      this.uploads.set(id, new FileUpload(file, destination, this.deps, (loaded) => this.update(id, { loaded })));
+      this.uploads.set(
+        id,
+        new FileUpload(
+          file,
+          destination,
+          this.deps,
+          (loaded) => this.update(id, { loaded }),
+          (waiting) => this.update(id, { waiting }),
+        ),
+      );
       this.entries = [...this.entries, { id, name: file.name, size: file.size, loaded: 0, status: "queued", destination }];
     }
     this.emit();
@@ -112,11 +123,11 @@ export class UploadManager {
     try {
       const item = await upload.run();
       if (this.find(id)?.status !== "uploading") return;
-      this.update(id, { status: "done", name: item.name, loaded: upload.file.size });
+      this.update(id, { status: "done", name: item.name, loaded: upload.file.size, waiting: false });
       this.onFileDone(this.find(id)!.destination);
     } catch (err) {
       if (this.find(id)?.status !== "uploading") return; // cancelled meanwhile
-      this.update(id, { status: "failed", error: describeError(err) });
+      this.update(id, { status: "failed", error: describeError(err), waiting: false });
     }
   }
 

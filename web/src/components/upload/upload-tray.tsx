@@ -56,7 +56,7 @@ export function UploadTray({ manager, entries }: { manager: UploadManager; entri
             <h2 className="font-display text-lg italic leading-tight text-ink">{summarize(entries)}</h2>
             {busy && (
               <p className="tabular text-xs text-ink-muted">
-                {formatBytes(loaded)} of {formatBytes(total)}
+                {entries.some((e) => e.waiting) ? "Paused: you're offline. It'll carry on when you reconnect." : `${formatBytes(loaded)} of ${formatBytes(total)}`}
               </p>
             )}
           </div>
@@ -102,16 +102,7 @@ export function UploadTray({ manager, entries }: { manager: UploadManager; entri
 function UploadRow({ entry: e, manager }: { entry: UploadEntry; manager: UploadManager }) {
   const fraction = e.size ? Math.min(1, e.loaded / e.size) : e.status === "done" ? 1 : 0;
   const failed = e.status === "failed";
-  const status =
-    e.status === "queued"
-      ? "Waiting"
-      : e.status === "uploading"
-        ? `${Math.floor(fraction * 100)}% · ${formatBytes(e.loaded)} of ${formatBytes(e.size)}`
-        : e.status === "done"
-          ? `In ${e.destination.folderName}`
-          : e.status === "cancelled"
-            ? "Cancelled"
-            : e.error;
+  const status = statusText(e, fraction);
   return (
     <li className="relative flex items-center gap-3 border-b border-rule px-4 py-2.5 last:border-b-0">
       <ItemIcon kind="FILE" category={categoryOf(e.name)} />
@@ -154,6 +145,22 @@ function UploadRow({ entry: e, manager }: { entry: UploadEntry; manager: UploadM
       )}
     </li>
   );
+}
+
+function statusText(e: UploadEntry, fraction: number): string | undefined {
+  const percent = Math.floor(fraction * 100);
+  switch (e.status) {
+    case "queued":
+      return "Waiting";
+    case "uploading":
+      return e.waiting ? `Waiting for connection… ${percent}% sent` : `${percent}% · ${formatBytes(e.loaded)} of ${formatBytes(e.size)}`;
+    case "done":
+      return `In ${e.destination.folderName}`;
+    case "cancelled":
+      return "Cancelled";
+    default:
+      return e.error;
+  }
 }
 
 /** What the live region says: each file as it finishes or fails, and the batch when it's over. */

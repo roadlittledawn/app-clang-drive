@@ -252,6 +252,92 @@ describe("FileUpload", () => {
   });
 });
 
+
+/** A switchable network: going offline fires the listeners, back online resolves the waiters. */
+function network() {
+  let up = true;
+  const offline = new Set<() => void>();
+  const waiters: (() => void)[] = [];
+  return {
+    connectivity: {
+      online: () => up,
+      onOffline: (cb: () => void) => {
+        offline.add(cb);
+        return () => {
+          offline.delete(cb);
+        };
+      },
+      untilOnline: () => (up ? Promise.resolve() : new Promise<void>((r) => waiters.push(r))),
+    },
+    goOffline() {
+      up = false;
+      offline.forEach((cb) => cb());
+    },
+    goOnline() {
+      up = true;
+      waiters.splice(0).forEach((r) => r());
+    },
+  };
+}
+
+describe("FileUpload on a dropped connection", () => {
+  it("pauses while offline, without using up retries, and carries on from the parts already sent", async () => {
+    const f = fakes(100 * MB); // 7 parts
+    f.speed.ms = 30;
+    const net = network();
+    const waiting: boolean[] = [];
+    const sleep = vi.fn(instant);
+    const up = new FileUpload(fakeFile("big.mov", 100 * MB), target, { ...f, sleep, connectivity: net.connectivity }, undefined, (w) =>
+      waiting.push(w),
+    );
+    const run = up.run();
+    await vi.waitFor(() => expect(f.puts.length).toBeGreaterThanOrEqual(4));
+    net.goOffline();
+    await vi.waitFor(() => expect(waiting).toContain(true));
+    const sentWhileUp = f.puts.length;
+    await new Promise((r) => setTimeout(r, 100));
+    expect(f.puts.length).toBe(sentWhileUp); // nothing moves while offline
+    net.goOnline();
+    await run;
+    expect(waiting.at(-1)).toBe(false);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(new Set(f.puts).size).toBe(7);
+    expect(f.puts).toHaveLength(7); // no part sent twice
+    expect(f.api.begin).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops a transfer that stalls and retries it", async () => {
+    const f = fakes(5 * MB);
+    let calls = 0;
+    f.transport.put = vi.fn(async (_url, body, { signal, onProgress }) => {
+      if (++calls === 1) {
+        // Hangs without progress, like an upload over a dead connection.
+        await new Promise((_r, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+      }
+      onProgress(body.size);
+      return { etag: null };
+    });
+    const sleep = vi.fn(instant);
+    await new FileUpload(fakeFile("a.bin", 5 * MB), target, { ...f, sleep, stallMs: 20 }).run();
+    expect(calls).toBe(2);
+    expect(sleep).toHaveBeenCalledTimes(1);
+    expect(f.completed).toHaveLength(1);
+  });
+
+  it("keeps a slow transfer going as long as it makes progress", async () => {
+    const f = fakes(5 * MB);
+    f.transport.put = vi.fn(async (_url, body, { onProgress }) => {
+      for (let i = 1; i <= 5; i++) {
+        await new Promise((r) => setTimeout(r, 10));
+        onProgress((body.size * i) / 5);
+      }
+      return { etag: null };
+    });
+    await new FileUpload(fakeFile("a.bin", 5 * MB), target, { ...f, sleep: instant, stallMs: 25 }).run();
+    expect(f.transport.put).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("isTransient", () => {
   it("retries the network and an unreachable API, nothing the API decided", () => {
     expect(isTransient(new TypeError("Failed to fetch"))).toBe(true);

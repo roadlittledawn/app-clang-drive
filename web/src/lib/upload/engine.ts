@@ -49,9 +49,45 @@ export interface CodedError {
   reason?: string;
 }
 
+/** Whether the browser is online, and word when that changes. */
+export interface Connectivity {
+  online(): boolean;
+  /** Calls back when the browser goes offline; returns an unsubscribe. */
+  onOffline(callback: () => void): () => void;
+  /** Resolves once the browser is back online. */
+  untilOnline(signal: AbortSignal): Promise<void>;
+}
+
+/** The browser's navigator.onLine and online/offline events (always online outside a browser). */
+export const browserConnectivity: Connectivity = {
+  online: () => typeof navigator === "undefined" || navigator.onLine !== false,
+  onOffline(callback) {
+    if (typeof window === "undefined") return () => {};
+    window.addEventListener("offline", callback);
+    return () => window.removeEventListener("offline", callback);
+  },
+  untilOnline(signal) {
+    return new Promise((resolve, reject) => {
+      if (browserConnectivity.online()) return resolve();
+      const done = () => {
+        window.removeEventListener("online", done);
+        resolve();
+      };
+      window.addEventListener("online", done);
+      signal.addEventListener("abort", () => {
+        window.removeEventListener("online", done);
+        reject(signal.reason);
+      });
+    });
+  },
+};
+
 export interface EngineDeps {
   api: UploadApi;
   transport: Transport;
+  connectivity?: Connectivity;
+  /** Overrides STALL_MS (tests). */
+  stallMs?: number;
   /** Waits between retries (tests make it instant). */
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   now?: () => number;
@@ -66,6 +102,11 @@ const RETRY_DELAYS_MS = [1_000, 3_000, 8_000];
 const SIGN_BATCH = 8;
 /** URLs last 15 minutes; re-sign well before that. */
 const URL_FRESH_MS = 10 * 60_000;
+/**
+ * A PUT with no progress for this long is stopped and retried. With the network gone, browsers
+ * can leave an upload hanging for minutes instead of failing it.
+ */
+export const STALL_MS = 45_000;
 
 const defaultSleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
@@ -114,15 +155,19 @@ export class FileUpload {
   private controller?: AbortController;
   private readonly sleep: NonNullable<EngineDeps["sleep"]>;
   private readonly now: () => number;
+  private readonly net: Connectivity;
 
   constructor(
     readonly file: File,
     private readonly target: UploadTarget,
     private readonly deps: EngineDeps,
     private readonly onProgress: (loaded: number) => void = () => {},
+    /** True while paused until the browser is back online. */
+    private readonly onWaiting: (waiting: boolean) => void = () => {},
   ) {
     this.sleep = deps.sleep ?? defaultSleep;
     this.now = deps.now ?? Date.now;
+    this.net = deps.connectivity ?? browserConnectivity;
   }
 
   /** The item id once the API has accepted the upload. */
@@ -160,7 +205,7 @@ export class FileUpload {
 
     if (ticket.method === "SINGLE") {
       await this.retry(
-        () => this.deps.transport.put(ticket.url!, this.file, { contentType: ticket.contentType, onProgress: (n) => this.onProgress(n), signal }),
+        () => this.put(ticket.url!, this.file, { contentType: ticket.contentType, onProgress: (n) => this.onProgress(n), signal }),
         signal,
       );
       this.onProgress(this.file.size);
@@ -199,7 +244,7 @@ export class FileUpload {
       async () => {
         const url = await this.urlFor(ticket, partNumber);
         try {
-          return await this.deps.transport.put(url, blob, {
+          return await this.put(url, blob, {
             signal,
             onProgress: (loaded) => {
               this.inFlight.set(partNumber, loaded);
@@ -220,6 +265,43 @@ export class FileUpload {
     this.inFlight.delete(partNumber);
     this.etags.set(partNumber, etag);
     this.report();
+  }
+
+  /**
+   * transport.put, stopped (as a retryable network failure) when the browser goes offline or the
+   * transfer stalls for STALL_MS, so a dead connection fails fast instead of hanging.
+   */
+  private async put(
+    url: string,
+    body: Blob,
+    opts: { contentType?: string; onProgress: (loaded: number) => void; signal: AbortSignal },
+  ): Promise<{ etag: string | null }> {
+    const attempt = new AbortController();
+    const stop = (reason: unknown) => attempt.abort(reason);
+    const onRunAbort = () => stop(opts.signal.reason);
+    if (opts.signal.aborted) throw opts.signal.reason;
+    opts.signal.addEventListener("abort", onRunAbort);
+    const unsubscribe = this.net.onOffline(() => stop(new TransferError("Went offline", 0)));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop(new TransferError("Stalled", 0)), this.deps.stallMs ?? STALL_MS);
+    };
+    arm();
+    try {
+      return await this.deps.transport.put(url, body, {
+        contentType: opts.contentType,
+        signal: attempt.signal,
+        onProgress: (loaded) => {
+          arm();
+          opts.onProgress(loaded);
+        },
+      });
+    } finally {
+      clearTimeout(timer);
+      unsubscribe();
+      opts.signal.removeEventListener("abort", onRunAbort);
+    }
   }
 
   /** A fresh URL for the part, signing it and the next few missing parts together. */
@@ -256,13 +338,28 @@ export class FileUpload {
     this.onProgress(done);
   }
 
+  /**
+   * Tries again after transient failures: up to RETRIES times with a growing delay, and for as
+   * long as it takes while the browser is offline (that waiting doesn't use up the retries).
+   */
   private async retry<T>(fn: () => Promise<T>, signal: AbortSignal): Promise<T> {
-    for (let attempt = 0; ; attempt++) {
+    let attempt = 0;
+    for (;;) {
       try {
         return await fn();
       } catch (err) {
-        if (signal.aborted || attempt >= RETRIES || !isTransient(err)) throw err;
-        await this.sleep(RETRY_DELAYS_MS[attempt]!, signal);
+        if (signal.aborted || !isTransient(err)) throw err;
+        if (!this.net.online()) {
+          this.onWaiting(true);
+          try {
+            await this.net.untilOnline(signal);
+          } finally {
+            this.onWaiting(false);
+          }
+          continue;
+        }
+        if (attempt >= RETRIES) throw err;
+        await this.sleep(RETRY_DELAYS_MS[attempt++]!, signal);
       }
     }
   }

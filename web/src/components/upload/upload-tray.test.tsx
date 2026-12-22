@@ -20,9 +20,13 @@ function controllableManager() {
     abort: async () => true,
   };
   const transport: Transport = {
-    put: (url, _body, { onProgress }) =>
+    put: (url, _body, { onProgress, signal }) =>
       new Promise((resolve, reject) => {
         pending.set(url, { progress: onProgress, ok: () => resolve({ etag: null }), fail: () => reject(new TransferError("x", 400)) });
+        signal.addEventListener("abort", () => {
+          pending.delete(url);
+          reject(signal.reason);
+        });
       }),
   };
   const manager = new UploadManager({ api, transport, sleep: async () => {} });
@@ -95,6 +99,30 @@ describe("UploadTray", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel a.txt" }));
     expect(screen.getByText("Cancelled")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Close uploads" })).toBeTruthy();
+  });
+
+  it("pauses while the browser is offline and carries on when it's back", async () => {
+    const { manager, pending, until, step } = controllableManager();
+    const setOnline = (on: boolean) => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => on });
+      window.dispatchEvent(new Event(on ? "online" : "offline"));
+    };
+    try {
+      render(<Harness manager={manager} />);
+      await step(() => manager.add([file("a.txt", 1000)], dest));
+      await until("a.txt");
+      await step(() => pending.get("a.txt")!.progress(400));
+      await step(() => setOnline(false));
+      expect(screen.getByText("Waiting for connection… 40% sent")).toBeTruthy();
+      expect(screen.getByText(/Paused: you're offline/)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Retry a.txt" })).toBeNull();
+      await step(() => setOnline(true));
+      await until("a.txt");
+      await step(() => pending.get("a.txt")!.ok());
+      expect(screen.getByRole("heading").textContent).toBe("1 uploaded");
+    } finally {
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => true });
+    }
   });
 
   it("collapses to its header", async () => {

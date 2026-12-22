@@ -2,6 +2,7 @@ import type { MercuriusContext } from "mercurius";
 import { roleOn } from "../access/resolve.js";
 import { can, type Action } from "../access/roles.js";
 import type { DriveDoc } from "../drives/repository.js";
+import { withRole } from "../drives/resolvers.js";
 import { categoryOf, extensionOf } from "../files/naming.js";
 import { repos } from "../graphql/context.js";
 import { gqlError } from "../graphql/errors.js";
@@ -11,6 +12,11 @@ import { MAX_DEPTH, NameTakenError, type ItemDoc, type MetadataChange } from "./
 
 /** Renaming, moving and describing items (R18, R19, N9). */
 export const organizeSchema = /* GraphQL */ `
+  extend type Query {
+    "One file or folder, for its details (R23). NOT_FOUND when it's missing, in the trash or not yours to see."
+    item(id: ID!): Item!
+  }
+
   extend type Mutation {
     "Renames a file or folder (editors). A file's type follows its new extension."
     renameItem(id: ID!, name: String!): Item!
@@ -59,10 +65,21 @@ export const organizeSchema = /* GraphQL */ `
     date: String
     "Who last renamed, moved, edited or uploaded it."
     lastEditor: Person!
+    "The drive it's in."
+    drive: Drive!
+    "Your role on it (drive role, raised by any share on it or above it)."
+    myRole: Role!
   }
 `;
 
 type Ctx = MercuriusContext;
+
+/** An item's drive. Items only reach clients from drives the caller can see, so it exists. */
+async function driveOf(ctx: Ctx, item: ItemDoc): Promise<DriveDoc> {
+  const drive = await repos(ctx).drives.findById(item.driveId);
+  if (!drive) throw itemNotFound();
+  return drive;
+}
 
 export const MAX_MOVE = 500;
 const LIMITS = { description: 5000, tags: 50, tag: 50, people: 50, person: 100, place: 200 };
@@ -145,6 +162,10 @@ const normalizeDate = (d: string) =>
     .join("-");
 
 export const organizeResolvers = {
+  Query: {
+    item: async (_root: unknown, args: { id: string }, ctx: Ctx): Promise<ItemDoc> => (await editable(ctx, args.id, "list")).item,
+  },
+
   Mutation: {
     renameItem: async (_root: unknown, args: { id: string; name: string }, ctx: Ctx): Promise<ItemDoc> => {
       const { item } = await editable(ctx, args.id, "rename");
@@ -240,6 +261,8 @@ export const organizeResolvers = {
     description: (i: ItemDoc) => (i.description ? { value: i.description.value, source: i.description.source.toUpperCase() } : null),
     tags: (i: ItemDoc) => (i.tags ?? []).map((t) => ({ name: t.name, source: t.source.toUpperCase() })),
     people: (i: ItemDoc) => i.people ?? [],
+    drive: async (i: ItemDoc, _args: unknown, ctx: Ctx) => withRole(ctx.auth.userId, await driveOf(ctx, i)),
+    myRole: async (i: ItemDoc, _args: unknown, ctx: Ctx) => (await roleOn(ctx, await driveOf(ctx, i), i)).toUpperCase(),
     lastEditor: async (i: ItemDoc, _args: unknown, ctx: Ctx) => {
       const p = (await repos(ctx).users.findByIds([i.lastEditorId])).get(i.lastEditorId);
       return { id: i.lastEditorId, email: p?.email ?? "", name: p?.name ?? (i.lastEditorId === i.uploaderId ? i.uploaderName : null) };

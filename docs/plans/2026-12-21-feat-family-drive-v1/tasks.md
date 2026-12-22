@@ -134,7 +134,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: `renameItem`, `moveItems` (within a drive; share-editors limited to their subtree; descendants' ancestors and pathText rewritten); `updateMetadata` (description, tags, people, place, date with `source: 'user'`).
   - Verify: integration tests for moving a folder (descendant paths updated), renaming a folder, a move cycle rejected, and permissions.
 
-- [ ] **19. feat(web): details panel with rename, move and metadata editing**
+- [x] **19. feat(web): details panel with rename, move and metadata editing**
   - Covers: R18, R19, R23
   - Change: side panel with every R23 field; inline rename (F2); "Move to…" dialog with keyboard support; drag to move; metadata editor.
   - Verify: component tests. Manual: rename, move and tag a file, then find it by the tag.

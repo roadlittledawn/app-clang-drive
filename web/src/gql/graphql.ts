@@ -29,6 +29,21 @@ export type ItemKind =
   | 'FILE'
   | 'FOLDER';
 
+/** Null or an empty list clears a field. */
+export type MetadataInput = {
+  /** When it's from: YYYY, YYYY-MM or YYYY-MM-DD. */
+  date?: string | null | undefined;
+  description?: string | null | undefined;
+  people?: Array<string> | null | undefined;
+  place?: string | null | undefined;
+  tags?: Array<string> | null | undefined;
+};
+
+/** Who set a piece of metadata: a person, or the AI processor (which never overwrites a person). */
+export type MetadataSource =
+  | 'AI'
+  | 'USER';
+
 export type PartInput = {
   etag: string;
   partNumber: number;
@@ -175,6 +190,40 @@ export type SearchQueryVariables = Exact<{
 
 export type SearchQuery = { search: { text: string, nextCursor: string | null, applied: { ignored: Array<string> }, hits: Array<{ driveName: string, item: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, category: string | null, size: number | null, modifiedAt: string, uploaderName: string, path: Array<{ id: string, name: string }> }, highlights: Array<{ field: string, parts: Array<{ text: string, hit: boolean }> }> }> } };
 
+export type ItemDetailsFragment = { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, members: Array<{ person: { id: string } }> } };
+
+export type ItemQueryVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type ItemQuery = { item: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, members: Array<{ person: { id: string } }> } } };
+
+export type RenameItemMutationVariables = Exact<{
+  id: string | number;
+  name: string;
+}>;
+
+
+export type RenameItemMutation = { renameItem: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, members: Array<{ person: { id: string } }> } } };
+
+export type MoveItemsMutationVariables = Exact<{
+  ids: Array<string | number> | string | number;
+  driveId: string | number;
+  parentId?: string | number | null | undefined;
+}>;
+
+
+export type MoveItemsMutation = { moveItems: Array<{ id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, members: Array<{ person: { id: string } }> } }> };
+
+export type UpdateMetadataMutationVariables = Exact<{
+  id: string | number;
+  input: MetadataInput;
+}>;
+
+
+export type UpdateMetadataMutation = { updateMetadata: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, members: Array<{ person: { id: string } }> } } };
+
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -215,6 +264,54 @@ export const DriveDetailsFragmentDoc = new TypedDocumentString(`
   }
 }
     `, {"fragmentName":"DriveDetails"}) as unknown as TypedDocumentString<DriveDetailsFragment, unknown>;
+export const ItemDetailsFragmentDoc = new TypedDocumentString(`
+    fragment ItemDetails on Item {
+  id
+  kind
+  name
+  driveId
+  parentId
+  path {
+    id
+    name
+  }
+  size
+  mimeType
+  ext
+  category
+  uploaderId
+  uploaderName
+  createdAt
+  modifiedAt
+  lastEditor {
+    id
+    name
+    email
+  }
+  description {
+    value
+    source
+  }
+  tags {
+    name
+    source
+  }
+  people
+  place
+  date
+  myRole
+  drive {
+    id
+    name
+    kind
+    members {
+      person {
+        id
+      }
+    }
+  }
+}
+    `, {"fragmentName":"ItemDetails"}) as unknown as TypedDocumentString<ItemDetailsFragment, unknown>;
 export const DrivesDocument = new TypedDocumentString(`
     query Drives {
   drives {
@@ -466,3 +563,211 @@ export const SearchDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<SearchQuery, SearchQueryVariables>;
+export const ItemDocument = new TypedDocumentString(`
+    query Item($id: ID!) {
+  item(id: $id) {
+    ...ItemDetails
+  }
+}
+    fragment ItemDetails on Item {
+  id
+  kind
+  name
+  driveId
+  parentId
+  path {
+    id
+    name
+  }
+  size
+  mimeType
+  ext
+  category
+  uploaderId
+  uploaderName
+  createdAt
+  modifiedAt
+  lastEditor {
+    id
+    name
+    email
+  }
+  description {
+    value
+    source
+  }
+  tags {
+    name
+    source
+  }
+  people
+  place
+  date
+  myRole
+  drive {
+    id
+    name
+    kind
+    members {
+      person {
+        id
+      }
+    }
+  }
+}`) as unknown as TypedDocumentString<ItemQuery, ItemQueryVariables>;
+export const RenameItemDocument = new TypedDocumentString(`
+    mutation RenameItem($id: ID!, $name: String!) {
+  renameItem(id: $id, name: $name) {
+    ...ItemDetails
+  }
+}
+    fragment ItemDetails on Item {
+  id
+  kind
+  name
+  driveId
+  parentId
+  path {
+    id
+    name
+  }
+  size
+  mimeType
+  ext
+  category
+  uploaderId
+  uploaderName
+  createdAt
+  modifiedAt
+  lastEditor {
+    id
+    name
+    email
+  }
+  description {
+    value
+    source
+  }
+  tags {
+    name
+    source
+  }
+  people
+  place
+  date
+  myRole
+  drive {
+    id
+    name
+    kind
+    members {
+      person {
+        id
+      }
+    }
+  }
+}`) as unknown as TypedDocumentString<RenameItemMutation, RenameItemMutationVariables>;
+export const MoveItemsDocument = new TypedDocumentString(`
+    mutation MoveItems($ids: [ID!]!, $driveId: ID!, $parentId: ID) {
+  moveItems(ids: $ids, driveId: $driveId, parentId: $parentId) {
+    ...ItemDetails
+  }
+}
+    fragment ItemDetails on Item {
+  id
+  kind
+  name
+  driveId
+  parentId
+  path {
+    id
+    name
+  }
+  size
+  mimeType
+  ext
+  category
+  uploaderId
+  uploaderName
+  createdAt
+  modifiedAt
+  lastEditor {
+    id
+    name
+    email
+  }
+  description {
+    value
+    source
+  }
+  tags {
+    name
+    source
+  }
+  people
+  place
+  date
+  myRole
+  drive {
+    id
+    name
+    kind
+    members {
+      person {
+        id
+      }
+    }
+  }
+}`) as unknown as TypedDocumentString<MoveItemsMutation, MoveItemsMutationVariables>;
+export const UpdateMetadataDocument = new TypedDocumentString(`
+    mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {
+  updateMetadata(id: $id, input: $input) {
+    ...ItemDetails
+  }
+}
+    fragment ItemDetails on Item {
+  id
+  kind
+  name
+  driveId
+  parentId
+  path {
+    id
+    name
+  }
+  size
+  mimeType
+  ext
+  category
+  uploaderId
+  uploaderName
+  createdAt
+  modifiedAt
+  lastEditor {
+    id
+    name
+    email
+  }
+  description {
+    value
+    source
+  }
+  tags {
+    name
+    source
+  }
+  people
+  place
+  date
+  myRole
+  drive {
+    id
+    name
+    kind
+    members {
+      person {
+        id
+      }
+    }
+  }
+}`) as unknown as TypedDocumentString<UpdateMetadataMutation, UpdateMetadataMutationVariables>;

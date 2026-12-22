@@ -112,6 +112,9 @@ type Item {
   """
   date: String
   description: Description
+
+  """The drive it's in."""
+  drive: Drive!
   driveId: ID!
   ext: String
   id: ID!
@@ -121,6 +124,9 @@ type Item {
   lastEditor: Person!
   mimeType: String
   modifiedAt: DateTime!
+
+  """Your role on it (drive role, raised by any share on it or above it)."""
+  myRole: Role!
   name: String!
 
   """Null at the drive's root."""
@@ -272,6 +278,11 @@ type Query {
 
   """Liveness check for the walking skeleton."""
   hello: String!
+
+  """
+  One file or folder, for its details (R23). NOT_FOUND when it's missing, in the trash or not yours to see.
+  """
+  item(id: ID!): Item!
 
   """The signed-in user."""
   me: User!

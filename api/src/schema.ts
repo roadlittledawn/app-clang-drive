@@ -83,6 +83,7 @@ export const resolvers = {
     ...driveResolvers.Query,
     ...itemResolvers.Query,
     ...searchResolvers.Query,
+    ...organizeResolvers.Query,
   },
   Mutation: {
     ...driveResolvers.Mutation,

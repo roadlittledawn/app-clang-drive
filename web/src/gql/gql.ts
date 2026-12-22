@@ -30,6 +30,11 @@ type Documents = {
     "\n  mutation CompleteUpload($itemId: ID!, $parts: [PartInput!]) {\n    completeUpload(itemId: $itemId, parts: $parts) {\n      id\n      name\n    }\n  }\n": typeof types.CompleteUploadDocument,
     "\n  mutation AbortUpload($itemId: ID!) {\n    abortUpload(itemId: $itemId)\n  }\n": typeof types.AbortUploadDocument,
     "\n  query Search($q: String!, $after: String) {\n    search(q: $q, after: $after) {\n      text\n      applied {\n        ignored\n      }\n      hits {\n        driveName\n        item {\n          id\n          kind\n          name\n          driveId\n          parentId\n          category\n          size\n          modifiedAt\n          uploaderName\n          path {\n            id\n            name\n          }\n        }\n        highlights {\n          field\n          parts {\n            text\n            hit\n          }\n        }\n      }\n      nextCursor\n    }\n  }\n": typeof types.SearchDocument,
+    "\n  fragment ItemDetails on Item {\n    id\n    kind\n    name\n    driveId\n    parentId\n    path {\n      id\n      name\n    }\n    size\n    mimeType\n    ext\n    category\n    uploaderId\n    uploaderName\n    createdAt\n    modifiedAt\n    lastEditor {\n      id\n      name\n      email\n    }\n    description {\n      value\n      source\n    }\n    tags {\n      name\n      source\n    }\n    people\n    place\n    date\n    myRole\n    drive {\n      id\n      name\n      kind\n      members {\n        person {\n          id\n        }\n      }\n    }\n  }\n": typeof types.ItemDetailsFragmentDoc,
+    "\n  query Item($id: ID!) {\n    item(id: $id) {\n      ...ItemDetails\n    }\n  }\n": typeof types.ItemDocument,
+    "\n  mutation RenameItem($id: ID!, $name: String!) {\n    renameItem(id: $id, name: $name) {\n      ...ItemDetails\n    }\n  }\n": typeof types.RenameItemDocument,
+    "\n  mutation MoveItems($ids: [ID!]!, $driveId: ID!, $parentId: ID) {\n    moveItems(ids: $ids, driveId: $driveId, parentId: $parentId) {\n      ...ItemDetails\n    }\n  }\n": typeof types.MoveItemsDocument,
+    "\n  mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {\n    updateMetadata(id: $id, input: $input) {\n      ...ItemDetails\n    }\n  }\n": typeof types.UpdateMetadataDocument,
 };
 const documents: Documents = {
     "\n  query Drives {\n    drives {\n      id\n      kind\n      name\n      myRole\n      members {\n        person {\n          id\n          name\n          email\n        }\n      }\n    }\n  }\n": types.DrivesDocument,
@@ -47,6 +52,11 @@ const documents: Documents = {
     "\n  mutation CompleteUpload($itemId: ID!, $parts: [PartInput!]) {\n    completeUpload(itemId: $itemId, parts: $parts) {\n      id\n      name\n    }\n  }\n": types.CompleteUploadDocument,
     "\n  mutation AbortUpload($itemId: ID!) {\n    abortUpload(itemId: $itemId)\n  }\n": types.AbortUploadDocument,
     "\n  query Search($q: String!, $after: String) {\n    search(q: $q, after: $after) {\n      text\n      applied {\n        ignored\n      }\n      hits {\n        driveName\n        item {\n          id\n          kind\n          name\n          driveId\n          parentId\n          category\n          size\n          modifiedAt\n          uploaderName\n          path {\n            id\n            name\n          }\n        }\n        highlights {\n          field\n          parts {\n            text\n            hit\n          }\n        }\n      }\n      nextCursor\n    }\n  }\n": types.SearchDocument,
+    "\n  fragment ItemDetails on Item {\n    id\n    kind\n    name\n    driveId\n    parentId\n    path {\n      id\n      name\n    }\n    size\n    mimeType\n    ext\n    category\n    uploaderId\n    uploaderName\n    createdAt\n    modifiedAt\n    lastEditor {\n      id\n      name\n      email\n    }\n    description {\n      value\n      source\n    }\n    tags {\n      name\n      source\n    }\n    people\n    place\n    date\n    myRole\n    drive {\n      id\n      name\n      kind\n      members {\n        person {\n          id\n        }\n      }\n    }\n  }\n": types.ItemDetailsFragmentDoc,
+    "\n  query Item($id: ID!) {\n    item(id: $id) {\n      ...ItemDetails\n    }\n  }\n": types.ItemDocument,
+    "\n  mutation RenameItem($id: ID!, $name: String!) {\n    renameItem(id: $id, name: $name) {\n      ...ItemDetails\n    }\n  }\n": types.RenameItemDocument,
+    "\n  mutation MoveItems($ids: [ID!]!, $driveId: ID!, $parentId: ID) {\n    moveItems(ids: $ids, driveId: $driveId, parentId: $parentId) {\n      ...ItemDetails\n    }\n  }\n": types.MoveItemsDocument,
+    "\n  mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {\n    updateMetadata(id: $id, input: $input) {\n      ...ItemDetails\n    }\n  }\n": types.UpdateMetadataDocument,
 };
 
 /**
@@ -109,6 +119,26 @@ export function graphql(source: "\n  mutation AbortUpload($itemId: ID!) {\n    a
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query Search($q: String!, $after: String) {\n    search(q: $q, after: $after) {\n      text\n      applied {\n        ignored\n      }\n      hits {\n        driveName\n        item {\n          id\n          kind\n          name\n          driveId\n          parentId\n          category\n          size\n          modifiedAt\n          uploaderName\n          path {\n            id\n            name\n          }\n        }\n        highlights {\n          field\n          parts {\n            text\n            hit\n          }\n        }\n      }\n      nextCursor\n    }\n  }\n"): typeof import('./graphql').SearchDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment ItemDetails on Item {\n    id\n    kind\n    name\n    driveId\n    parentId\n    path {\n      id\n      name\n    }\n    size\n    mimeType\n    ext\n    category\n    uploaderId\n    uploaderName\n    createdAt\n    modifiedAt\n    lastEditor {\n      id\n      name\n      email\n    }\n    description {\n      value\n      source\n    }\n    tags {\n      name\n      source\n    }\n    people\n    place\n    date\n    myRole\n    drive {\n      id\n      name\n      kind\n      members {\n        person {\n          id\n        }\n      }\n    }\n  }\n"): typeof import('./graphql').ItemDetailsFragmentDoc;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Item($id: ID!) {\n    item(id: $id) {\n      ...ItemDetails\n    }\n  }\n"): typeof import('./graphql').ItemDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RenameItem($id: ID!, $name: String!) {\n    renameItem(id: $id, name: $name) {\n      ...ItemDetails\n    }\n  }\n"): typeof import('./graphql').RenameItemDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation MoveItems($ids: [ID!]!, $driveId: ID!, $parentId: ID) {\n    moveItems(ids: $ids, driveId: $driveId, parentId: $parentId) {\n      ...ItemDetails\n    }\n  }\n"): typeof import('./graphql').MoveItemsDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {\n    updateMetadata(id: $id, input: $input) {\n      ...ItemDetails\n    }\n  }\n"): typeof import('./graphql').UpdateMetadataDocument;
 
 
 export function graphql(source: string) {

@@ -74,6 +74,21 @@ describe("rename, move and metadata (R18, R19, N9)", () => {
     return d;
   };
 
+  describe("item", () => {
+    const GET = `query ($id: ID!) { item(id: $id) { name myRole drive { name kind } path { name } } }`;
+
+    it("returns an item with your role and its drive, hiding what you can't see", async () => {
+      const d = await sharedDrive({ vi: "VIEWER" });
+      const folder = await mkdir("alice", d, "Letters");
+      const f = await file("alice", d, "a.pdf", folder);
+      expect((await c.ok("vi", GET, { id: f })).item).toEqual({ name: "a.pdf", myRole: "VIEWER", drive: { name: "Family", kind: "SHARED" }, path: [{ name: "Letters" }] });
+      expect((await c.ok("alice", GET, { id: f })).item.myRole).toBe("MANAGER");
+      expect(errorCode(await c.as("mallory", GET, { id: f }))).toBe("NOT_FOUND");
+      const t = await file("alice", d, "t.pdf", undefined, { trashed: true });
+      expect(errorCode(await c.as("alice", GET, { id: t }))).toBe("NOT_FOUND");
+    });
+  });
+
   describe("renameItem", () => {
     it("renames a folder and rewrites the paths below it", async () => {
       const d = await personal("alice");

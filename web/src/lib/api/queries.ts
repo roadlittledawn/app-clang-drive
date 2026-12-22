@@ -211,3 +211,84 @@ export const SearchQuery = graphql(`
     }
   }
 `);
+
+export const ItemDetailsFragment = graphql(`
+  fragment ItemDetails on Item {
+    id
+    kind
+    name
+    driveId
+    parentId
+    path {
+      id
+      name
+    }
+    size
+    mimeType
+    ext
+    category
+    uploaderId
+    uploaderName
+    createdAt
+    modifiedAt
+    lastEditor {
+      id
+      name
+      email
+    }
+    description {
+      value
+      source
+    }
+    tags {
+      name
+      source
+    }
+    people
+    place
+    date
+    myRole
+    drive {
+      id
+      name
+      kind
+      members {
+        person {
+          id
+        }
+      }
+    }
+  }
+`);
+
+export const ItemQuery = graphql(`
+  query Item($id: ID!) {
+    item(id: $id) {
+      ...ItemDetails
+    }
+  }
+`);
+
+export const RenameItemMutation = graphql(`
+  mutation RenameItem($id: ID!, $name: String!) {
+    renameItem(id: $id, name: $name) {
+      ...ItemDetails
+    }
+  }
+`);
+
+export const MoveItemsMutation = graphql(`
+  mutation MoveItems($ids: [ID!]!, $driveId: ID!, $parentId: ID) {
+    moveItems(ids: $ids, driveId: $driveId, parentId: $parentId) {
+      ...ItemDetails
+    }
+  }
+`);
+
+export const UpdateMetadataMutation = graphql(`
+  mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {
+    updateMetadata(id: $id, input: $input) {
+      ...ItemDetails
+    }
+  }
+`);

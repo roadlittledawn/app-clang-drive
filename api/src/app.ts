@@ -11,6 +11,7 @@ import { loadConfig, type Config } from "./config.js";
 import { withIndexes } from "./db/indexes.js";
 import { createDbProvider } from "./db/mongo.js";
 import { DrivesRepository } from "./drives/repository.js";
+import { joinPendingDrives } from "./drives/resolvers.js";
 import { healthReport } from "./health.js";
 import { resolvers, schema, type Repos } from "./schema.js";
 import { ssmSecret } from "./secrets.js";
@@ -40,8 +41,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   const rawDb = opts.db ?? (mongoUri ? createDbProvider(mongoUri, config.mongo.dbName) : undefined);
   const db = rawDb && withIndexes(rawDb);
   const s3 = opts.s3 ?? (config.filesBucket ? new S3Client({ region: config.awsRegion }) : undefined);
-  const users = db ? new UsersRepository(db) : undefined;
-  const repos: Repos | undefined = db ? { drives: new DrivesRepository(db) } : undefined;
+  const repos: Repos | undefined = db ? { drives: new DrivesRepository(db), users: new UsersRepository(db) } : undefined;
 
   // The web app (drive.clintonlangosch.com) calls this API (api.drive.…) with the
   // clang-auth cookie, so CORS must name exact origins and allow credentials.
@@ -67,11 +67,12 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     verify: createVerifier({ jwksUrl: config.auth.jwksUrl, issuer: config.auth.issuer, keys: opts.authKeys }),
     appSlug: config.auth.appSlug,
     allowedOrigins: config.corsOrigins,
-    // Best effort: a directory write failing must never block the request.
-    onAuthenticated: users
+    // Best effort: a directory write failing must never block the request. When the user is
+    // (re)recorded, which includes their first sign-in, pending drive invites become memberships.
+    onAuthenticated: repos
       ? async (auth) => {
           try {
-            await users.recordSeen(auth);
+            if (await repos.users.recordSeen(auth)) await joinPendingDrives(repos.drives, auth.userId, auth.email);
           } catch (err) {
             app.log.warn({ err, userId: auth.userId }, "users directory update failed");
           }

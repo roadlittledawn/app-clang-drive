@@ -67,7 +67,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: `effectiveRole` and the action matrix; the `drives` collection; personal drive auto-created on the first request; `drives` and `drive` queries.
   - Verify: an exhaustive table test of role × action; a test that a personal drive is created exactly once under concurrent first requests.
 
-- [ ] **8. feat(api): shared drives, membership, pending members and the last-manager rule**
+- [x] **8. feat(api): shared drives, membership, pending members and the last-manager rule**
   - Covers: R5, R6, R7, R8, R10, R11
   - Change: `createSharedDrive`, `renameDrive`, `setMember` (by userId or email → pending); pending members resolved at first sign-in; the conditional update for the last-manager rule; the admin override.
   - Verify: integration tests: the creator becomes manager; the last manager can't leave, be removed or be demoted; an admin can promote; a pending member resolves on sign-in; a non-manager is forbidden.

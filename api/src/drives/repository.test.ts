@@ -63,4 +63,59 @@ describe("DrivesRepository", () => {
     expect((await r.findById(id.toHexString()))?.ownerId).toBe("alice");
     expect(await r.findById("not-an-id")).toBeNull();
   });
+
+  describe("membership guards", () => {
+    async function sharedWith(...members: [string, "manager" | "editor" | "viewer"][]) {
+      const r = repo();
+      const d = await r.createShared("Family", members[0]![0]);
+      for (const [u, role] of members.slice(1)) {
+        await r.addMember(d._id, { userId: u, role, addedAt: new Date(), addedBy: members[0]![0] });
+      }
+      return d._id;
+    }
+    const managers = async () =>
+      ((await db.collection<DriveDoc>("drives").findOne({ kind: "shared" }))!.members ?? []).filter((m) => m.role === "manager");
+
+    it("refuses to demote or remove the last manager", async () => {
+      const id = await sharedWith(["alice", "manager"], ["bob", "editor"]);
+      expect(await repo().setMemberRole(id, "alice", "editor")).toBe("last_manager");
+      expect(await repo().removeMember(id, "alice")).toBe("last_manager");
+      expect(await managers()).toHaveLength(1);
+    });
+
+    it("lets exactly one of two concurrent demotions through (no read-then-write gap)", async () => {
+      for (let i = 0; i < 10; i++) {
+        db = await mongo.freshDb();
+        const id = await sharedWith(["alice", "manager"], ["bob", "manager"]);
+        const results = await Promise.all([repo().setMemberRole(id, "alice", "viewer"), repo().removeMember(id, "bob")]);
+        expect(results.slice().sort()).toEqual(["last_manager", "ok"]);
+        expect(await managers()).toHaveLength(1);
+      }
+    });
+
+    it("reports not_member, already_member and gone", async () => {
+      const id = await sharedWith(["alice", "manager"], ["bob", "viewer"]);
+      expect(await repo().setMemberRole(id, "carol", "viewer")).toBe("not_member");
+      expect(await repo().addMember(id, { userId: "bob", role: "editor", addedAt: new Date(), addedBy: "alice" })).toBe(
+        "already_member",
+      );
+      await db.collection("drives").updateOne({ _id: id }, { $set: { deletedAt: new Date() } });
+      expect(await repo().setMemberRole(id, "bob", "editor")).toBe("gone");
+    });
+
+    it("resolves pending invites once, and only for live drives", async () => {
+      const r = repo();
+      const id = await sharedWith(["alice", "manager"]);
+      const gone = await sharedWith(["alice", "manager"]);
+      const invite = { email: "dave@example.com", role: "editor" as const, addedAt: new Date(), addedBy: "alice" };
+      await r.upsertPending(id, invite);
+      await r.upsertPending(gone, invite);
+      await db.collection("drives").updateOne({ _id: gone }, { $set: { deletedAt: new Date() } });
+      expect(await r.resolvePending("dave", "dave@example.com")).toBe(1);
+      expect(await r.resolvePending("dave", "dave@example.com")).toBe(0);
+      const doc = await r.findById(id);
+      expect(doc!.members!.map((m) => [m.userId, m.role])).toEqual([["alice", "manager"], ["dave", "editor"]]);
+      expect(doc!.pendingMembers).toEqual([]);
+    });
+  });
 });

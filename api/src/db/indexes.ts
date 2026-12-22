@@ -1,9 +1,10 @@
 import type { Db } from "mongodb";
 import { DrivesRepository } from "../drives/repository.js";
+import { UsersRepository } from "../users/repository.js";
 
 /** Creates every collection's indexes. Idempotent: run once per process before first use. */
 export async function ensureIndexes(db: Db): Promise<void> {
-  await DrivesRepository.ensureIndexes(db);
+  await Promise.all([DrivesRepository.ensureIndexes(db), UsersRepository.ensureIndexes(db)]);
 }
 
 /** Wraps a database provider so indexes are ensured once, on the first successful connection. */

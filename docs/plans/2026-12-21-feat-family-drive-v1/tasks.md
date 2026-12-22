@@ -139,7 +139,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: side panel with every R23 field; inline rename (F2); "Move to…" dialog with keyboard support; drag to move; metadata editor.
   - Verify: component tests. Manual: rename, move and tag a file, then find it by the tag.
 
-- [ ] **20. feat: download and in-browser preview**
+- [x] **20. feat: download and in-browser preview**
   - Covers: R20, R22, N2
   - Change: api `downloadUrl` (15-minute TTL, content disposition; HTML/SVG always as attachment); web previews for images, PDF, video, audio and text/markdown, with download for other types.
   - Verify: unit tests for the disposition rules. Manual: preview each type on desktop and phone; check that the URL expires.

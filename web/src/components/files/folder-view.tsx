@@ -18,6 +18,7 @@ import { useCreateFolder, useFolder } from "@/lib/hooks/folder";
 import { useViewMode } from "@/lib/hooks/view-mode";
 import { Breadcrumbs, type Crumb } from "./breadcrumbs";
 import { DetailsPanel } from "./details-panel";
+import { FilePreview } from "./file-preview";
 import { MoveDialog, type MoveSubject } from "./move-dialog";
 import { RenameField } from "./rename-field";
 import { ItemList, type ListItem } from "./item-list";
@@ -74,8 +75,15 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const showDetails = (id: string | undefined) => {
     const next = new URLSearchParams(params);
     next.delete("panel");
+    next.delete("preview");
     if (id) next.set("item", id);
     else next.delete("item");
+    replaceParams(next);
+  };
+  const showPreview = (id: string | undefined) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set("preview", id);
+    else next.delete("preview");
     replaceParams(next);
   };
 
@@ -84,8 +92,12 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const items: ListItem[] = pages?.flatMap((p) => p.items) ?? [];
 
   // ?item=<id> (from a search result): load pages until it's there, then scroll to it and focus it.
+  // ?preview=<id> loads pages the same way, so the preview can step through the folder.
   const highlightId = params.get("item") ?? undefined;
+  const previewId = params.get("preview") ?? undefined;
+  const previewItem = previewId ? items.find((i) => i.id === previewId) : undefined;
   const found = !!highlightId && items.some((i) => i.id === highlightId);
+  const wantMore = (!!highlightId && !found) || (!!previewId && !previewItem);
   const [revealed, setRevealed] = useState<string>();
   const select = (id: string) => {
     setRevealed(id); // already in view: no scrolling, and the panel takes focus
@@ -98,9 +110,9 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   };
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
   useEffect(() => {
-    if (!highlightId || found || !hasNextPage || isFetchingNextPage) return;
+    if (!wantMore || !hasNextPage || isFetchingNextPage) return;
     void fetchNextPage();
-  }, [highlightId, found, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [wantMore, hasNextPage, isFetchingNextPage, fetchNextPage]);
   useEffect(() => {
     if (!found || revealed === highlightId) return;
     const el = listRef.current?.querySelector<HTMLElement>(`[data-item-id="${highlightId}"]`);
@@ -278,6 +290,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
             revealCount={first.items.length}
             highlightId={highlightId}
             onSelect={(item) => select(item.id)}
+            onOpen={(item) => showPreview(item.id)}
             onDetails={(item) => select(item.id)}
             onRename={editable ? (item) => setRenamingId(item.id) : undefined}
             renamingId={renamingId}
@@ -318,6 +331,20 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
           itemId={highlightId}
           onClose={closeDetails}
           onMove={(item) => setMoving([{ id: item.id, name: item.name, kind: item.kind, parentId: item.parentId ?? null }])}
+          onPreview={(item) => showPreview(item.id)}
+        />
+      )}
+      {previewItem && (
+        <FilePreview
+          key="preview"
+          item={previewItem}
+          files={items.filter((i) => i.kind === "FILE")}
+          onNavigate={showPreview}
+          onClose={() => {
+            showPreview(undefined);
+            setFocusId(previewItem.id);
+          }}
+          onDetails={(id) => showDetails(id)}
         />
       )}
       {moving && (

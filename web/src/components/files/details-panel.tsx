@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderInput, Pencil, Sparkles, X } from "lucide-react";
+import { Download, Eye, FolderInput, Pencil, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { driveHref } from "@/components/shell/nav";
@@ -8,6 +8,7 @@ import { TokenInput } from "@/components/ui/token-input";
 import type { MetadataInput } from "@/gql/graphql";
 import { ApiError } from "@/lib/api/graphql";
 import { formatBytes } from "@/lib/format";
+import { downloadFile } from "@/lib/hooks/download";
 import { useItem, useRenameItem, useUpdateMetadata, type ItemDetails } from "@/lib/hooks/items";
 import { formatDateTime, typeLabel } from "@/lib/items/labels";
 import { formatDateValue, searchHref } from "@/lib/search/syntax";
@@ -39,12 +40,23 @@ const Suggested = () => (
  * A file or folder's details in a side panel beside the listing (a full-height sheet on phones),
  * with rename, "Move to…" and the metadata editor for editors (R18, R19, R23).
  */
-export function DetailsPanel({ itemId, onClose, onMove }: { itemId: string; onClose: () => void; onMove: (item: ItemDetails) => void }) {
+export function DetailsPanel({
+  itemId,
+  onClose,
+  onMove,
+  onPreview,
+}: {
+  itemId: string;
+  onClose: () => void;
+  onMove: (item: ItemDetails) => void;
+  onPreview: (item: ItemDetails) => void;
+}) {
   const { data: item, isPending, isError, error } = useItem(itemId);
   const rename = useRenameItem();
   const heading = useRef<HTMLHeadingElement>(null);
   const [renaming, setRenaming] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [downloadError, setDownloadError] = useState<string>();
 
   useEffect(() => heading.current?.focus(), [itemId]);
 
@@ -123,6 +135,32 @@ export function DetailsPanel({ itemId, onClose, onMove }: { itemId: string; onCl
   return shell(
     title,
     <>
+      {item.kind === "FILE" && !editing && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => onPreview(item)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-accent px-3.5 text-sm font-semibold text-on-accent hover:bg-accent-strong"
+          >
+            <Eye size={15} aria-hidden /> Preview
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDownloadError(undefined);
+              downloadFile(item.id).catch((err) => setDownloadError(messageOf(err)));
+            }}
+            className={button}
+          >
+            <Download size={15} aria-hidden /> Download
+          </button>
+          {downloadError && (
+            <p role="alert" className="w-full text-sm text-signal">
+              {downloadError}
+            </p>
+          )}
+        </div>
+      )}
       {editable && !editing && (
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setRenaming(true)} className={button} aria-keyshortcuts="F2">

@@ -135,3 +135,75 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Rendered markdown in file previews: the archive's type, quietly. */
+.markdown {
+  font-size: var(--text-base);
+  line-height: 1.65;
+  & > * + * {
+    margin-top: 0.9em;
+  }
+  & h1,
+  & h2,
+  & h3 {
+    font-family: var(--font-display);
+    line-height: 1.2;
+    margin-top: 1.4em;
+  }
+  & h1 {
+    font-size: 2rem;
+  }
+  & h2 {
+    font-size: 1.5rem;
+  }
+  & h3 {
+    font-size: 1.2rem;
+  }
+  & ul {
+    list-style: disc;
+    padding-left: 1.4em;
+  }
+  & ol {
+    list-style: decimal;
+    padding-left: 1.4em;
+  }
+  & a {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  & blockquote {
+    border-left: 3px solid var(--color-rule-strong);
+    padding-left: 1em;
+    font-family: var(--font-display);
+    font-style: italic;
+    color: var(--color-ink-muted);
+  }
+  & code {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 0.9em;
+    background: var(--color-paper-sunken);
+    padding: 0.1em 0.3em;
+    border-radius: 3px;
+  }
+  & pre {
+    overflow-x: auto;
+    background: var(--color-paper-sunken);
+    padding: 0.8em 1em;
+    & code {
+      background: none;
+      padding: 0;
+    }
+  }
+  & hr {
+    border-color: var(--color-rule);
+  }
+  & table {
+    border-collapse: collapse;
+  }
+  & th,
+  & td {
+    border: 1px solid var(--color-rule);
+    padding: 0.3em 0.6em;
+  }
+}

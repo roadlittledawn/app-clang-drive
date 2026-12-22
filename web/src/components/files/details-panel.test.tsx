@@ -49,10 +49,11 @@ function respond(item: ItemDetails, update?: (vars: Record<string, unknown>) => 
 }
 
 const onMove = vi.fn();
+const onPreview = vi.fn();
 const renderPanel = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <DetailsPanel itemId="f1" onClose={vi.fn()} onMove={onMove} />
+      <DetailsPanel itemId="f1" onClose={vi.fn()} onMove={onMove} onPreview={onPreview} />
     </QueryClientProvider>,
   );
 
@@ -85,11 +86,14 @@ describe("DetailsPanel (R23)", () => {
     expect(screen.getByRole("link", { name: /family/ }).textContent).toContain("suggested by AI");
   });
 
-  it("offers no changes to viewers", async () => {
+  it("lets viewers preview and download, but not change anything", async () => {
     respond({ ...ITEM, myRole: "VIEWER" } as ItemDetails);
     renderPanel();
     await screen.findByText("Wedding.mov");
     expect(screen.queryByRole("button", { name: /Rename|Move to|Edit details/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(onPreview).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }));
+    expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
   });
 
   it("saves only the metadata that changed", async () => {

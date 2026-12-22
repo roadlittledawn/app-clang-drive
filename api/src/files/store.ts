@@ -3,6 +3,7 @@ import {
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -39,6 +40,22 @@ export class FileStore {
     return getSignedUrl(
       this.s3,
       new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: contentType, ContentLength: size }),
+      { expiresIn: URL_TTL_SECONDS },
+    );
+  }
+
+  /** A GET URL for one object, telling S3 which content type and disposition to answer with. */
+  presignGet(key: string, response: { contentType: string; contentDisposition: string }): Promise<string> {
+    return getSignedUrl(
+      this.s3,
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        ResponseContentType: response.contentType,
+        ResponseContentDisposition: response.contentDisposition,
+        // Shared caches never keep a copy of a private file.
+        ResponseCacheControl: "private, max-age=900",
+      }),
       { expiresIn: URL_TTL_SECONDS },
     );
   }

@@ -28,6 +28,8 @@ interface Props {
   highlightId?: string;
   /** Clicking a file, or Enter on it (folders open). */
   onSelect?: (item: ListItem) => void;
+  /** Double-click or Space on a file: preview it. */
+  onOpen?: (item: ListItem) => void;
   /** The details button, or "i". */
   onDetails?: (item: ListItem) => void;
   /** F2 (editors): the parent sets renamingId and renders renameField. */
@@ -71,6 +73,7 @@ export function ItemList({
   revealCount = 0,
   highlightId,
   onSelect,
+  onOpen,
   onDetails,
   onRename,
   renamingId,
@@ -86,7 +89,7 @@ export function ItemList({
   const body = (item: ListItem, index: number, className: string, children: ReactNode) => {
     const href = hrefFor(item);
     const roving = itemProps(index);
-    const shortcuts = [onDetails && "i", onRename && "F2"].filter(Boolean).join(" ");
+    const shortcuts = [onOpen && !href && "Space", onDetails && "i", onRename && "F2"].filter(Boolean).join(" ");
     const common = {
       ...roving,
       onKeyDown: (e: KeyboardEvent) => {
@@ -96,12 +99,16 @@ export function ItemList({
         } else if (e.key === "i" && onDetails && !e.metaKey && !e.ctrlKey && !e.altKey) {
           e.preventDefault();
           onDetails(item);
+        } else if (e.key === " " && !href && onOpen) {
+          e.preventDefault();
+          onOpen(item);
         } else if (e.key === "Enter" && !href && onSelect) {
           e.preventDefault();
           onSelect(item);
         } else roving.onKeyDown(e);
       },
       onClick: !href && onSelect ? () => onSelect(item) : undefined,
+      onDoubleClick: !href && onOpen ? () => onOpen(item) : undefined,
       "data-item-id": item.id,
       "data-highlighted": item.id === highlightId ? "" : undefined,
       "data-drop-target": item.id === dropTarget ? "" : undefined,

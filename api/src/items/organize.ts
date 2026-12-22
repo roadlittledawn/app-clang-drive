@@ -86,8 +86,8 @@ const LIMITS = { description: 5000, tags: 50, tag: 50, people: 50, person: 100, 
 
 const itemNotFound = () => gqlError("NOT_FOUND", "That item doesn't exist or you don't have access to it.");
 
-/** A live, finished item the caller may act on, with its drive. NOT_FOUND hides what they can't see. */
-async function editable(ctx: Ctx, id: string, action: Action): Promise<{ item: ItemDoc; drive: DriveDoc }> {
+/** A live, finished item the caller may act on, with its drive. NOT_FOUND hides what they can't see; FORBIDDEN when they can see it but not do this. */
+export async function itemFor(ctx: Ctx, id: string, action: Action): Promise<{ item: ItemDoc; drive: DriveDoc }> {
   const { items, drives } = repos(ctx);
   const item = await items.findById(id);
   if (!item || item.trashed || item.uploadStatus === "uploading") throw itemNotFound();
@@ -163,12 +163,12 @@ const normalizeDate = (d: string) =>
 
 export const organizeResolvers = {
   Query: {
-    item: async (_root: unknown, args: { id: string }, ctx: Ctx): Promise<ItemDoc> => (await editable(ctx, args.id, "list")).item,
+    item: async (_root: unknown, args: { id: string }, ctx: Ctx): Promise<ItemDoc> => (await itemFor(ctx, args.id, "list")).item,
   },
 
   Mutation: {
     renameItem: async (_root: unknown, args: { id: string; name: string }, ctx: Ctx): Promise<ItemDoc> => {
-      const { item } = await editable(ctx, args.id, "rename");
+      const { item } = await itemFor(ctx, args.id, "rename");
       const name = cleanItemName(args.name, item.kind === "folder" ? "Folder name" : "File name");
       if (name === item.name) return item;
       const fileFields =
@@ -203,7 +203,7 @@ export const organizeResolvers = {
 
       const moving: ItemDoc[] = [];
       for (const id of ids) {
-        const { item } = await editable(ctx, id, "move");
+        const { item } = await itemFor(ctx, id, "move");
         if (!item.driveId.equals(drive._id)) {
           throw gqlError("BAD_USER_INPUT", "Items can only be moved within their drive for now.", { reason: "CROSS_DRIVE" });
         }
@@ -250,7 +250,7 @@ export const organizeResolvers = {
     },
 
     updateMetadata: async (_root: unknown, args: { id: string; input: MetadataInput }, ctx: Ctx): Promise<ItemDoc> => {
-      const { item } = await editable(ctx, args.id, "editMetadata");
+      const { item } = await itemFor(ctx, args.id, "editMetadata");
       const change = cleanMetadata(args.input);
       if (Object.keys(change).length === 0) return item;
       return repos(ctx).items.updateMetadata(item, change, ctx.auth.userId);

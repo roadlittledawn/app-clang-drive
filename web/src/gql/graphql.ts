@@ -224,6 +224,14 @@ export type UpdateMetadataMutationVariables = Exact<{
 
 export type UpdateMetadataMutation = { updateMetadata: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, members: Array<{ person: { id: string } }> } } };
 
+export type DownloadUrlQueryVariables = Exact<{
+  id: string | number;
+  inline?: boolean | null | undefined;
+}>;
+
+
+export type DownloadUrlQuery = { downloadUrl: { url: string, expiresAt: string, inline: boolean, contentType: string } };
+
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -771,3 +779,13 @@ export const UpdateMetadataDocument = new TypedDocumentString(`
     }
   }
 }`) as unknown as TypedDocumentString<UpdateMetadataMutation, UpdateMetadataMutationVariables>;
+export const DownloadUrlDocument = new TypedDocumentString(`
+    query DownloadUrl($id: ID!, $inline: Boolean) {
+  downloadUrl(id: $id, inline: $inline) {
+    url
+    expiresAt
+    inline
+    contentType
+  }
+}
+    `) as unknown as TypedDocumentString<DownloadUrlQuery, DownloadUrlQueryVariables>;

@@ -292,3 +292,14 @@ export const UpdateMetadataMutation = graphql(`
     }
   }
 `);
+
+export const DownloadUrlQuery = graphql(`
+  query DownloadUrl($id: ID!, $inline: Boolean) {
+    downloadUrl(id: $id, inline: $inline) {
+      url
+      expiresAt
+      inline
+      contentType
+    }
+  }
+`);

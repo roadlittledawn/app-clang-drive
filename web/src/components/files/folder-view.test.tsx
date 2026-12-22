@@ -253,6 +253,14 @@ describe("FolderView details and rename", () => {
     expect(nav.replace).toHaveBeenLastCalledWith("/drive/d1?item=f1", { scroll: false });
   });
 
+  it("previews a file on double-click, in the URL", async () => {
+    nav.search = "sort=size";
+    api.gql.mockResolvedValue(page([{ id: "f1", name: "Beach.jpg", kind: "FILE" }]));
+    renderView();
+    await userEvent.dblClick(await screen.findByLabelText("Beach.jpg"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/drive/d1?sort=size&preview=f1", { scroll: false });
+  });
+
   it("renames in the row with F2", async () => {
     api.gql.mockImplementation((doc: unknown, vars: { name?: string }) => {
       if (String(doc).includes("mutation RenameItem")) return Promise.resolve({ renameItem: { id: "f1", driveId: "d1", name: vars.name } });

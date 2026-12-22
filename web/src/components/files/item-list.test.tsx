@@ -157,6 +157,16 @@ describe("ItemList actions", () => {
     expect(screen.getByRole("button", { name: "Details for Will.pdf" }).tabIndex).toBe(-1);
   });
 
+  it("previews a file with Space or a double-click", async () => {
+    const onOpen = vi.fn();
+    renderWith({ onOpen, onSelect: vi.fn() });
+    screen.getByLabelText("Deed.pdf").focus();
+    await userEvent.keyboard(" ");
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ id: "d2" }));
+    await userEvent.dblClick(screen.getByLabelText("Will.pdf"));
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ id: "d3" }));
+  });
+
   it("starts renaming with F2 and shows the field in the row", async () => {
     const onRename = vi.fn();
     const { rerender } = renderWith({ onRename });

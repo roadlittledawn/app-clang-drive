@@ -261,6 +261,13 @@ input PrincipalInput {
 
 type Query {
   """
+  A short-lived link to a file's bytes (R20, R22): 15 minutes, straight from storage. inline asks
+  for a preview; it's honored only for types that can't run script (images, PDF, video, audio,
+  plain text and markdown), so check inline in the answer. Everything else downloads.
+  """
+  downloadUrl(id: ID!, inline: Boolean = false): SignedUrl!
+
+  """
   A drive you're a member of (or own). Null when it doesn't exist or you have no access.
   """
   drive(id: ID!): Drive
@@ -351,6 +358,18 @@ type SearchPage {
 
   """The words ranked by, after taking out the filters."""
   text: String!
+}
+
+type SignedUrl {
+  """The content type storage will answer with."""
+  contentType: String!
+
+  """When url stops working."""
+  expiresAt: DateTime!
+
+  """Whether the browser will show it (true) or save it as a download."""
+  inline: Boolean!
+  url: String!
 }
 
 enum SortDirection {

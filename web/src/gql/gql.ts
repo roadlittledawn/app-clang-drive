@@ -35,6 +35,7 @@ type Documents = {
     "\n  mutation RenameItem($id: ID!, $name: String!) {\n    renameItem(id: $id, name: $name) {\n      ...ItemDetails\n    }\n  }\n": typeof types.RenameItemDocument,
     "\n  mutation MoveItems($ids: [ID!]!, $driveId: ID!, $parentId: ID) {\n    moveItems(ids: $ids, driveId: $driveId, parentId: $parentId) {\n      ...ItemDetails\n    }\n  }\n": typeof types.MoveItemsDocument,
     "\n  mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {\n    updateMetadata(id: $id, input: $input) {\n      ...ItemDetails\n    }\n  }\n": typeof types.UpdateMetadataDocument,
+    "\n  query DownloadUrl($id: ID!, $inline: Boolean) {\n    downloadUrl(id: $id, inline: $inline) {\n      url\n      expiresAt\n      inline\n      contentType\n    }\n  }\n": typeof types.DownloadUrlDocument,
 };
 const documents: Documents = {
     "\n  query Drives {\n    drives {\n      id\n      kind\n      name\n      myRole\n      members {\n        person {\n          id\n          name\n          email\n        }\n      }\n    }\n  }\n": types.DrivesDocument,
@@ -57,6 +58,7 @@ const documents: Documents = {
     "\n  mutation RenameItem($id: ID!, $name: String!) {\n    renameItem(id: $id, name: $name) {\n      ...ItemDetails\n    }\n  }\n": types.RenameItemDocument,
     "\n  mutation MoveItems($ids: [ID!]!, $driveId: ID!, $parentId: ID) {\n    moveItems(ids: $ids, driveId: $driveId, parentId: $parentId) {\n      ...ItemDetails\n    }\n  }\n": types.MoveItemsDocument,
     "\n  mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {\n    updateMetadata(id: $id, input: $input) {\n      ...ItemDetails\n    }\n  }\n": types.UpdateMetadataDocument,
+    "\n  query DownloadUrl($id: ID!, $inline: Boolean) {\n    downloadUrl(id: $id, inline: $inline) {\n      url\n      expiresAt\n      inline\n      contentType\n    }\n  }\n": types.DownloadUrlDocument,
 };
 
 /**
@@ -139,6 +141,10 @@ export function graphql(source: "\n  mutation MoveItems($ids: [ID!]!, $driveId: 
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {\n    updateMetadata(id: $id, input: $input) {\n      ...ItemDetails\n    }\n  }\n"): typeof import('./graphql').UpdateMetadataDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query DownloadUrl($id: ID!, $inline: Boolean) {\n    downloadUrl(id: $id, inline: $inline) {\n      url\n      expiresAt\n      inline\n      contentType\n    }\n  }\n"): typeof import('./graphql').DownloadUrlDocument;
 
 
 export function graphql(source: string) {

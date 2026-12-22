@@ -86,7 +86,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - GraphQL client and codegen
   - Verify: component tests for the rail rendering the user's drives. Manual: look over desktop, phone width and dark mode.
 
-- [ ] **11. feat(web): browse folders with breadcrumbs, list/grid, sorting and new folder**
+- [x] **11. feat(web): browse folders with breadcrumbs, list/grid, sorting and new folder**
   - Covers: R12, R13, R14
   - Change: folder route, breadcrumbs, list and grid views, sort control, "New folder", keyboard navigation, empty states.
   - Verify: component tests for sort and keyboard navigation. Manual: create nested folders and browse.

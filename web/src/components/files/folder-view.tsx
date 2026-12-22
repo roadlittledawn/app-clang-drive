@@ -1,0 +1,210 @@
+"use client";
+
+import { FolderPlus } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { driveHref } from "@/components/shell/nav";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { ApiError } from "@/lib/api/graphql";
+import { useCreateFolder, useFolder } from "@/lib/hooks/folder";
+import { useViewMode } from "@/lib/hooks/view-mode";
+import { Breadcrumbs, type Crumb } from "./breadcrumbs";
+import { ItemList, type ListItem } from "./item-list";
+import { NewFolderRow } from "./new-folder-row";
+import { parseSort, toggleSort, withSort, type Sort } from "./sort";
+import { Toolbar } from "./toolbar";
+
+export const folderHref = (driveId: string, folderId: string) => `${driveHref(driveId)}/folder/${folderId}`;
+
+const ROLE_LABEL: Record<string, string> = {
+  OWNER: "Only you can see this",
+  MANAGER: "Shared drive · You manage it",
+  EDITOR: "Shared drive · You can edit",
+  VIEWER: "Shared drive · You can view",
+};
+
+const canEdit = (role: string) => role === "OWNER" || role === "MANAGER" || role === "EDITOR";
+
+/** A drive's root (folderId undefined) or one of its folders (R13, R14, R12). */
+export function FolderView({ driveId, folderId }: { driveId: string; folderId?: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const sort = parseSort(params);
+  const [layout, setLayout] = useViewMode();
+  const [creating, setCreating] = useState(false);
+  const [focusId, setFocusId] = useState<string>();
+  const query = useFolder(driveId, folderId, sort);
+  const create = useCreateFolder(driveId, folderId);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const setSort = (next: Sort) => {
+    const qs = withSort(params, next).toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+
+  const pages = query.data?.pages;
+  const first = pages?.[0];
+  const items: ListItem[] = pages?.flatMap((p) => p.items) ?? [];
+
+  // After creating a folder, focus it once it appears in the refreshed listing.
+  useEffect(() => {
+    if (!focusId) return;
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-item-id="${focusId}"]`);
+    if (el) {
+      el.focus();
+      setFocusId(undefined);
+    }
+  }, [focusId, pages]);
+
+  if (query.isPending) {
+    return (
+      <div aria-busy="true">
+        <PageHeader title={<span className="text-ink-muted">Loading…</span>} />
+        <ul className="px-gutter" aria-hidden>
+          {Array.from({ length: 6 }, (_, i) => (
+            <li key={i} className="flex h-12 items-center gap-3 border-b border-rule">
+              <span className="size-4 rounded-sm bg-paper-sunken" />
+              <span className="h-3 rounded-sm bg-paper-sunken" style={{ width: `${30 + ((i * 17) % 40)}%` }} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  if (query.isError || !first) {
+    const notFound = query.error instanceof ApiError && query.error.code === "NOT_FOUND";
+    return (
+      <>
+        <PageHeader title={notFound ? "Folder not found" : "Couldn't load this folder"} />
+        <EmptyState title={notFound ? "It may have been moved, deleted, or you no longer have access" : "Something went wrong"}>
+          {notFound ? (
+            <p>Pick a drive from the list to keep browsing.</p>
+          ) : (
+            <p>
+              {query.error?.message}{" "}
+              <button type="button" onClick={() => query.refetch()} className="text-accent underline underline-offset-2">
+                Try again
+              </button>
+            </p>
+          )}
+        </EmptyState>
+      </>
+    );
+  }
+
+  const { drive, folder, myRole } = first;
+  const driveTitle = drive.kind === "PERSONAL" ? "My Files" : drive.name;
+  const title = folder ? folder.name : driveTitle;
+  const editable = canEdit(myRole);
+  const crumbs: Crumb[] = folder
+    ? [
+        { label: driveTitle, href: driveHref(driveId) },
+        ...folder.path.map((p) => ({ label: p.name, href: folderHref(driveId, p.id) })),
+        { label: folder.name, href: folderHref(driveId, folder.id) },
+      ]
+    : [];
+  const parentHref = folder
+    ? folder.path.length
+      ? folderHref(driveId, folder.path[folder.path.length - 1]!.id)
+      : driveHref(driveId)
+    : undefined;
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.altKey && e.key === "ArrowUp" && parentHref) {
+      e.preventDefault();
+      router.push(parentHref);
+    }
+  };
+
+  const empty = items.length === 0 && !creating;
+
+  return (
+    <div onKeyDown={onKeyDown} ref={listRef}>
+      <title>{`${title} · Clang Drive`}</title>
+      {folder && <Breadcrumbs crumbs={crumbs} />}
+      <PageHeader
+        eyebrow={folder ? undefined : ROLE_LABEL[myRole]}
+        title={title}
+        actions={
+          editable && (
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              disabled={creating}
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-60"
+            >
+              <FolderPlus size={17} aria-hidden /> New folder
+            </button>
+          )
+        }
+      />
+      {!empty && <Toolbar sort={sort} onSort={setSort} layout={layout} onLayout={setLayout} />}
+
+      {empty ? (
+        <EmptyState title={folder ? "This folder is empty" : drive.kind === "PERSONAL" ? "Your files live here" : `Nothing in ${drive.name} yet`}>
+          {!folder && (
+            <p>
+              {drive.kind === "PERSONAL"
+                ? "Only you can see what's in My Files, unless you share something from it."
+                : "Everyone in this drive can see what's in it."}
+            </p>
+          )}
+          {editable ? (
+            <p>
+              Drag files or whole folders onto this page to upload them, or make a <strong>New folder</strong> to start
+              organizing.
+            </p>
+          ) : (
+            <p>You can view this drive. Ask a manager if you need to add things.</p>
+          )}
+        </EmptyState>
+      ) : (
+        <ItemList
+          items={items}
+          layout={layout}
+          sort={sort}
+          onSort={(field) => setSort(toggleSort(sort, field))}
+          hrefFor={(item) => (item.kind === "FOLDER" ? folderHref(driveId, item.id) : undefined)}
+          revealCount={first.items.length}
+          leading={
+            creating && (
+              <NewFolderRow
+                onCreate={(name) => create.mutateAsync(name)}
+                onDone={(id) => {
+                  setCreating(false);
+                  if (id) setFocusId(id);
+                }}
+              />
+            )
+          }
+        />
+      )}
+
+      {query.hasNextPage && <LoadMore onMore={() => query.fetchNextPage()} loading={query.isFetchingNextPage} />}
+    </div>
+  );
+}
+
+/** "Show more", clicked automatically when it scrolls into view. */
+function LoadMore({ onMore, loading }: { onMore: () => void; loading: boolean }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) onMore();
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [onMore]);
+  return (
+    <div className="px-gutter pb-10">
+      <button ref={ref} type="button" onClick={onMore} disabled={loading} className="text-sm text-accent underline underline-offset-4">
+        {loading ? "Loading…" : "Show more"}
+      </button>
+    </div>
+  );
+}

@@ -4,7 +4,7 @@ import { apiUrl } from "../config";
 
 export interface GraphQLError {
   message: string;
-  extensions?: { code?: string };
+  extensions?: { code?: string; reason?: string };
 }
 
 export interface GraphQLResponse<T> {
@@ -14,6 +14,17 @@ export interface GraphQLResponse<T> {
 
 /** The API said the signed-in user has no grant for Clang Drive. */
 export class NoAccessError extends Error {}
+
+/** A GraphQL error from the API, with its code (NOT_FOUND, CONFLICT, …) and optional reason. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+    readonly reason?: string,
+  ) {
+    super(message);
+  }
+}
 
 export interface GqlDeps {
   fetch: typeof fetch;
@@ -64,7 +75,8 @@ export async function gql<T, V = Record<string, unknown>>(
   if (res.status === 403 && body.errors?.[0]?.extensions?.code === "FORBIDDEN") {
     throw new NoAccessError(body.errors[0].message);
   }
-  if (body.errors?.length) throw new Error(body.errors[0]!.message);
+  const first = body.errors?.[0];
+  if (first) throw new ApiError(first.message, first.extensions?.code, first.extensions?.reason);
   if (!res.ok || body.data === undefined) throw new Error(`API request failed (${res.status})`);
   return body.data;
 }

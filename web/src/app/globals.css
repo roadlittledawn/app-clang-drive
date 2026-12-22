@@ -87,6 +87,19 @@ body {
   border-radius: var(--radius-sm);
 }
 
+/* The one orchestrated motion: a listing's first page settles in, staggered by --i. */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@utility animate-reveal {
+  animation: reveal 320ms var(--ease-out-quart) both;
+  animation-delay: calc(var(--i, 0) * 22ms);
+}
+
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }

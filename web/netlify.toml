@@ -16,3 +16,8 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "DENY"
     Permissions-Policy = "geolocation=(), microphone=(), camera=()"
+
+# The site was created through the API, which skips framework detection, so
+# the Next.js runtime is declared explicitly.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

@@ -58,9 +58,28 @@ export class UsersRepository {
     return (await this.collection()).findOne({ email: email.toLowerCase() });
   }
 
+  /**
+   * People who use Clang Drive (signed in at least once with a drive grant), whose name or email
+   * contains `q` (case-insensitive), by name. Without `q`, everyone. At most `limit`.
+   */
+  async search(q: string | undefined, limit = 20): Promise<UserDoc[]> {
+    const term = q?.trim();
+    const filter = term
+      ? { $or: [{ name: { $regex: escapeRegex(term), $options: "i" } }, { email: { $regex: escapeRegex(term.toLowerCase()) } }] }
+      : {};
+    return (await this.collection())
+      .find(filter)
+      .collation({ locale: "en", strength: 2 })
+      .sort({ name: 1, email: 1 })
+      .limit(limit)
+      .toArray();
+  }
+
   async findByIds(ids: string[]): Promise<Map<string, UserDoc>> {
     if (!ids.length) return new Map();
     const docs = await (await this.collection()).find({ _id: { $in: ids } }).toArray();
     return new Map(docs.map((d) => [d._id, d]));
   }
 }
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -8,9 +8,20 @@ export type DriveKind =
   | 'PERSONAL'
   | 'SHARED';
 
+export type DriveRole =
+  | 'EDITOR'
+  | 'MANAGER'
+  | 'VIEWER';
+
 export type ItemKind =
   | 'FILE'
   | 'FOLDER';
+
+/** Exactly one of userId (someone from the users list) or email. */
+export type PrincipalInput = {
+  email?: string | null | undefined;
+  userId?: string | number | null | undefined;
+};
 
 export type Role =
   | 'EDITOR'
@@ -63,6 +74,46 @@ export type CreateFolderMutationVariables = Exact<{
 
 export type CreateFolderMutation = { createFolder: { id: string, name: string } };
 
+export type DriveDetailsQueryVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type DriveDetailsQuery = { drive: { id: string, kind: DriveKind, name: string, myRole: Role, members: Array<{ role: DriveRole, addedAt: string, person: { id: string, name: string | null, email: string } }>, pendingMembers: Array<{ email: string, role: DriveRole, addedAt: string }> } | null };
+
+export type DriveDetailsFragment = { id: string, kind: DriveKind, name: string, myRole: Role, members: Array<{ role: DriveRole, addedAt: string, person: { id: string, name: string | null, email: string } }>, pendingMembers: Array<{ email: string, role: DriveRole, addedAt: string }> };
+
+export type UsersQueryVariables = Exact<{
+  q?: string | null | undefined;
+}>;
+
+
+export type UsersQuery = { users: Array<{ id: string, name: string | null, email: string }> };
+
+export type CreateSharedDriveMutationVariables = Exact<{
+  name: string;
+}>;
+
+
+export type CreateSharedDriveMutation = { createSharedDrive: { id: string, kind: DriveKind, name: string, myRole: Role, members: Array<{ role: DriveRole, addedAt: string, person: { id: string, name: string | null, email: string } }>, pendingMembers: Array<{ email: string, role: DriveRole, addedAt: string }> } };
+
+export type RenameDriveMutationVariables = Exact<{
+  id: string | number;
+  name: string;
+}>;
+
+
+export type RenameDriveMutation = { renameDrive: { id: string, kind: DriveKind, name: string, myRole: Role, members: Array<{ role: DriveRole, addedAt: string, person: { id: string, name: string | null, email: string } }>, pendingMembers: Array<{ email: string, role: DriveRole, addedAt: string }> } };
+
+export type SetMemberMutationVariables = Exact<{
+  driveId: string | number;
+  user: PrincipalInput;
+  role?: DriveRole | null | undefined;
+}>;
+
+
+export type SetMemberMutation = { setMember: { id: string, kind: DriveKind, name: string, myRole: Role, members: Array<{ role: DriveRole, addedAt: string, person: { id: string, name: string | null, email: string } }>, pendingMembers: Array<{ email: string, role: DriveRole, addedAt: string }> } };
+
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -81,7 +132,28 @@ export class TypedDocumentString<TResult, TVariables>
     return this.value;
   }
 }
-
+export const DriveDetailsFragmentDoc = new TypedDocumentString(`
+    fragment DriveDetails on Drive {
+  id
+  kind
+  name
+  myRole
+  members {
+    person {
+      id
+      name
+      email
+    }
+    role
+    addedAt
+  }
+  pendingMembers {
+    email
+    role
+    addedAt
+  }
+}
+    `, {"fragmentName":"DriveDetails"}) as unknown as TypedDocumentString<DriveDetailsFragment, unknown>;
 export const DrivesDocument = new TypedDocumentString(`
     query Drives {
   drives {
@@ -148,3 +220,116 @@ export const CreateFolderDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<CreateFolderMutation, CreateFolderMutationVariables>;
+export const DriveDetailsDocument = new TypedDocumentString(`
+    query DriveDetails($id: ID!) {
+  drive(id: $id) {
+    ...DriveDetails
+  }
+}
+    fragment DriveDetails on Drive {
+  id
+  kind
+  name
+  myRole
+  members {
+    person {
+      id
+      name
+      email
+    }
+    role
+    addedAt
+  }
+  pendingMembers {
+    email
+    role
+    addedAt
+  }
+}`) as unknown as TypedDocumentString<DriveDetailsQuery, DriveDetailsQueryVariables>;
+export const UsersDocument = new TypedDocumentString(`
+    query Users($q: String) {
+  users(q: $q) {
+    id
+    name
+    email
+  }
+}
+    `) as unknown as TypedDocumentString<UsersQuery, UsersQueryVariables>;
+export const CreateSharedDriveDocument = new TypedDocumentString(`
+    mutation CreateSharedDrive($name: String!) {
+  createSharedDrive(name: $name) {
+    ...DriveDetails
+  }
+}
+    fragment DriveDetails on Drive {
+  id
+  kind
+  name
+  myRole
+  members {
+    person {
+      id
+      name
+      email
+    }
+    role
+    addedAt
+  }
+  pendingMembers {
+    email
+    role
+    addedAt
+  }
+}`) as unknown as TypedDocumentString<CreateSharedDriveMutation, CreateSharedDriveMutationVariables>;
+export const RenameDriveDocument = new TypedDocumentString(`
+    mutation RenameDrive($id: ID!, $name: String!) {
+  renameDrive(id: $id, name: $name) {
+    ...DriveDetails
+  }
+}
+    fragment DriveDetails on Drive {
+  id
+  kind
+  name
+  myRole
+  members {
+    person {
+      id
+      name
+      email
+    }
+    role
+    addedAt
+  }
+  pendingMembers {
+    email
+    role
+    addedAt
+  }
+}`) as unknown as TypedDocumentString<RenameDriveMutation, RenameDriveMutationVariables>;
+export const SetMemberDocument = new TypedDocumentString(`
+    mutation SetMember($driveId: ID!, $user: PrincipalInput!, $role: DriveRole) {
+  setMember(driveId: $driveId, user: $user, role: $role) {
+    ...DriveDetails
+  }
+}
+    fragment DriveDetails on Drive {
+  id
+  kind
+  name
+  myRole
+  members {
+    person {
+      id
+      name
+      email
+    }
+    role
+    addedAt
+  }
+  pendingMembers {
+    email
+    role
+    addedAt
+  }
+}`) as unknown as TypedDocumentString<SetMemberMutation, SetMemberMutationVariables>;

@@ -69,3 +69,68 @@ export const CreateFolderMutation = graphql(`
     }
   }
 `);
+
+export const DriveDetailsQuery = graphql(`
+  query DriveDetails($id: ID!) {
+    drive(id: $id) {
+      ...DriveDetails
+    }
+  }
+`);
+
+export const DriveDetailsFragment = graphql(`
+  fragment DriveDetails on Drive {
+    id
+    kind
+    name
+    myRole
+    members {
+      person {
+        id
+        name
+        email
+      }
+      role
+      addedAt
+    }
+    pendingMembers {
+      email
+      role
+      addedAt
+    }
+  }
+`);
+
+export const UsersQuery = graphql(`
+  query Users($q: String) {
+    users(q: $q) {
+      id
+      name
+      email
+    }
+  }
+`);
+
+export const CreateSharedDriveMutation = graphql(`
+  mutation CreateSharedDrive($name: String!) {
+    createSharedDrive(name: $name) {
+      ...DriveDetails
+    }
+  }
+`);
+
+export const RenameDriveMutation = graphql(`
+  mutation RenameDrive($id: ID!, $name: String!) {
+    renameDrive(id: $id, name: $name) {
+      ...DriveDetails
+    }
+  }
+`);
+
+export const SetMemberMutation = graphql(`
+  mutation SetMember($driveId: ID!, $user: PrincipalInput!, $role: DriveRole) {
+    setMember(driveId: $driveId, user: $user, role: $role) {
+      ...DriveDetails
+    }
+  }
+`);

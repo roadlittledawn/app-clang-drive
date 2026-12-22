@@ -1,9 +1,10 @@
 "use client";
 
-import { Clock, FolderClosed, Inbox, Trash2 } from "lucide-react";
+import { Clock, FolderClosed, Inbox, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { NewDriveForm } from "@/components/drives/new-drive-form";
 import { initials, useDrives, type DriveSummary } from "@/lib/hooks/drives";
 import { driveHref, isActive, splitDrives } from "./nav";
 
@@ -66,6 +67,7 @@ function SharedDriveLink({ drive }: { drive: DriveSummary }) {
 export function Rail() {
   const { data, isPending, isError, refetch } = useDrives();
   const { personal, shared } = splitDrives(data);
+  const [creating, setCreating] = useState(false);
 
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-6 px-3 py-5">
@@ -92,9 +94,25 @@ export function Rail() {
       </div>
 
       <section aria-labelledby="rail-shared-drives" className="flex min-h-0 flex-col gap-1">
-        <h2 id="rail-shared-drives" className="label-caps px-3">
-          Shared drives
-        </h2>
+        <div className="flex items-center justify-between pr-1 pl-3">
+          <h2 id="rail-shared-drives" className="label-caps">
+            Shared drives
+          </h2>
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            aria-label="New shared drive"
+            title="New shared drive"
+            className="grid size-7 place-items-center rounded-sm text-ink-muted hover:bg-paper-sunken hover:text-ink"
+          >
+            <Plus size={16} aria-hidden />
+          </button>
+        </div>
+        {creating && (
+          <div className="px-3 py-2">
+            <NewDriveForm onDone={() => setCreating(false)} inputId="rail-new-drive" />
+          </div>
+        )}
         {isPending && <p className="px-3 py-2 text-sm text-ink-muted">Loading…</p>}
         {isError && (
           <p className="px-3 py-2 text-sm text-ink-muted">
@@ -104,7 +122,7 @@ export function Rail() {
             </button>
           </p>
         )}
-        {data && shared.length === 0 && (
+        {data && shared.length === 0 && !creating && (
           <p className="px-3 py-2 text-sm leading-snug text-ink-muted">
             None yet. A shared drive is a space a group owns together, like one for the whole family.
           </p>

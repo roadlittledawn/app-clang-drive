@@ -2,7 +2,7 @@ import { GraphQLScalarType, Kind } from "graphql";
 import type { MercuriusContext } from "mercurius";
 import type { AuthContext } from "./auth/context.js";
 import { driveResolvers, driveSchema } from "./drives/resolvers.js";
-import type { Repos } from "./graphql/context.js";
+import { repos, type Repos } from "./graphql/context.js";
 import { itemResolvers, itemSchema } from "./items/resolvers.js";
 import { gqlError } from "./graphql/errors.js";
 
@@ -15,6 +15,8 @@ const baseSchema = /* GraphQL */ `
     hello: String!
     "The signed-in user."
     me: User!
+    "People who use Clang Drive, matching name or email (for sharing and membership pickers, R3)."
+    users(q: String): [Person!]!
   }
 
   type Mutation
@@ -68,6 +70,10 @@ export const resolvers = {
       roles: ctx.auth.roles,
       isAdmin: ctx.auth.isAdmin,
     }),
+    users: async (_root: unknown, args: { q?: string | null }, ctx: MercuriusContext) => {
+      const people = await repos(ctx).users.search(args.q ?? undefined);
+      return people.map((p) => ({ id: p._id, email: p.email, name: p.name }));
+    },
     ...driveResolvers.Query,
     ...itemResolvers.Query,
   },

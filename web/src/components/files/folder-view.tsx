@@ -1,8 +1,9 @@
 "use client";
 
-import { FolderPlus } from "lucide-react";
+import { FolderPlus, Users } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { MembersPanel } from "@/components/drives/members-panel";
 import { driveHref } from "@/components/shell/nav";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -39,9 +40,19 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const create = useCreateFolder(driveId, folderId);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const setSort = (next: Sort) => {
-    const qs = withSort(params, next).toString();
+  const replaceParams = (next: URLSearchParams) => {
+    const qs = next.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+  const setSort = (next: Sort) => replaceParams(withSort(params, next));
+  const panelOpen = params.get("panel") === "members";
+  const membersButton = useRef<HTMLButtonElement>(null);
+  const setPanel = (open: boolean) => {
+    const next = new URLSearchParams(params);
+    if (open) next.set("panel", "members");
+    else next.delete("panel");
+    replaceParams(next);
+    if (!open) requestAnimationFrame(() => membersButton.current?.focus());
   };
 
   const pages = query.data?.pages;
@@ -121,69 +132,87 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
 
   const empty = items.length === 0 && !creating;
 
-  return (
-    <div onKeyDown={onKeyDown} ref={listRef}>
-      <title>{`${title} · Clang Drive`}</title>
-      {folder && <Breadcrumbs crumbs={crumbs} />}
-      <PageHeader
-        eyebrow={folder ? undefined : ROLE_LABEL[myRole]}
-        title={title}
-        actions={
-          editable && (
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              disabled={creating}
-              className="inline-flex h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-60"
-            >
-              <FolderPlus size={17} aria-hidden /> New folder
-            </button>
-          )
-        }
-      />
-      {!empty && <Toolbar sort={sort} onSort={setSort} layout={layout} onLayout={setLayout} />}
+  const shared = drive.kind === "SHARED";
 
-      {empty ? (
-        <EmptyState title={folder ? "This folder is empty" : drive.kind === "PERSONAL" ? "Your files live here" : `Nothing in ${drive.name} yet`}>
-          {!folder && (
-            <p>
-              {drive.kind === "PERSONAL"
-                ? "Only you can see what's in My Files, unless you share something from it."
-                : "Everyone in this drive can see what's in it."}
-            </p>
-          )}
-          {editable ? (
-            <p>
-              Drag files or whole folders onto this page to upload them, or make a <strong>New folder</strong> to start
-              organizing.
-            </p>
-          ) : (
-            <p>You can view this drive. Ask a manager if you need to add things.</p>
-          )}
-        </EmptyState>
-      ) : (
-        <ItemList
-          items={items}
-          layout={layout}
-          sort={sort}
-          onSort={(field) => setSort(toggleSort(sort, field))}
-          hrefFor={(item) => (item.kind === "FOLDER" ? folderHref(driveId, item.id) : undefined)}
-          revealCount={first.items.length}
-          leading={
-            creating && (
-              <NewFolderRow
-                onCreate={(name) => create.mutateAsync(name)}
-                onDone={(id) => {
-                  setCreating(false);
-                  if (id) setFocusId(id);
-                }}
-              />
-            )
+  return (
+    <div className="flex min-h-full">
+      <div onKeyDown={onKeyDown} ref={listRef} className="min-w-0 flex-1">
+        <title>{`${title} · Clang Drive`}</title>
+        {folder && <Breadcrumbs crumbs={crumbs} />}
+        <PageHeader
+          eyebrow={folder ? undefined : ROLE_LABEL[myRole]}
+          title={title}
+          actions={
+            <>
+              {shared && (
+                <button
+                  ref={membersButton}
+                  type="button"
+                  onClick={() => setPanel(!panelOpen)}
+                  aria-expanded={panelOpen}
+                  className="inline-flex h-10 items-center gap-2 rounded-md border border-rule-strong px-3.5 text-sm font-medium text-ink hover:bg-paper-sunken aria-expanded:bg-accent-soft aria-expanded:text-accent-strong"
+                >
+                  <Users size={17} aria-hidden /> Members
+                </button>
+              )}
+              {editable && (
+                <button
+                  type="button"
+                  onClick={() => setCreating(true)}
+                  disabled={creating}
+                  className="inline-flex h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-60"
+                >
+                  <FolderPlus size={17} aria-hidden /> New folder
+                </button>
+              )}
+            </>
           }
         />
-      )}
+        {!empty && <Toolbar sort={sort} onSort={setSort} layout={layout} onLayout={setLayout} />}
 
-      {query.hasNextPage && <LoadMore onMore={() => query.fetchNextPage()} loading={query.isFetchingNextPage} />}
+        {empty ? (
+          <EmptyState title={folder ? "This folder is empty" : drive.kind === "PERSONAL" ? "Your files live here" : `Nothing in ${drive.name} yet`}>
+            {!folder && (
+              <p>
+                {drive.kind === "PERSONAL"
+                  ? "Only you can see what's in My Files, unless you share something from it."
+                  : "Everyone in this drive can see what's in it."}
+              </p>
+            )}
+            {editable ? (
+              <p>
+                Drag files or whole folders onto this page to upload them, or make a <strong>New folder</strong> to start
+                organizing.
+              </p>
+            ) : (
+              <p>You can view this drive. Ask a manager if you need to add things.</p>
+            )}
+          </EmptyState>
+        ) : (
+          <ItemList
+            items={items}
+            layout={layout}
+            sort={sort}
+            onSort={(field) => setSort(toggleSort(sort, field))}
+            hrefFor={(item) => (item.kind === "FOLDER" ? folderHref(driveId, item.id) : undefined)}
+            revealCount={first.items.length}
+            leading={
+              creating && (
+                <NewFolderRow
+                  onCreate={(name) => create.mutateAsync(name)}
+                  onDone={(id) => {
+                    setCreating(false);
+                    if (id) setFocusId(id);
+                  }}
+                />
+              )
+            }
+          />
+        )}
+
+        {query.hasNextPage && <LoadMore onMore={() => query.fetchNextPage()} loading={query.isFetchingNextPage} />}
+      </div>
+      {shared && panelOpen && <MembersPanel driveId={driveId} onClose={() => setPanel(false)} />}
     </div>
   );
 }

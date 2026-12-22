@@ -149,6 +149,11 @@ type Query {
 
   """The signed-in user."""
   me: User!
+
+  """
+  People who use Clang Drive, matching name or email (for sharing and membership pickers, R3).
+  """
+  users(q: String): [Person!]!
 }
 
 enum Role {

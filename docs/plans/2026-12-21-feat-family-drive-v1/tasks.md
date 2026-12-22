@@ -91,7 +91,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: folder route, breadcrumbs, list and grid views, sort control, "New folder", keyboard navigation, empty states.
   - Verify: component tests for sort and keyboard navigation. Manual: create nested folders and browse.
 
-- [ ] **12. feat(web): shared drive creation and member management panel**
+- [x] **12. feat(web): shared drive creation and member management panel**
   - Covers: R5, R6, R7, R8, R10, R11
   - Change: "New shared drive"; side panel with members, roles and pending invites; last-manager message; rename.
   - Verify: component tests for the last-manager message. Manual: create a "Family" drive and add a member by email.
@@ -148,7 +148,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 - [ ] **21. feat(api): share with users, pending email shares, and Shared with me**
   - Covers: R3, R28, R29, R30, R31, R35, N1
-  - Change: `shares` collection; `share` mutation (owner/manager only); pending shares resolved at sign-in; share role in `effectiveRole` (ancestors); `sharedWithMe` and `users` queries. Load share grants in `access/resolve.ts` (`roleOn`), which every item resolver already calls. For a user with no drive role, trim `Item.path` and `FolderPage` breadcrumbs to start at the shared root, so folder names above it don't leak (R35).
+  - Change: `shares` collection; `share` mutation (owner/manager only); pending shares resolved at sign-in; share role in `effectiveRole` (ancestors); the `sharedWithMe` query (the `users` picker query already exists, from task 12). Load share grants in `access/resolve.ts` (`roleOn`), which every item resolver already calls. For a user with no drive role, trim `Item.path` and `FolderPage` breadcrumbs to start at the shared root, so folder names above it don't leak (R35).
   - Verify: integration tests: folder share covers new children; revoke; an editor can't re-share; no leaks in listings or search for unshared siblings.
 
 - [ ] **22. feat(web): share panel and Shared with me view**

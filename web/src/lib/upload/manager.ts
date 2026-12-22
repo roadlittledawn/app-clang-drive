@@ -7,8 +7,16 @@ export interface Destination extends UploadTarget {
   folderName: string;
 }
 
+/** A file from a folder upload, with the folders it sat in ("Trip/Day 1"). */
+export interface PathedFile {
+  file: File;
+  relativePath: string;
+}
+
 export interface UploadEntry {
   id: string;
+  /** Folder upload: the folders under the destination the file goes into. */
+  relativePath?: string;
   /** The file's name, then the name it was stored under (" (1)" when taken). */
   name: string;
   size: number;
@@ -52,20 +60,21 @@ export class UploadManager {
 
   getSnapshot = (): readonly UploadEntry[] => this.entries;
 
-  add(files: Iterable<File>, destination: Destination): void {
-    for (const file of files) {
+  add(files: Iterable<File | PathedFile>, destination: Destination): void {
+    for (const f of files) {
+      const { file, relativePath } = f instanceof File || !("file" in f) ? { file: f as File, relativePath: undefined } : f;
       const id = `u${++this.seq}`;
       this.uploads.set(
         id,
         new FileUpload(
           file,
-          destination,
+          { driveId: destination.driveId, parentId: destination.parentId, relativePath },
           this.deps,
           (loaded) => this.update(id, { loaded }),
           (waiting) => this.update(id, { waiting }),
         ),
       );
-      this.entries = [...this.entries, { id, name: file.name, size: file.size, loaded: 0, status: "queued", destination }];
+      this.entries = [...this.entries, { id, name: file.name, size: file.size, loaded: 0, status: "queued", destination, relativePath }];
     }
     this.emit();
     this.pump();

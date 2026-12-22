@@ -37,13 +37,14 @@ describe("upload requests match the API's schema", () => {
     const size = 70 * 1024 ** 2;
     const file = { name: "big.bin", size, type: "", slice: (a: number, b: number) => ({ size: b - a }) as Blob } as File;
     // The tray's destination carries the folder's name for display; it must not reach the API.
-    const destination = { driveId: "d1", parentId: null, folderName: "My Files" };
+    const destination = { driveId: "d1", parentId: null, relativePath: "Trip/Day 1", folderName: "My Files" };
     const transport = { put: async () => ({ etag: '"e"' }) };
     await new FileUpload(file, destination, { api: graphqlUploadApi, transport, sleep: async () => {} }).run();
     await graphqlUploadApi.abort("i1");
 
     expect(calls.map((c) => c.query.match(/mutation (\w+)/)![1])).toEqual(["BeginUpload", "SignParts", "CompleteUpload", "AbortUpload"]);
     for (const c of calls) expect(check(c.query, c.variables), c.query.match(/mutation (\w+)/)![1]).toEqual([]);
+    expect((calls[0]!.variables.input as { relativePath: string }).relativePath).toBe("Trip/Day 1");
   });
 
   it("would catch a field the API doesn't take", () => {

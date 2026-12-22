@@ -37,12 +37,15 @@ const page = (items: { id: string; name: string; kind?: "FILE" | "FOLDER" }[], r
 /** Records what's queued instead of uploading. */
 class RecordingManager extends UploadManager {
   added: { names: string[]; destination: unknown }[] = [];
+  paths: (string | undefined)[] = [];
   rejected: string[] = [];
   constructor() {
     super({ api: {} as never, transport: {} as never });
   }
-  override add(files: Iterable<File>, destination: Parameters<UploadManager["add"]>[1]) {
-    this.added.push({ names: Array.from(files, (f) => f.name), destination });
+  override add(files: Parameters<UploadManager["add"]>[0], destination: Parameters<UploadManager["add"]>[1]) {
+    const list = Array.from(files, (f) => ("file" in f ? f : { file: f, relativePath: undefined }));
+    this.added.push({ names: list.map((f) => f.file.name), destination });
+    this.paths.push(...list.map((f) => f.relativePath));
   }
   override reject(name: string) {
     this.rejected.push(name);
@@ -169,19 +172,31 @@ describe("FolderView uploads (R15)", () => {
     expect(manager.added).toEqual([{ names: ["a.txt", "b.txt"], destination: { driveId: "d1", parentId: null, folderName: "Family" } }]);
   });
 
-  it("turns the page into a drop target named for the folder while files are dragged over it", async () => {
+  it("turns the page into a drop target and uploads dropped files and whole folders, keeping their structure", async () => {
     api.gql.mockResolvedValue(page([]));
     const manager = renderView();
     await screen.findByRole("button", { name: "Upload" });
     const types = ["Files"];
     fireEvent.dragEnter(window, { dataTransfer: { types } });
     expect(screen.getByTestId("drop-overlay").textContent).toBe("UploadDrop into Family");
-    const dir = { kind: "file", webkitGetAsEntry: () => ({ isDirectory: true, name: "Photos" }), getAsFile: () => null };
-    const one = { kind: "file", webkitGetAsEntry: () => ({ isDirectory: false }), getAsFile: () => file("a.txt") };
-    fireEvent.drop(window, { dataTransfer: { types, items: [one, dir], files: [] } });
+    const fileEntry = (name: string) => ({ isFile: true, isDirectory: false, name, file: (ok: (f: File) => void) => ok(file(name)) });
+    const dirEntry = (name: string, children: object[]) => {
+      let read = false;
+      return {
+        isFile: false,
+        isDirectory: true,
+        name,
+        createReader: () => ({ readEntries: (ok: (e: object[]) => void) => ok(read ? [] : ((read = true), children)) }),
+      };
+    };
+    const item = (entry: object) => ({ kind: "file", webkitGetAsEntry: () => entry, getAsFile: () => null });
+    const trip = dirEntry("Trip", [fileEntry("a.jpg"), fileEntry(".DS_Store"), dirEntry("Day 1", [fileEntry("b.jpg")])]);
+    fireEvent.drop(window, { dataTransfer: { types, items: [item(fileEntry("notes.txt")), item(trip)], files: [] } });
     expect(screen.queryByTestId("drop-overlay")).toBeNull();
-    expect(manager.added[0]!.names).toEqual(["a.txt"]);
-    expect(manager.rejected).toEqual(["Photos"]);
+    await vi.waitFor(() => expect(manager.added).toHaveLength(1));
+    const added = manager.added[0]!.names;
+    expect(added).toEqual(["notes.txt", "a.jpg", "b.jpg"]);
+    expect(manager.paths).toEqual([undefined, "Trip", "Trip/Day 1"]);
   });
 
   it("offers no upload to viewers", async () => {

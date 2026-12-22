@@ -1,36 +1,90 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { PathedFile } from "@/lib/upload/manager";
 
-/** Files from a drop. Folders are listed apart (folder upload keeps their structure; see task 15). */
+/** What a drop or the folder picker yields: files with their folders, and what couldn't be read. */
 export interface Dropped {
-  files: File[];
-  folders: string[];
+  files: (File | PathedFile)[];
+  unreadable: string[];
 }
 
-export function readDrop(data: DataTransfer): Dropped {
-  const files: File[] = [];
-  const folders: string[] = [];
-  const items = Array.from(data.items ?? []);
-  if (items.length === 0) return { files: Array.from(data.files), folders };
-  for (const item of items) {
-    if (item.kind !== "file") continue;
-    const entry = item.webkitGetAsEntry?.();
-    if (entry?.isDirectory) {
-      folders.push(entry.name);
-      continue;
+/** System files that come along with folders and mean nothing elsewhere. */
+const JUNK = new Set([".ds_store", "thumbs.db", "desktop.ini"]);
+export const isJunk = (name: string) => JUNK.has(name.toLowerCase()) || name.startsWith("._");
+
+// The File and Directory Entries API, as much of it as this uses.
+interface Entry {
+  isFile: boolean;
+  isDirectory: boolean;
+  name: string;
+}
+interface FileEntry extends Entry {
+  file(ok: (f: File) => void, fail: (e: unknown) => void): void;
+}
+interface DirectoryEntry extends Entry {
+  createReader(): { readEntries(ok: (entries: Entry[]) => void, fail: (e: unknown) => void): void };
+}
+
+/**
+ * The entries of a drop. Must run inside the drop event: the browser empties the DataTransfer
+ * once the handler returns, while walking the folders is asynchronous.
+ */
+export function takeEntries(data: DataTransfer): Entry[] | File[] {
+  const items = Array.from(data.items ?? []).filter((i) => i.kind === "file");
+  const entries = items.map((i) => i.webkitGetAsEntry?.() as Entry | null | undefined);
+  if (items.length && entries.every((e) => e)) return entries as Entry[];
+  return Array.from(data.files ?? []);
+}
+
+/** Walks dropped folders (to any depth) into files with their relative folder paths. */
+export async function collectFiles(taken: Entry[] | File[]): Promise<Dropped> {
+  const out: Dropped = { files: [], unreadable: [] };
+  const walk = async (entry: Entry, folders: string) => {
+    const path = folders ? `${folders}/${entry.name}` : entry.name;
+    try {
+      if (entry.isFile) {
+        if (isJunk(entry.name)) return;
+        const file = await new Promise<File>((ok, fail) => (entry as FileEntry).file(ok, fail));
+        out.files.push(folders ? { file, relativePath: folders } : file);
+      } else if (entry.isDirectory) {
+        const reader = (entry as DirectoryEntry).createReader();
+        // readEntries returns a batch at a time (about 100 in Chrome) until an empty one.
+        for (;;) {
+          const batch = await new Promise<Entry[]>((ok, fail) => reader.readEntries(ok, fail));
+          if (batch.length === 0) break;
+          for (const child of batch) await walk(child, path);
+        }
+      }
+    } catch {
+      out.unreadable.push(path);
     }
-    const file = item.getAsFile();
-    if (file) files.push(file);
+  };
+  for (const t of taken) {
+    if (t instanceof File) {
+      if (!isJunk(t.name)) out.files.push(t);
+    } else {
+      await walk(t, "");
+    }
   }
-  return { files, folders };
+  return out;
+}
+
+/** Files from the folder picker (`webkitdirectory`): each knows its path, "Trip/Day 1/img.jpg". */
+export function fromFolderPicker(files: File[]): (File | PathedFile)[] {
+  return files
+    .filter((f) => !isJunk(f.name))
+    .map((file) => {
+      const folders = (file.webkitRelativePath || "").split("/").slice(0, -1).join("/");
+      return folders ? { file, relativePath: folders } : file;
+    });
 }
 
 const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
 
 /**
  * While files are dragged over the window, the current folder becomes the drop target: a paper
- * wash with the folder's name set large ("Drop into Letters").
+ * wash with the folder's name set large ("Drop into Letters"). Files and whole folders.
  */
 export function DropOverlay({ folderName, onDrop }: { folderName: string; onDrop: (dropped: Dropped) => void }) {
   const [over, setOver] = useState(false);
@@ -61,7 +115,8 @@ export function DropOverlay({ folderName, onDrop }: { folderName: string; onDrop
       e.preventDefault();
       depth.current = 0;
       setOver(false);
-      drop.current(readDrop(e.dataTransfer!));
+      const taken = takeEntries(e.dataTransfer!);
+      void collectFiles(taken).then((dropped) => drop.current(dropped));
     };
     const reset = () => {
       depth.current = 0;

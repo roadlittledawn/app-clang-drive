@@ -50,6 +50,13 @@ export const MAX_DEPTH = 100;
 
 export class NameTakenError extends Error {}
 
+/** A file is where a folder upload needs a folder of the same name. */
+export class FileInTheWayError extends Error {
+  constructor(readonly path: string) {
+    super(path);
+  }
+}
+
 /** How many " (n)" names to try before giving up on an upload's name. */
 const MAX_COPY_NUMBER = 1000;
 
@@ -123,6 +130,40 @@ export class ItemsRepository {
       throw err;
     }
     return doc;
+  }
+
+  /**
+   * The folder with this name in `parent`, created if it isn't there. Safe under concurrency: many
+   * files of one folder upload ask for the same new folders at once, and the unique name index
+   * makes all but one insert fail; those read the winner's folder. Throws FileInTheWayError when
+   * the name belongs to a file.
+   */
+  async ensureFolder(input: {
+    driveId: ObjectId;
+    parent: ItemDoc | null;
+    name: string;
+    userId: string;
+    userName: string;
+  }): Promise<ItemDoc> {
+    const items = await this.collection();
+    const find = () =>
+      items.findOne({ driveId: input.driveId, parentId: input.parent?._id ?? null, name: input.name, trashed: false }, { collation: NAME_COLLATION });
+    const check = (doc: ItemDoc) => {
+      if (doc.kind !== "folder") {
+        throw new FileInTheWayError([...(input.parent ? [...input.parent.ancestors.map((a) => a.name), input.parent.name] : []), input.name].join("/"));
+      }
+      return doc;
+    };
+    const existing = await find();
+    if (existing) return check(existing);
+    try {
+      return await this.createFolder(input);
+    } catch (err) {
+      if (!(err instanceof NameTakenError)) throw err;
+      const winner = await find();
+      if (!winner) throw err;
+      return check(winner);
+    }
   }
 
   /**

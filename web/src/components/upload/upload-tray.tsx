@@ -155,7 +155,7 @@ function statusText(e: UploadEntry, fraction: number): string | undefined {
     case "uploading":
       return e.waiting ? `Waiting for connection… ${percent}% sent` : `${percent}% · ${formatBytes(e.loaded)} of ${formatBytes(e.size)}`;
     case "done":
-      return `In ${e.destination.folderName}`;
+      return `In ${[e.destination.folderName, ...(e.relativePath?.split("/") ?? [])].join(" / ")}`;
     case "cancelled":
       return "Cancelled";
     default:

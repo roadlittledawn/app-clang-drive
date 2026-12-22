@@ -15,10 +15,11 @@ export function UploadProvider({ children, manager: given }: { children: ReactNo
   const client = useQueryClient();
   const [manager] = useState(() => {
     if (given) return given;
-    // A batch of small files finishes in quick succession: refresh each folder at most every 0.8 s.
+    // A batch of small files finishes in quick succession: refresh at most every 0.8 s. The whole
+    // drive's listings, since a folder upload adds to folders under the destination too.
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     const refresh = (d: Destination) => {
-      const key = folderKey(d.driveId, d.parentId ?? undefined);
+      const key = folderKey(d.driveId, undefined).slice(0, 2);
       const id = key.join("/");
       if (timers.has(id)) return;
       timers.set(

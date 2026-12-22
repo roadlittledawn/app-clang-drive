@@ -6,7 +6,7 @@ import type { DriveDoc } from "../drives/repository.js";
 import { repos } from "../graphql/context.js";
 import { gqlError } from "../graphql/errors.js";
 import { cleanItemName } from "../graphql/validate.js";
-import { NameTakenError, type ItemDoc } from "../items/repository.js";
+import { FileInTheWayError, MAX_DEPTH, NameTakenError, type ItemDoc } from "../items/repository.js";
 import { categoryOf, cleanMimeType } from "./naming.js";
 import { URL_TTL_SECONDS, type FileStore } from "./store.js";
 
@@ -15,6 +15,8 @@ export const MAX_FILE_SIZE = 5 * 1024 ** 3;
 /** Larger files go multipart (design: Uploads). */
 export const SINGLE_PUT_MAX = 64 * 1024 ** 2;
 export const PART_SIZE = 16 * 1024 ** 2;
+/** Folders in one relativePath. */
+export const MAX_FOLDERS_IN_PATH = 50;
 /** Part URLs per signParts call: the client asks in batches as it goes. */
 export const MAX_PARTS_PER_CALL = 100;
 
@@ -22,8 +24,10 @@ export const fileSchema = /* GraphQL */ `
   extend type Mutation {
     """
     Starts uploading a file into a folder (editors; parentId null = the drive's root). A name that's
-    taken gets " (1)", " (2)"… Returns where to send the bytes: one presigned PUT, or for files over
-    64 MB a multipart upload whose part URLs come from signParts. Then call completeUpload.
+    taken gets " (1)", " (2)"… With relativePath (a folder upload), the file goes into those folders
+    under the parent, creating the ones that don't exist and reusing the ones that do. Returns where
+    to send the bytes: one presigned PUT, or for files over 64 MB a multipart upload whose part URLs
+    come from signParts. Then call completeUpload.
     """
     beginUpload(input: BeginUploadInput!): UploadTicket!
     "Presigned URLs for parts of a multipart upload (at most 100 per call). Each expires in 15 minutes."
@@ -45,6 +49,8 @@ export const fileSchema = /* GraphQL */ `
     size: Float!
     "The browser's MIME type; anything invalid becomes application/octet-stream."
     mimeType: String
+    "Folder upload: the folders between parentId and the file, such as Trip/Day 1 (without the file's name)."
+    relativePath: String
   }
 
   enum UploadMethod {
@@ -128,7 +134,9 @@ export const fileResolvers = {
   Mutation: {
     beginUpload: async (
       _root: unknown,
-      { input }: { input: { driveId: string; parentId?: string | null; name: string; size: number; mimeType?: string | null } },
+      {
+        input,
+      }: { input: { driveId: string; parentId?: string | null; name: string; size: number; mimeType?: string | null; relativePath?: string | null } },
       ctx: Ctx,
     ): Promise<Ticket> => {
       const { drives, items } = repos(ctx);
@@ -149,6 +157,34 @@ export const fileResolvers = {
       if (!Number.isInteger(size) || size < 0) throw gqlError("BAD_USER_INPUT", "size must be a whole number of bytes.");
       if (size > MAX_FILE_SIZE) throw gqlError("BAD_USER_INPUT", "Files can be at most 5 GB.", { reason: "TOO_LARGE" });
       const mimeType = cleanMimeType(input.mimeType);
+
+      // Folder upload: walk (and create) the folders under the parent.
+      const segments = (input.relativePath ?? "").split("/").filter((p) => p !== "");
+      if (segments.length > MAX_FOLDERS_IN_PATH) {
+        throw gqlError("BAD_USER_INPUT", `A folder upload can be at most ${MAX_FOLDERS_IN_PATH} folders deep.`);
+      }
+      const folderNames = segments.map((p) => cleanItemName(p, "Folder name"));
+      if ((parent?.ancestors.length ?? -1) + 1 + folderNames.length >= MAX_DEPTH) {
+        throw gqlError("BAD_USER_INPUT", `Folders can be nested at most ${MAX_DEPTH} levels deep.`);
+      }
+      for (const folderName of folderNames) {
+        try {
+          parent = await items.ensureFolder({
+            driveId: drive._id,
+            parent,
+            name: folderName,
+            userId: ctx.auth.userId,
+            userName: ctx.auth.name ?? ctx.auth.email,
+          });
+        } catch (err) {
+          if (err instanceof FileInTheWayError) {
+            throw gqlError("CONFLICT", `A file named "${folderName}" is where the folder "${err.path}" would go. Rename it, then try again.`, {
+              reason: "FILE_IN_THE_WAY",
+            });
+          }
+          throw err;
+        }
+      }
 
       let item: ItemDoc;
       try {

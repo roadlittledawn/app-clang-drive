@@ -10,6 +10,8 @@ export type BeginUploadInput = {
   mimeType?: string | null | undefined;
   name: string;
   parentId?: string | number | null | undefined;
+  /** Folder upload: the folders between parentId and the file, such as Trip/Day 1 (without the file's name). */
+  relativePath?: string | null | undefined;
   /** Bytes, up to 5 GB. */
   size: number;
 };

@@ -108,7 +108,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: file picker; drop target on the folder ("Drop into *X*"); tray with per-file progress; part retries (3×); retry for a failed file; 4 parts in parallel.
   - Verify: unit tests for the part scheduler and retry. Manual: upload a 1 GB+ file and a batch of small files; cut the network mid-upload, then retry.
 
-- [ ] **15. feat: folder upload that keeps its structure**
+- [x] **15. feat: folder upload that keeps its structure**
   - Covers: R16
   - Change: api `relativePath` with idempotent folder creation; web walks dropped directories and `webkitdirectory`.
   - Verify: integration test of parallel uploads into the same new folder, with no duplicates. Manual: drop a nested folder from Finder.

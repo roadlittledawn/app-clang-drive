@@ -14,11 +14,13 @@ export interface Ticket {
 export interface UploadTarget {
   driveId: string;
   parentId: string | null;
+  /** Folder upload: the folders between the parent and the file ("Trip/Day 1"). */
+  relativePath?: string | null;
 }
 
 /** The API calls an upload makes (lib/upload/api.ts has the real ones). */
 export interface UploadApi {
-  begin(input: UploadTarget & { name: string; size: number; mimeType: string }): Promise<Ticket>;
+  begin(input: { driveId: string; parentId: string | null; relativePath: string | null; name: string; size: number; mimeType: string }): Promise<Ticket>;
   signParts(itemId: string, partNumbers: number[]): Promise<{ partNumber: number; url: string }[]>;
   complete(itemId: string, parts: { partNumber: number; etag: string }[] | null): Promise<{ id: string; name: string }>;
   abort(itemId: string): Promise<boolean>;
@@ -189,6 +191,7 @@ export class FileUpload {
           this.deps.api.begin({
             driveId: this.target.driveId,
             parentId: this.target.parentId,
+            relativePath: this.target.relativePath || null,
             name: this.file.name,
             size: this.file.size,
             mimeType: this.file.type,

@@ -10,6 +10,11 @@ input BeginUploadInput {
   name: String!
   parentId: ID
 
+  """
+  Folder upload: the folders between parentId and the file, such as Trip/Day 1 (without the file's name).
+  """
+  relativePath: String
+
   """Bytes, up to 5 GB."""
   size: Float!
 }
@@ -111,8 +116,10 @@ type Mutation {
 
   """
   Starts uploading a file into a folder (editors; parentId null = the drive's root). A name that's
-  taken gets " (1)", " (2)"… Returns where to send the bytes: one presigned PUT, or for files over
-  64 MB a multipart upload whose part URLs come from signParts. Then call completeUpload.
+  taken gets " (1)", " (2)"… With relativePath (a folder upload), the file goes into those folders
+  under the parent, creating the ones that don't exist and reusing the ones that do. Returns where
+  to send the bytes: one presigned PUT, or for files over 64 MB a multipart upload whose part URLs
+  come from signParts. Then call completeUpload.
   """
   beginUpload(input: BeginUploadInput!): UploadTicket!
 

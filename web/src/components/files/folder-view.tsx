@@ -8,6 +8,7 @@ import { driveHref } from "@/components/shell/nav";
 import { DropOverlay, type Dropped } from "@/components/upload/drop-overlay";
 import { UploadButton } from "@/components/upload/upload-button";
 import { useUploads } from "@/components/upload/upload-provider";
+import type { PathedFile } from "@/lib/upload/manager";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { ApiError } from "@/lib/api/graphql";
@@ -138,9 +139,9 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
 
   const shared = drive.kind === "SHARED";
   const destination = { driveId, parentId: folder?.id ?? null, folderName: title };
-  const upload = (files: File[]) => uploads.add(files, destination);
-  const onDrop = ({ files, folders }: Dropped) => {
-    for (const name of folders) uploads.reject(name, "Folders can't be uploaded yet. Drop the files inside it instead.", destination);
+  const upload = (files: (File | PathedFile)[]) => uploads.add(files, destination);
+  const onDrop = ({ files, unreadable }: Dropped) => {
+    for (const path of unreadable) uploads.reject(path, "Couldn't be read from your computer.", destination);
     if (files.length) upload(files);
   };
 
@@ -176,10 +177,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
                 </button>
               )}
               {editable && (
-                <UploadButton
-                  onFiles={upload}
-                  className="inline-flex h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-on-accent hover:bg-accent-strong"
-                />
+                <UploadButton onFiles={upload} />
               )}
             </>
           }
@@ -197,8 +195,8 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
             )}
             {editable ? (
               <p>
-                Drag files onto this page or use <strong>Upload</strong> to add them, or make a <strong>New folder</strong> to
-                start organizing.
+                Drag files or whole folders onto this page, or use <strong>Upload</strong>. Folders keep their structure.
+                Or make a <strong>New folder</strong> to start organizing.
               </p>
             ) : (
               <p>You can view this drive. Ask a manager if you need to add things.</p>

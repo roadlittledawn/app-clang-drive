@@ -238,7 +238,9 @@ describe("FileUpload", () => {
     const f = fakes(5 * MB);
     const withExtras = { driveId: "d1", parentId: "f1", folderName: "Letters" };
     await new FileUpload(fakeFile("a.pdf", 5 * MB, "application/pdf"), withExtras, { ...f, sleep: instant }).run();
-    expect(f.api.begin).toHaveBeenCalledWith({ driveId: "d1", parentId: "f1", name: "a.pdf", size: 5 * MB, mimeType: "application/pdf" });
+    expect(f.api.begin).toHaveBeenCalledWith({ driveId: "d1", parentId: "f1", relativePath: null, name: "a.pdf", size: 5 * MB, mimeType: "application/pdf" });
+    await new FileUpload(fakeFile("b.pdf", 5 * MB), { ...withExtras, relativePath: "Trip/Day 1" }, { ...f, sleep: instant }).run();
+    expect(f.api.begin).toHaveBeenLastCalledWith(expect.objectContaining({ relativePath: "Trip/Day 1", name: "b.pdf" }));
   });
 
   it("fails at once with the API's message when it rejects a request, even without a code", async () => {

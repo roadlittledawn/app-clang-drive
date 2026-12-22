@@ -1,0 +1,120 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  Clang Drive backend (stack clang-drive, us-west-2): the GraphQL api Lambda
+  behind an HTTP API at api.drive.clintonlangosch.com. Later tasks add the S3
+  bucket, processor, janitor and alarms.
+
+Parameters:
+  DomainName:
+    Type: String
+    Default: api.drive.clintonlangosch.com
+    Description: Public host of the API.
+  HostedZoneId:
+    Type: String
+    Default: ""
+    Description: >-
+      Route 53 hosted zone that is authoritative for DomainName. Leave empty when
+      DNS is hosted elsewhere (clintonlangosch.com is on Netlify DNS): then add
+      the certificate's validation CNAME (shown in the stack events) and a CNAME
+      from DomainName to the DnsTarget output yourself.
+
+Conditions:
+  UseRoute53: !Not [!Equals [!Ref HostedZoneId, ""]]
+
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    Architectures: [arm64]
+    MemorySize: 1024
+    Tracing: PassThrough
+
+Resources:
+  ApiCertificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Ref DomainName
+      ValidationMethod: DNS
+      DomainValidationOptions: !If
+        - UseRoute53
+        - - DomainName: !Ref DomainName
+            HostedZoneId: !Ref HostedZoneId
+        - !Ref AWS::NoValue
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      # Stage-wide throttle: a hard bound on the bill under abuse.
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 50
+        ThrottlingRateLimit: 25
+
+  ApiDomain:
+    Type: AWS::ApiGatewayV2::DomainName
+    Properties:
+      DomainName: !Ref DomainName
+      DomainNameConfigurations:
+        - CertificateArn: !Ref ApiCertificate
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+
+  ApiMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    DependsOn: HttpApiApiGatewayDefaultStage
+    Properties:
+      ApiId: !Ref HttpApi
+      DomainName: !Ref ApiDomain
+      Stage: $default
+
+  ApiDnsRecord:
+    Type: AWS::Route53::RecordSet
+    Condition: UseRoute53
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DomainName
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt ApiDomain.RegionalDomainName
+        HostedZoneId: !GetAtt ApiDomain.RegionalHostedZoneId
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/clang-drive-api
+      RetentionInDays: 30
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: clang-drive-api
+      Description: Clang Drive GraphQL API
+      # Built by `npm run build -w api` before `sam deploy`.
+      CodeUri: ../api/dist/api
+      Handler: index.handler
+      # API Gateway HTTP APIs time out at 30 s.
+      Timeout: 29
+      AutoPublishAlias: live
+      LoggingConfig:
+        LogGroup: !Ref ApiLogGroup
+        LogFormat: JSON
+      Environment:
+        Variables:
+          NODE_ENV: production
+          NODE_OPTIONS: --enable-source-maps
+      Events:
+        Http:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+
+Outputs:
+  ApiUrl:
+    Description: Public base URL of the API
+    Value: !Sub https://${DomainName}
+  DnsTarget:
+    Description: CNAME target for DomainName when DNS is hosted outside Route 53
+    Value: !GetAtt ApiDomain.RegionalDomainName
+  HttpApiId:
+    Value: !Ref HttpApi
+  FunctionName:
+    Value: !Ref ApiFunction

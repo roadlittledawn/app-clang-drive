@@ -16,7 +16,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - GitHub Actions running typecheck, lint, test and build on PRs
   - Verify: one Vitest test per workspace; the api `hello` query is tested with `inject`. Manual: `npm run dev` serves the web app and the api runs locally.
 
-- [ ] **2. feat(infra): deploy the api Lambda behind an HTTP API at api.drive.clintonlangosch.com** 🧑
+- [x] **2. feat(infra): deploy the api Lambda behind an HTTP API at api.drive.clintonlangosch.com** 🧑
   - Covers: (foundation)
   - Change:
     - SAM stack `clang-drive` in us-west-2: the api Lambda (arm64, 1 GB, esbuild bundle) and an HTTP API with a custom domain and ACM certificate

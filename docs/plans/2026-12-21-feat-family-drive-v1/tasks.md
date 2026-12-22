@@ -105,7 +105,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 - [x] **14. feat(web): upload tray with drag-and-drop and retry**
   - Covers: R15, R17
-  - Change: file picker; drop target on the folder ("Drop into *X*"); tray with per-file progress; part retries (3×); retry for a failed file; 4 parts in parallel.
+  - Change: file picker; drop target on the folder ("Drop into _X_"); tray with per-file progress; part retries (3×); retry for a failed file; 4 parts in parallel.
   - Verify: unit tests for the part scheduler and retry. Manual: upload a 1 GB+ file and a batch of small files; cut the network mid-upload, then retry.
 
 - [x] **15. feat: folder upload that keeps its structure**
@@ -124,7 +124,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - the **relevance fixture** (about 40 items, about 20 queries with expected top-3 results and must-not-appear items) against Atlas Local in CI
     - Manual: search the deployed app for a typo'd name
 
-- [ ] **17. feat(web): search UI with filter chips and catalog-style results**
+- [x] **17. feat(web): search UI with filter chips and catalog-style results**
   - Covers: R40, R43, R44
   - Change: `/` focuses search; results as you type (debounced); chips for type, owner, location and date; snippets with highlights; result opens its location.
   - Verify: component tests for chips ↔ mini-syntax. Manual: search by owner name and by folder name.
@@ -227,7 +227,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 - [ ] **34. style(web): typography: Monoton wordmark, then the heading and UI typefaces** 🧑
   - Covers: N7, N8
   - Change:
-    - the "Clang Drive" wordmark (rail, phone top bar, sign-in and no-access pages) set in [Monoton](https://fonts.google.com/specimen/Monoton); the wordmark keeps "Clang Drive" as its accessible name
+    - the "Clang Drive" wordmark (rail, phone top bar, sign-in and no-access pages) set in [Monoton](https://fonts.google.com/specimen/Monoton); the wordmark keeps "Clang Drive" as its accessible name. add some pizzazz to it by giving each letter neon rainbow colors and have it shimmer
     - Monoton is a single-weight display face, readable only large: wordmark only, never below about 24px, never for headings or running text
     - the heading and UI typefaces you choose replace Newsreader and Hanken Grotesk in `--font-display` and `--font-sans`; re-check the type scale, line heights and the italic used in headings (the replacement may have no italic)
     - fonts self-hosted with `next/font` (no request to Google at runtime), with fallback metrics so nothing jumps while they load
@@ -251,42 +251,42 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 ## Coverage
 
-| Requirement | Tasks |
-|---|---|
-| R1 | 5 |
-| R2 | 4, 5 |
-| R3 | 21, 22 |
-| R4 | 7 |
-| R5–R8 | 8, 12 |
-| R9 | 24, 25, 26 |
-| R10, R11 | 8, 12 |
-| R12–R14 | 9, 11 |
-| R15 | 13, 14 |
-| R16 | 15 |
-| R17 | 13, 14 |
-| R18, R19 | 18, 19 |
-| R20 | 20 |
-| R21 | 30 |
-| R22 | 20 |
-| R23 | 19 |
-| R24, R25, R27 | 24, 25 |
-| R26 | 26 |
-| R28–R31 | 21, 22 |
-| R32–R34 | 23 |
-| R35 | 16, 21 |
-| R36, R37, R39 | 27 |
-| R38 | 10 |
-| R40, R44 | 16, 17 |
-| R41, R42, R45, R46 | 16 |
-| R43 | 17 |
-| R47, R51 | 28 |
-| R48–R50 | 29 |
-| R52–R54 | 31 |
-| N1 | 7, 21 |
-| N2 | 6, 20 |
-| N3 | 4, 23 |
-| N4 | 32 |
-| N5 | 6, 13 |
-| N6 | 29, 33 |
-| N7, N8 | 10, 34, 35, 36 |
-| N9 | 18 |
+| Requirement        | Tasks          |
+| ------------------ | -------------- |
+| R1                 | 5              |
+| R2                 | 4, 5           |
+| R3                 | 21, 22         |
+| R4                 | 7              |
+| R5–R8              | 8, 12          |
+| R9                 | 24, 25, 26     |
+| R10, R11           | 8, 12          |
+| R12–R14            | 9, 11          |
+| R15                | 13, 14         |
+| R16                | 15             |
+| R17                | 13, 14         |
+| R18, R19           | 18, 19         |
+| R20                | 20             |
+| R21                | 30             |
+| R22                | 20             |
+| R23                | 19             |
+| R24, R25, R27      | 24, 25         |
+| R26                | 26             |
+| R28–R31            | 21, 22         |
+| R32–R34            | 23             |
+| R35                | 16, 21         |
+| R36, R37, R39      | 27             |
+| R38                | 10             |
+| R40, R44           | 16, 17         |
+| R41, R42, R45, R46 | 16             |
+| R43                | 17             |
+| R47, R51           | 28             |
+| R48–R50            | 29             |
+| R52–R54            | 31             |
+| N1                 | 7, 21          |
+| N2                 | 6, 20          |
+| N3                 | 4, 23          |
+| N4                 | 32             |
+| N5                 | 6, 13          |
+| N6                 | 29, 33         |
+| N7, N8             | 10, 34, 35, 36 |
+| N9                 | 18             |

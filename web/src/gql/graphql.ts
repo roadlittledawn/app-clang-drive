@@ -167,6 +167,14 @@ export type AbortUploadMutationVariables = Exact<{
 
 export type AbortUploadMutation = { abortUpload: boolean };
 
+export type SearchQueryVariables = Exact<{
+  q: string;
+  after?: string | null | undefined;
+}>;
+
+
+export type SearchQuery = { search: { text: string, nextCursor: string | null, applied: { ignored: Array<string> }, hits: Array<{ driveName: string, item: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, category: string | null, size: number | null, modifiedAt: string, uploaderName: string, path: Array<{ id: string, name: string }> }, highlights: Array<{ field: string, parts: Array<{ text: string, hit: boolean }> }> }> } };
+
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -422,3 +430,39 @@ export const AbortUploadDocument = new TypedDocumentString(`
   abortUpload(itemId: $itemId)
 }
     `) as unknown as TypedDocumentString<AbortUploadMutation, AbortUploadMutationVariables>;
+export const SearchDocument = new TypedDocumentString(`
+    query Search($q: String!, $after: String) {
+  search(q: $q, after: $after) {
+    text
+    applied {
+      ignored
+    }
+    hits {
+      driveName
+      item {
+        id
+        kind
+        name
+        driveId
+        parentId
+        category
+        size
+        modifiedAt
+        uploaderName
+        path {
+          id
+          name
+        }
+      }
+      highlights {
+        field
+        parts {
+          text
+          hit
+        }
+      }
+    }
+    nextCursor
+  }
+}
+    `) as unknown as TypedDocumentString<SearchQuery, SearchQueryVariables>;

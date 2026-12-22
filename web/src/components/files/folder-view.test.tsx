@@ -209,3 +209,24 @@ describe("FolderView uploads (R15)", () => {
   });
 });
 
+
+describe("FolderView opened from a search result", () => {
+  beforeEach(() => {
+    nav.search = "";
+    api.gql.mockReset();
+  });
+  afterEach(cleanup);
+
+  it("loads pages until the file is there, then picks it out and focuses it", async () => {
+    nav.search = "item=f2";
+    const first = page([{ id: "f1", name: "One", kind: "FILE" }]);
+    first.folder.nextCursor = "c1" as never;
+    api.gql.mockResolvedValueOnce(first).mockResolvedValueOnce(page([{ id: "f2", name: "Two", kind: "FILE" }]));
+    renderView();
+    const row = await screen.findByLabelText("Two");
+    expect(api.gql.mock.calls[1]![1]).toMatchObject({ after: "c1" });
+    expect(row.hasAttribute("data-highlighted")).toBe(true);
+    expect(screen.getByLabelText("One").hasAttribute("data-highlighted")).toBe(false);
+    await vi.waitFor(() => expect(document.activeElement).toBe(row));
+  });
+});

@@ -10,6 +10,7 @@ import { UploadButton } from "@/components/upload/upload-button";
 import { useUploads } from "@/components/upload/upload-provider";
 import type { PathedFile } from "@/lib/upload/manager";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadMore } from "@/components/ui/load-more";
 import { PageHeader } from "@/components/ui/page-header";
 import { ApiError } from "@/lib/api/graphql";
 import { useCreateFolder, useFolder } from "@/lib/hooks/folder";
@@ -63,6 +64,24 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const pages = query.data?.pages;
   const first = pages?.[0];
   const items: ListItem[] = pages?.flatMap((p) => p.items) ?? [];
+
+  // ?item=<id> (from a search result): load pages until it's there, then scroll to it and focus it.
+  const highlightId = params.get("item") ?? undefined;
+  const found = !!highlightId && items.some((i) => i.id === highlightId);
+  const [revealed, setRevealed] = useState<string>();
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  useEffect(() => {
+    if (!highlightId || found || !hasNextPage || isFetchingNextPage) return;
+    void fetchNextPage();
+  }, [highlightId, found, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  useEffect(() => {
+    if (!found || revealed === highlightId) return;
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-item-id="${highlightId}"]`);
+    if (!el) return;
+    el.scrollIntoView?.({ block: "center" });
+    el.focus({ preventScroll: true });
+    setRevealed(highlightId);
+  }, [found, highlightId, revealed]);
 
   // After creating a folder, focus it once it appears in the refreshed listing.
   useEffect(() => {
@@ -210,6 +229,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
             onSort={(field) => setSort(toggleSort(sort, field))}
             hrefFor={(item) => (item.kind === "FOLDER" ? folderHref(driveId, item.id) : undefined)}
             revealCount={first.items.length}
+            highlightId={highlightId}
             leading={
               creating && (
                 <NewFolderRow
@@ -228,27 +248,6 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
       </div>
       {editable && <DropOverlay folderName={title} onDrop={onDrop} />}
       {shared && panelOpen && <MembersPanel driveId={driveId} onClose={() => setPanel(false)} />}
-    </div>
-  );
-}
-
-/** "Show more", clicked automatically when it scrolls into view. */
-function LoadMore({ onMore, loading }: { onMore: () => void; loading: boolean }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) onMore();
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [onMore]);
-  return (
-    <div className="px-gutter pb-10">
-      <button ref={ref} type="button" onClick={onMore} disabled={loading} className="text-sm text-accent underline underline-offset-4">
-        {loading ? "Loading…" : "Show more"}
-      </button>
     </div>
   );
 }

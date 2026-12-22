@@ -174,3 +174,40 @@ export const AbortUploadMutation = graphql(`
     abortUpload(itemId: $itemId)
   }
 `);
+
+export const SearchQuery = graphql(`
+  query Search($q: String!, $after: String) {
+    search(q: $q, after: $after) {
+      text
+      applied {
+        ignored
+      }
+      hits {
+        driveName
+        item {
+          id
+          kind
+          name
+          driveId
+          parentId
+          category
+          size
+          modifiedAt
+          uploaderName
+          path {
+            id
+            name
+          }
+        }
+        highlights {
+          field
+          parts {
+            text
+            hit
+          }
+        }
+      }
+      nextCursor
+    }
+  }
+`);

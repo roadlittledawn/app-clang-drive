@@ -11,16 +11,20 @@
   },
   "dependencies": {
     "@fastify/aws-lambda": "^6.4.2",
+    "@fastify/cookie": "^11.1.6",
     "@fastify/cors": "^11.4.3",
     "fastify": "^5.12.10",
     "graphql": "^17.1.0",
-    "mercurius": "^16.14.3"
+    "jose": "^6.3.1",
+    "mercurius": "^16.14.3",
+    "mongodb": "^7.10.1"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.166",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
+    "mongodb-memory-server": "^12.1.0",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "typescript-eslint": "^8.77.0",

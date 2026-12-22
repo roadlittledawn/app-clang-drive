@@ -34,7 +34,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - api CORS allowlist with credentials
   - Verify: a test of the CORS headers (allowed origin, and a rejected origin). Manual: the site shows the api's greeting; you set up the Netlify site, domain and env vars.
 
-- [ ] **4. feat(api): verify clang-auth tokens, check the drive grant and Origin, keep a users directory**
+- [x] **4. feat(api): verify clang-auth tokens, check the drive grant and Origin, keep a users directory**
   - Covers: R2, N3
   - Change:
     - JWKS verification (cookie or Bearer; a bad Bearer token is 401)

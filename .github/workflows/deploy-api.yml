@@ -84,6 +84,8 @@ jobs:
             sleep 2
           done
           curl -sf -m 5 "$base/health" | grep -q '"ok":true'
-          curl -sf -m 5 -X POST "$base/graphql" -H 'content-type: application/json' \
-            -d '{"query":"{ __typename }"}' | grep -q '"__typename":"Query"'
-          echo "health and GraphQL OK at $base"
+          # GraphQL requires sign-in: no token → 401, proving the new build answers.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 5 -X POST "$base/graphql" \
+            -H 'content-type: application/json' -d '{"query":"{ hello }"}')
+          test "$code" = 401
+          echo "health and GraphQL auth OK at $base"

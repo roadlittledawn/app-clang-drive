@@ -19,13 +19,12 @@ describe("api app", () => {
     expect(res.json()).toEqual({ ok: true });
   });
 
-  it("answers the hello query", async () => {
+  it("requires sign-in for GraphQL", async () => {
     const res = await app.inject({
       method: "POST",
       url: "/graphql",
       payload: { query: "{ hello }" },
     });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ data: { hello: "Hello from Clang Drive" } });
+    expect(res.statusCode).toBe(401);
   });
 });

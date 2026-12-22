@@ -9,7 +9,7 @@ describe("CORS", () => {
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    app = await buildApp({ config: { corsOrigins: [APP_ORIGIN] } });
+    app = await buildApp({ config: loadConfig({ CORS_ORIGINS: APP_ORIGIN }) });
   });
 
   afterAll(async () => {

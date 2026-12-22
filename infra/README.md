@@ -53,6 +53,25 @@ gh variable set API_DOMAIN_NAME --env production --body api.drive.clintonlangosc
 
 After that, every push to `main` that touches `api/` or `infra/` deploys (`.github/workflows/deploy-api.yml`), or run it by hand with `gh workflow run deploy-api.yml`.
 
+## Database (MongoDB Atlas)
+
+- Project **Clang Drive**, free cluster `clang-drive` on AWS `US_WEST_2` (same region as the Lambdas).
+- Database user `clang-drive-api`: `readWrite` on the `clang-drive` database only.
+- Network access `0.0.0.0/0`: Lambda has no fixed egress IP and the free tier has no private
+  endpoints. Access is gated by the user's password and TLS.
+- The connection string lives in SSM as a SecureString, `/clang-drive/mongodb-uri` (us-west-2).
+  The API reads it once per cold start; the stack never sees it. To rotate the password, change it
+  in Atlas, then `aws ssm put-parameter --name /clang-drive/mongodb-uri --type SecureString
+  --overwrite --value file://<file>` and redeploy (or wait for new containers).
+
+`GET /health` pings the database and does a HEAD on the files bucket; it returns 503 if either fails.
+
+## Files bucket
+
+`clang-drive-files-<account id>`, created by the stack with `DeletionPolicy: Retain`: deleting the
+stack leaves the files in place. Block Public Access, SSE-S3, versioning (old versions kept 7 days),
+Intelligent-Tiering for `drives/`, CORS for the web origin only.
+
 ## Rollback
 
 Revert the bad commit on `main` and let the workflow redeploy. For a faster fix, point the `live` alias of `clang-drive-api` at the previous version.

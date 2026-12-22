@@ -49,7 +49,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: `proxy.ts` redirects to clang-auth with `redirect_uri`; a "no access" page; a refresh timer that follows the integration guide; sign-out. Register the `drive` app and its origins in clang-auth.
   - Verify: tests for the proxy redirect logic. Manual: sign in on prod in **Chrome and Safari**, and confirm that `me` on `api.drive.` returns your user (the cookie reaches the API across subdomains).
 
-- [ ] **6. feat(infra): add the S3 bucket, Atlas connection and a health check that covers both** 🧑
+- [x] **6. feat(infra): add the S3 bucket, Atlas connection and a health check that covers both** 🧑
   - Covers: N2, N5
   - Change:
     - bucket: Block Public Access, SSE, versioning, CORS

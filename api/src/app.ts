@@ -1,3 +1,4 @@
+import { S3Client } from "@aws-sdk/client-s3";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import Fastify, { type FastifyInstance } from "fastify";
@@ -8,7 +9,9 @@ import { createAuthHook } from "./auth/hook.js";
 import { createVerifier } from "./auth/verify.js";
 import { loadConfig, type Config } from "./config.js";
 import { createDbProvider } from "./db/mongo.js";
+import { healthReport } from "./health.js";
 import { resolvers, schema } from "./schema.js";
+import { ssmSecret } from "./secrets.js";
 import { UsersRepository } from "./users/repository.js";
 
 export interface AppOptions {
@@ -18,6 +21,8 @@ export interface AppOptions {
   authKeys?: JWTVerifyGetKey;
   /** Overrides the database (tests). */
   db?: () => Promise<Db>;
+  /** Overrides the S3 client (tests). */
+  s3?: Pick<S3Client, "send">;
 }
 
 /** Builds the Fastify app. Shared by the Lambda handler, the local dev server and tests. */
@@ -25,7 +30,13 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   const config = opts.config ?? loadConfig();
   const app = Fastify({ logger: opts.logger ?? false });
 
-  const db = opts.db ?? (config.mongo.uri ? createDbProvider(config.mongo.uri, config.mongo.dbName) : undefined);
+  const mongoUri = config.mongo.uri
+    ? () => Promise.resolve(config.mongo.uri!)
+    : config.mongo.uriParam
+      ? ssmSecret(config.mongo.uriParam, config.awsRegion)
+      : undefined;
+  const db = opts.db ?? (mongoUri ? createDbProvider(mongoUri, config.mongo.dbName) : undefined);
+  const s3 = opts.s3 ?? (config.filesBucket ? new S3Client({ region: config.awsRegion }) : undefined);
   const users = db ? new UsersRepository(db) : undefined;
 
   // The web app (drive.clintonlangosch.com) calls this API (api.drive.…) with the
@@ -40,7 +51,13 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   });
   await app.register(cookie);
 
-  app.get("/health", async () => ({ ok: true }));
+  app.get("/health", async (_request, reply) => {
+    const report = await healthReport({
+      db,
+      s3: s3 && config.filesBucket ? { client: s3, bucket: config.filesBucket } : undefined,
+    });
+    return reply.code(report.ok ? 200 : 503).send(report);
+  });
 
   const authHook = createAuthHook({
     verify: createVerifier({ jwksUrl: config.auth.jwksUrl, issuer: config.auth.issuer, keys: opts.authKeys }),

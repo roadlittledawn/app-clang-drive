@@ -24,6 +24,14 @@ Parameters:
     Default: https://drive.clintonlangosch.com
     Description: Comma-separated browser origins allowed to call the API with credentials.
 
+  MongoUriParameter:
+    Type: String
+    Default: /clang-drive/mongodb-uri
+    Description: SSM SecureString holding the MongoDB connection string (read by the Lambdas at cold start).
+  MongoDbName:
+    Type: String
+    Default: clang-drive
+
 Conditions:
   UseRoute53: !Not [!Equals [!Ref HostedZoneId, ""]]
 
@@ -82,6 +90,59 @@ Resources:
         DNSName: !GetAtt ApiDomain.RegionalDomainName
         HostedZoneId: !GetAtt ApiDomain.RegionalHostedZoneId
 
+  # Family files are irreplaceable: the bucket survives stack deletion or replacement.
+  FilesBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub clang-drive-files-${AWS::AccountId}
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      # Browsers upload and download directly with presigned URLs.
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: !Split [",", !Ref CorsOrigins]
+            AllowedMethods: [GET, PUT, HEAD]
+            AllowedHeaders: ["*"]
+            ExposedHeaders: [ETag]
+            MaxAge: 3600
+      LifecycleConfiguration:
+        Rules:
+          # Storage, not compute, is the main cost: rarely opened files move to cheaper
+          # tiers automatically (no retrieval fees). Derived objects (thumbnails, text)
+          # live under derived/ and stay in Standard.
+          - Id: files-intelligent-tiering
+            Status: Enabled
+            Prefix: drives/
+            Transitions:
+              - StorageClass: INTELLIGENT_TIERING
+                TransitionInDays: 0
+          - Id: abort-incomplete-multipart
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+          # Safety net for deletes: old versions are kept 7 days, then removed.
+          - Id: expire-noncurrent-versions
+            Status: Enabled
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 7
+          - Id: remove-expired-delete-markers
+            Status: Enabled
+            ExpiredObjectDeleteMarker: true
+
   ApiLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -107,6 +168,30 @@ Resources:
           NODE_ENV: production
           NODE_OPTIONS: --enable-source-maps
           CORS_ORIGINS: !Ref CorsOrigins
+          FILES_BUCKET: !Ref FilesBucket
+          MONGODB_URI_PARAM: !Ref MongoUriParameter
+          MONGODB_DB: !Ref MongoDbName
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: FilesObjects
+              Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:GetObjectVersion
+                - s3:PutObject
+                - s3:DeleteObject
+                - s3:AbortMultipartUpload
+                - s3:ListMultipartUploadParts
+              Resource: !Sub ${FilesBucket.Arn}/*
+            - Sid: FilesBucket
+              Effect: Allow
+              Action: [s3:ListBucket, s3:ListBucketMultipartUploads]
+              Resource: !GetAtt FilesBucket.Arn
+            - Sid: MongoUri
+              Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${MongoUriParameter}
       Events:
         Http:
           Type: HttpApi
@@ -124,3 +209,5 @@ Outputs:
     Value: !Ref HttpApi
   FunctionName:
     Value: !Ref ApiFunction
+  FilesBucketName:
+    Value: !Ref FilesBucket

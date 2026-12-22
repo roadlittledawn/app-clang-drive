@@ -11,10 +11,15 @@ export interface Config {
     issuer: string;
   };
   mongo: {
-    /** Unset until the database is wired up (task 6); the users directory is skipped without it. */
+    /** Direct connection string (local dev, tests). */
     uri: string | undefined;
+    /** SSM SecureString parameter holding the connection string (Lambda). Used when `uri` is unset. */
+    uriParam: string | undefined;
     dbName: string;
   };
+  /** Private S3 bucket for file bytes. Unset locally until you point it at a bucket. */
+  filesBucket: string | undefined;
+  awsRegion: string;
 }
 
 const DEFAULT_CORS_ORIGINS = "http://localhost:3000";
@@ -32,8 +37,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     },
     mongo: {
       uri: env.MONGODB_URI || undefined,
+      uriParam: env.MONGODB_URI_PARAM || undefined,
       dbName: env.MONGODB_DB ?? "clang-drive",
     },
+    filesBucket: env.FILES_BUCKET || undefined,
+    awsRegion: env.AWS_REGION ?? "us-west-2",
   };
 }
 

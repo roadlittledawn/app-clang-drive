@@ -224,12 +224,28 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: alarms for DLQ depth, api 5xx rate, janitor errors and processor throttles, through SNS email; a $10/month budget alert; 30-day log retention.
   - Verify: `sam validate`. Manual: confirm the SNS subscription and trigger a test alarm.
 
-- [ ] **34. fix(web): accessibility and phone pass**
+- [ ] **34. style(web): typography: Monoton wordmark, then the heading and UI typefaces** 🧑
+  - Covers: N7, N8
+  - Change:
+    - the "Clang Drive" wordmark (rail, phone top bar, sign-in and no-access pages) set in [Monoton](https://fonts.google.com/specimen/Monoton); the wordmark keeps "Clang Drive" as its accessible name
+    - Monoton is a single-weight display face, readable only large: wordmark only, never below about 24px, never for headings or running text
+    - the heading and UI typefaces you choose replace Newsreader and Hanken Grotesk in `--font-display` and `--font-sans`; re-check the type scale, line heights and the italic used in headings (the replacement may have no italic)
+    - fonts self-hosted with `next/font` (no request to Google at runtime), with fallback metrics so nothing jumps while they load
+  - Blocked on: your heading and UI font choices (the Monoton wordmark can go first on its own)
+  - Verify: tokens and contrast tests still pass. Manual: the wordmark and headings in light and dark, on desktop and phone.
+
+- [ ] **35. fix(web): polish pass**
+  - Covers: N7, N8
+  - Change: small UI and UX issues gathered while using the app, fixed together. Add to this list as they come up:
+    - create empty subfolders in a folder upload (today only folders that hold files are created)
+  - Verify: each item's own manual check.
+
+- [ ] **36. fix(web): accessibility and phone pass**
   - Covers: N7, N8
   - Change: fixes from a keyboard-only run through browse, upload, share and search; contrast audit of the token ramp; reduced motion; phone layout fixes.
   - Verify: automated axe checks on the main pages. Manual: a keyboard-only session and a phone session.
 
-- [ ] **35. docs: close out family-drive-v1 plan**
+- [ ] **37. docs: close out family-drive-v1 plan**
   - Change: move durable content into `README.md` (setup, env vars, deploy, MCP), `docs/architecture.md` (data model, access model, search ranking, processing), and `AGENTS.md` (conventions); offer ADRs for Lambda-in-this-repo and the search ranking; delete `docs/plans/2026-12-21-feat-family-drive-v1/`; open the PR into `develop`.
   - Verify: links resolve; the plan folder is gone.
 
@@ -272,5 +288,5 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 | N4 | 32 |
 | N5 | 6, 13 |
 | N6 | 29, 33 |
-| N7, N8 | 10, 34 |
+| N7, N8 | 10, 34, 35, 36 |
 | N9 | 18 |

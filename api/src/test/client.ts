@@ -1,3 +1,4 @@
+import type { S3Client } from "@aws-sdk/client-s3";
 import type { FastifyInstance } from "fastify";
 import type { Db } from "mongodb";
 import { buildApp } from "../app.js";
@@ -11,12 +12,13 @@ const ORIGIN = "https://drive.clintonlangosch.com";
 export type GqlResult = { data?: Record<string, any> | null; errors?: { message: string; extensions?: Record<string, string> }[] };
 
 /** The app on a test database, plus `as(user, query, vars)` to call GraphQL as a signed-in user. */
-export async function testClient(db: Db) {
+export async function testClient(db: Db, storage?: { s3: S3Client; bucket: string }) {
   const auth = await createTestAuth();
   const app: FastifyInstance = await buildApp({
-    config: loadConfig({ CORS_ORIGINS: ORIGIN, AUTH_ISSUER: TEST_ISSUER }),
+    config: loadConfig({ CORS_ORIGINS: ORIGIN, AUTH_ISSUER: TEST_ISSUER, FILES_BUCKET: storage?.bucket }),
     authKeys: auth.keys,
     db: async () => db,
+    s3: storage?.s3,
   });
 
   async function as(

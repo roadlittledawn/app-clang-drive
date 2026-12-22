@@ -33,3 +33,14 @@ Run from the repo root:
 ## GraphQL types
 
 The API's schema is exported to `api/schema.graphql` (`npm run schema -w api`; a test fails when it's stale). The web app's types are generated from it into `web/src/gql/` (`npm run codegen -w web`; CI fails when they're stale). Write web queries with ``graphql(`...`)`` from `@/gql` and pass them to `gql()`.
+
+## S3 tests
+
+The API's upload tests run against the [AWS Emulator](https://github.com/aws/aws-emulator) and skip when it isn't running (CI always runs them). On macOS it runs in Docker:
+
+1. Build the image and start it on loopback, as in the emulator's container guide (`docker run … -p 127.0.0.1:9297:9297 … aws-emulator`).
+2. Put the connect variables in `~/.aws/emulator/9297.env`: `AWS_ENDPOINT_URL=https://127.0.0.1:9297`, the emulator's `config` and `emulator_credentials` files, `AWS_REGION=us-east-1`, `NODE_EXTRA_CA_CERTS` set to its `ca.pem`, and the real AWS credential variables unset.
+3. `( . ~/.aws/emulator/9297.env && npm test -w api )`
+
+The tests use only a loopback endpoint, so they can't reach real AWS.
+

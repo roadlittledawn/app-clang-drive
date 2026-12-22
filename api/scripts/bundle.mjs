@@ -16,8 +16,8 @@ await esbuild.build({
   format: "esm",
   minify: true,
   sourcemap: "linked",
-  // The AWS SDK v3 ships with the Lambda Node runtime.
-  external: ["@aws-sdk/*"],
+  // The AWS SDK is bundled, not taken from the Lambda runtime: presigned uploads depend on SDK
+  // behavior (no default checksums, see files/store.ts) that an older runtime copy would lack.
   banner: {
     js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);",
   },

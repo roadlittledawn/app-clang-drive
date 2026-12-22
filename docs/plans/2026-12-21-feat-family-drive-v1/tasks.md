@@ -98,7 +98,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 ## Milestone C: Files
 
-- [ ] **13. feat(api): single and multipart uploads**
+- [x] **13. feat(api): single and multipart uploads**
   - Covers: R15, R17, N5
   - Change: `beginUpload`, `signParts`, `completeUpload` (HeadObject size check, `bytesUsed`), `abortUpload`; immutable S3 keys.
   - Verify: integration tests against the S3 emulator: single, multipart, size mismatch rejected, abort, no access → forbidden.
@@ -191,6 +191,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - category router; text from text files, PDF text layers and Office files; sharp thumbnails (arm64 native-module spike); `extractedText` capped at 100 KB, with the full text in S3
     - status and retry, shown in the details panel
   - Verify: unit tests for the router and extractors with fixture files; an integration test from enqueue to done. Manual: upload a PDF, then find it by a word that only appears inside it.
+  - Note: task 13's completeUpload doesn't set `processing` or enqueue yet; add both here, and backfill files uploaded before this task.
 
 - [ ] **29. feat(processor): AI OCR, descriptions and tags with cost controls**
   - Covers: R48, R49, R50, N6

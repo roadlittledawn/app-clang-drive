@@ -1,4 +1,6 @@
 import { MongoServerError, ObjectId, type Collection, type Db, type Filter, type Sort } from "mongodb";
+import { escapeRegex } from "../db/regex.js";
+import { extensionOf, withCopyNumber } from "../files/naming.js";
 import { NAME_COLLATION } from "./collation.js";
 import type { SortSpec } from "./sort.js";
 import { afterCursor, cursorValues, keysFor, type Cursor } from "./sort.js";
@@ -30,8 +32,11 @@ export interface ItemDoc {
   ext?: string;
   category?: string;
   size?: number;
+  /** drives/{driveId}/{itemId}: never changes, so renames and moves don't touch S3. */
   s3Key?: string;
   uploadStatus?: "uploading" | "ready";
+  /** In-flight multipart uploads only. */
+  upload?: { uploadId: string; partSize: number };
   // Metadata (files and folders).
   tags: { name: string; source: "user" | "ai" }[];
   // Trash.
@@ -44,6 +49,9 @@ export interface ItemDoc {
 export const MAX_DEPTH = 100;
 
 export class NameTakenError extends Error {}
+
+/** How many " (n)" names to try before giving up on an upload's name. */
+const MAX_COPY_NUMBER = 1000;
 
 export class ItemsRepository {
   constructor(
@@ -115,6 +123,98 @@ export class ItemsRepository {
       throw err;
     }
     return doc;
+  }
+
+  /**
+   * Inserts a file that is about to be uploaded (uploadStatus "uploading", hidden from listings).
+   * When the folder already has something with that name, the file becomes "name (1).ext",
+   * "name (2).ext" and so on: the first free number.
+   */
+  async insertUploading(input: {
+    _id: ObjectId;
+    driveId: ObjectId;
+    parent: ItemDoc | null;
+    name: string;
+    size: number;
+    mimeType: string;
+    category: string;
+    userId: string;
+    userName: string;
+  }): Promise<ItemDoc> {
+    const items = await this.collection();
+    const now = this.now();
+    const ancestors: FolderRef[] = input.parent
+      ? [...input.parent.ancestors, { _id: input.parent._id, name: input.parent.name }]
+      : [];
+    const parentId = input.parent?._id ?? null;
+    const taken = await this.copyNamesTaken(items, input.driveId, parentId, input.name);
+    for (let n = 0; n <= MAX_COPY_NUMBER; n++) {
+      const name = n === 0 ? input.name : withCopyNumber(input.name, n);
+      if (taken.has(name.toLowerCase())) continue;
+      const doc: ItemDoc = {
+        _id: input._id,
+        driveId: input.driveId,
+        kind: "file",
+        name,
+        parentId,
+        ancestors,
+        pathText: ancestors.map((a) => a.name).join(" / "),
+        uploaderId: input.userId,
+        uploaderName: input.userName,
+        lastEditorId: input.userId,
+        createdAt: now,
+        modifiedAt: now,
+        mimeType: input.mimeType,
+        ext: extensionOf(name),
+        category: input.category,
+        size: input.size,
+        s3Key: `drives/${input.driveId.toHexString()}/${input._id.toHexString()}`,
+        uploadStatus: "uploading",
+        tags: [],
+        trashed: false,
+      };
+      try {
+        await items.insertOne(doc);
+        return doc;
+      } catch (err) {
+        // Someone took this name meanwhile (or it collates equal to one we didn't see): try the next.
+        if (!(err instanceof MongoServerError && err.code === 11000)) throw err;
+      }
+    }
+    throw new NameTakenError(input.name);
+  }
+
+  /** Lowercased names in the folder that are `name` or a numbered copy of it. */
+  private async copyNamesTaken(items: Collection<ItemDoc>, driveId: ObjectId, parentId: ObjectId | null, name: string) {
+    const ext = extensionOf(name);
+    const stem = ext ? name.slice(0, -(ext.length + 1)) : name;
+    const pattern = `^${escapeRegex(stem)}( \\(\\d+\\))?${ext ? escapeRegex(`.${ext}`) : ""}$`;
+    const docs = await items
+      .find({ driveId, parentId, trashed: false, name: { $regex: pattern, $options: "i" } }, { projection: { name: 1 } })
+      .toArray();
+    return new Set(docs.map((d) => d.name.toLowerCase()));
+  }
+
+  async setMultipart(id: ObjectId, upload: { uploadId: string; partSize: number }): Promise<void> {
+    await (await this.collection()).updateOne({ _id: id, uploadStatus: "uploading" }, { $set: { upload } });
+  }
+
+  /**
+   * uploading → ready, once S3 has confirmed the bytes. Returns the updated item, or null when it
+   * wasn't uploading (already completed, or aborted).
+   */
+  async markReady(id: ObjectId): Promise<ItemDoc | null> {
+    return (await this.collection()).findOneAndUpdate(
+      { _id: id, uploadStatus: "uploading" },
+      { $set: { uploadStatus: "ready", modifiedAt: this.now() }, $unset: { upload: "" } },
+      { returnDocument: "after" },
+    );
+  }
+
+  /** Removes an item that never finished uploading. False when it isn't (or is no longer) uploading. */
+  async deleteUploading(id: ObjectId): Promise<boolean> {
+    const res = await (await this.collection()).deleteOne({ _id: id, uploadStatus: "uploading" });
+    return res.deletedCount === 1;
   }
 
   /**

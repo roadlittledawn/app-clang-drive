@@ -1,0 +1,273 @@
+# Clang Drive v1: Tasks
+
+Plan: [requirements](requirements.md) · [design](design.md)
+
+Each task is one commit and leaves `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` passing. Tasks marked 🧑 need you to act: AWS, DNS, clang-auth, Netlify, or a browser check.
+
+Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of each milestone (A–F).
+
+## Milestone A: Skeleton and auth
+
+- [ ] **1. chore(repo): scaffold workspaces, tooling and CI**
+  - Covers: (foundation)
+  - Change:
+    - npm workspaces: `web/` (Next.js App Router + Tailwind), `api/` (Fastify + Mercurius with a `hello` query and `/health`), `mcp-server/` (stub), `infra/` (empty SAM template)
+    - TypeScript, ESLint, Vitest, `mise.toml` (Node LTS), `.env.example`, README stub, AGENTS.md
+    - GitHub Actions running typecheck, lint, test and build on PRs
+  - Verify: one Vitest test per workspace; the api `hello` query is tested with `inject`. Manual: `npm run dev` serves the web app and the api runs locally.
+
+- [ ] **2. feat(infra): deploy the api Lambda behind an HTTP API at api.drive.clintonlangosch.com** 🧑
+  - Covers: (foundation)
+  - Change:
+    - SAM stack `clang-drive` in us-west-2: the api Lambda (arm64, 1 GB, esbuild bundle) and an HTTP API with a custom domain and ACM certificate
+    - a GitHub Actions deploy workflow on `main`, using OIDC, with a post-deploy smoke test
+    - committed `samconfig.toml` template; `samconfig.local.toml` gitignored
+  - Verify: the workflow's smoke step. Manual: you create the OIDC deploy role and the DNS records; `curl https://api.drive.clintonlangosch.com/health` returns ok.
+
+- [ ] **3. feat(web): deploy the web app to Netlify at drive.clintonlangosch.com, calling the api cross-origin** 🧑
+  - Covers: (foundation)
+  - Change:
+    - `netlify.toml`
+    - home page calls `hello` with `credentials: 'include'`
+    - api CORS allowlist with credentials
+  - Verify: a test of the CORS headers (allowed origin, and a rejected origin). Manual: the site shows the api's greeting; you set up the Netlify site, domain and env vars.
+
+- [ ] **4. feat(api): verify clang-auth tokens, check the drive grant and Origin, keep a users directory**
+  - Covers: R2, N3
+  - Change:
+    - JWKS verification (cookie or Bearer; a bad Bearer token is 401)
+    - `apps.drive` grant check, and `me` query
+    - JIT upsert into `users` (needs Mongo, so a local Mongo is in dev and CI from this task on)
+    - Origin allowlist on cookie mutations
+    - API-key `amr` captured in the request context
+  - Verify: tests for a missing, expired, wrong-app and wrong-role token, an invalid Bearer token, a bad Origin, and users upserted.
+
+- [ ] **5. feat(web): sign-in redirect, ask-for-access page and session refresh** 🧑
+  - Covers: R1, R2
+  - Change: `proxy.ts` redirects to clang-auth with `redirect_uri`; a "no access" page; a refresh timer that follows the integration guide; sign-out. Register the `drive` app and its origins in clang-auth.
+  - Verify: tests for the proxy redirect logic. Manual: sign in on prod in **Chrome and Safari**, and confirm that `me` on `api.drive.` returns your user (the cookie reaches the API across subdomains).
+
+- [ ] **6. feat(infra): add the S3 bucket, Atlas connection and a health check that covers both** 🧑
+  - Covers: N2, N5
+  - Change:
+    - bucket: Block Public Access, SSE, versioning, CORS
+    - lifecycle rules: Intelligent-Tiering on `drives/`, abort multipart after 1 day, noncurrent versions after 7 days
+    - api role policy
+    - SSM SecureString parameters
+    - Mongo client reused across invocations
+    - `/health` pings Mongo and does a HEAD on S3
+  - Verify: unit tests for the config loader. Manual: you create the Atlas cluster in AWS `US_WEST_2` (check whether Free is offered; otherwise Flex) and allow network access; `/health` reports db and s3 ok.
+
+## Milestone B: Drives, folders and the app shell
+
+- [ ] **7. feat(api): access core and personal drives**
+  - Covers: N1, R4
+  - Change: `effectiveRole` and the action matrix; the `drives` collection; personal drive auto-created on the first request; `drives` and `drive` queries.
+  - Verify: an exhaustive table test of role × action; a test that a personal drive is created exactly once under concurrent first requests.
+
+- [ ] **8. feat(api): shared drives, membership, pending members and the last-manager rule**
+  - Covers: R5, R6, R7, R8, R10, R11
+  - Change: `createSharedDrive`, `renameDrive`, `setMember` (by userId or email → pending); pending members resolved at first sign-in; the conditional update for the last-manager rule; the admin override.
+  - Verify: integration tests: the creator becomes manager; the last manager can't leave, be removed or be demoted; an admin can promote; a pending member resolves on sign-in; a non-manager is forbidden.
+
+- [ ] **9. feat(api): folders and listing with sorting and pagination**
+  - Covers: R12, R13, R14
+  - Change: the `items` collection and indexes; `createFolder` (name conflicts, ancestors, pathText); the `folder` query with sort and cursor.
+  - Verify: integration tests for nesting, conflicts, sort orders, pagination and access denied.
+
+- [ ] **10. feat(web): design tokens and app shell**
+  - Covers: R38, N7, N8
+  - Change:
+    - OKLCH tokens (light/dark), type pair, spacing scale (frontend-design skill)
+    - left rail with My Files, shared drives, Shared with me, Recent and Trash; top bar with search field
+    - mobile bottom bar
+    - GraphQL client and codegen
+  - Verify: component tests for the rail rendering the user's drives. Manual: look over desktop, phone width and dark mode.
+
+- [ ] **11. feat(web): browse folders with breadcrumbs, list/grid, sorting and new folder**
+  - Covers: R12, R13, R14
+  - Change: folder route, breadcrumbs, list and grid views, sort control, "New folder", keyboard navigation, empty states.
+  - Verify: component tests for sort and keyboard navigation. Manual: create nested folders and browse.
+
+- [ ] **12. feat(web): shared drive creation and member management panel**
+  - Covers: R5, R6, R7, R8, R10, R11
+  - Change: "New shared drive"; side panel with members, roles and pending invites; last-manager message; rename.
+  - Verify: component tests for the last-manager message. Manual: create a "Family" drive and add a member by email.
+
+## Milestone C: Files
+
+- [ ] **13. feat(api): single and multipart uploads**
+  - Covers: R15, R17, N5
+  - Change: `beginUpload`, `signParts`, `completeUpload` (HeadObject size check, `bytesUsed`), `abortUpload`; immutable S3 keys.
+  - Verify: integration tests against the S3 emulator: single, multipart, size mismatch rejected, abort, no access → forbidden.
+
+- [ ] **14. feat(web): upload tray with drag-and-drop and retry**
+  - Covers: R15, R17
+  - Change: file picker; drop target on the folder ("Drop into *X*"); tray with per-file progress; part retries (3×); retry for a failed file; 4 parts in parallel.
+  - Verify: unit tests for the part scheduler and retry. Manual: upload a 1 GB+ file and a batch of small files; cut the network mid-upload, then retry.
+
+- [ ] **15. feat: folder upload that keeps its structure**
+  - Covers: R16
+  - Change: api `relativePath` with idempotent folder creation; web walks dropped directories and `webkitdirectory`.
+  - Verify: integration test of parallel uploads into the same new folder, with no duplicates. Manual: drop a nested folder from Finder.
+
+- [ ] **16. feat(api): Atlas Search index and ranked, access-filtered search**
+  - Covers: R35, R40, R41, R42, R44, R45, R46
+  - Change:
+    - index definition kept in the repo, with a script that applies it
+    - query builder (weighted `should` clauses, access `filter`, user filters, mini-syntax parser)
+    - `search` query with highlights and `searchAfter`
+  - Verify:
+    - snapshot tests of the query builder
+    - the **relevance fixture** (about 40 items, about 20 queries with expected top-3 results and must-not-appear items) against Atlas Local in CI
+    - Manual: search the deployed app for a typo'd name
+
+- [ ] **17. feat(web): search UI with filter chips and catalog-style results**
+  - Covers: R40, R43, R44
+  - Change: `/` focuses search; results as you type (debounced); chips for type, owner, location and date; snippets with highlights; result opens its location.
+  - Verify: component tests for chips ↔ mini-syntax. Manual: search by owner name and by folder name.
+
+- [ ] **18. feat(api): rename, move and metadata editing**
+  - Covers: R18, R19, N9
+  - Change: `renameItem`, `moveItems` (within a drive; share-editors limited to their subtree; descendants' ancestors and pathText rewritten); `updateMetadata` (description, tags, people, place, date with `source: 'user'`).
+  - Verify: integration tests for moving a folder (descendant paths updated), renaming a folder, a move cycle rejected, and permissions.
+
+- [ ] **19. feat(web): details panel with rename, move and metadata editing**
+  - Covers: R18, R19, R23
+  - Change: side panel with every R23 field; inline rename (F2); "Move to…" dialog with keyboard support; drag to move; metadata editor.
+  - Verify: component tests. Manual: rename, move and tag a file, then find it by the tag.
+
+- [ ] **20. feat: download and in-browser preview**
+  - Covers: R20, R22, N2
+  - Change: api `downloadUrl` (15-minute TTL, content disposition; HTML/SVG always as attachment); web previews for images, PDF, video, audio and text/markdown, with download for other types.
+  - Verify: unit tests for the disposition rules. Manual: preview each type on desktop and phone; check that the URL expires.
+
+## Milestone D: Sharing and trash
+
+- [ ] **21. feat(api): share with users, pending email shares, and Shared with me**
+  - Covers: R3, R28, R29, R30, R31, R35, N1
+  - Change: `shares` collection; `share` mutation (owner/manager only); pending shares resolved at sign-in; share role in `effectiveRole` (ancestors); `sharedWithMe` and `users` queries.
+  - Verify: integration tests: folder share covers new children; revoke; an editor can't re-share; no leaks in listings or search for unshared siblings.
+
+- [ ] **22. feat(web): share panel and Shared with me view**
+  - Covers: R3, R28, R29, R30, R31
+  - Change: share side panel (people picker with email fallback, roles, revoke); Shared with me page showing who shared and when.
+  - Verify: component tests. Manual: share a folder with a second account and check it from that account.
+
+- [ ] **23. feat: public links**
+  - Covers: R32, R33, R34, N3
+  - Change: api `createLink` and `revokeLink` (256-bit token, stored as a hash, expiry required); `/public/:token/*` routes with subtree and trash checks and per-IP rate limiting; web `/s/:token` page; link management in the share panel.
+  - Verify: integration tests for expired, revoked, out-of-subtree, trashed and rate-limited links. Manual: open a link in a private window.
+
+- [ ] **24. feat(api): trash, restore, permanent delete, and drive delete/restore**
+  - Covers: R9, R24, R25, R27
+  - Change: `trashItems`, `restoreItems` (missing parent → root; name conflicts), `deleteForever` (S3 first, then documents, then `bytesUsed`), `deleteDrive` and `restoreDrive`, `trash` query.
+  - Verify: integration tests for subtree trash and restore, restore to root, ordering when a delete fails partway, and permissions.
+
+- [ ] **25. feat(web): Trash view**
+  - Covers: R9, R24, R25, R27
+  - Change: Trash page per drive, restore, delete forever (owner/manager), "Drive: X" entries, days-remaining labels.
+  - Verify: component tests. Manual: trash and restore a folder.
+
+- [ ] **26. feat(infra): janitor Lambda on a daily schedule**
+  - Covers: R26
+  - Change: janitor Lambda and EventBridge schedule: purge trash older than 30 days and deleted drives, remove `uploading` items older than 24 h, reconcile `bytesUsed` weekly; its own IAM role.
+  - Verify: integration tests of the janitor against seeded dates. Manual: invoke it once on prod and check the logged counts.
+
+- [ ] **27. feat: home page with Recent and storage usage**
+  - Covers: R36, R37, R39
+  - Change: api `recent` (with "by me") and `storage`; web home with a Recent list, a "by me" toggle, storage in the rail, and an admin total.
+  - Verify: integration tests for Recent access filtering and ordering. Manual: upload, then see the file at the top of Recent.
+
+## Milestone E: Processing, AI, zip, MCP
+
+- [ ] **28. feat(processor): SQS-driven processing with text extraction and thumbnails** 🧑
+  - Covers: R47, R51
+  - Change:
+    - SQS queue and DLQ; processor Lambda (arm64, 3 GB, 15 min, `/tmp` 4 GB, reserved concurrency 2)
+    - `completeUpload` enqueues
+    - category router; text from text files, PDF text layers and Office files; sharp thumbnails (arm64 native-module spike); `extractedText` capped at 100 KB, with the full text in S3
+    - status and retry, shown in the details panel
+  - Verify: unit tests for the router and extractors with fixture files; an integration test from enqueue to done. Manual: upload a PDF, then find it by a word that only appears inside it.
+
+- [ ] **29. feat(processor): AI OCR, descriptions and tags with cost controls**
+  - Covers: R48, R49, R50, N6
+  - Change:
+    - Haiku 5.5 calls with a structured-output schema (prompt-cached system prompt; model ID in config)
+    - scanned PDF and image OCR, chunked to ≤ 20 pages
+    - user values always win; AI values marked
+    - `AI_ENRICHMENT` switch, per-file caps, monthly counter
+  - Verify: unit tests with a Claude stub (merge rules, caps, kill switch); one opt-in live test. Manual: upload a childhood scan, check its description, and find it by a word visible only in the image.
+
+- [ ] **30. feat(web): zip download for folders**
+  - Covers: R21
+  - Change: api `zipManifest` (and the public equivalent); browser streaming zip using the File System Access API with an in-memory fallback; caps (5,000 files, 4 GB streaming / 1 GB buffered) with a message when exceeded.
+  - Verify: unit tests for manifest paging and cap logic. Manual: zip a 500 MB folder in Chrome and Safari.
+
+- [ ] **31. feat(mcp): local MCP server for searching and organizing** 🧑
+  - Covers: R52, R53, R54
+  - Change: `mcp-server/` with `auth.ts` ported (API key exchange), zod tools (list_drives, list_folder, search_files, get_file, recent_files, get_download_url, create_folder, rename_item, move_items, update_metadata); README with `claude mcp add`. The api blocks destructive, share and link mutations for API-key tokens.
+  - Verify: tests for the auth exchange and the tools against a mocked API; an api test that API-key tokens are forbidden from blocked mutations. Manual: create a key, then ask Claude Code to find and reorganize a folder.
+
+## Milestone F: Hardening and close-out
+
+- [ ] **32. perf(api): seed 100k items and meet the p95 targets**
+  - Covers: N4
+  - Change: a seed script (`--dry-run`, batched); index tuning for whatever the measurement shows.
+  - Verify: script output with p95 for `folder`, `recent` and `search` under 1 s against the deployed stack, recorded in the PR.
+
+- [ ] **33. chore(infra): CloudWatch alarms and an AWS Budgets alert** 🧑
+  - Covers: N6
+  - Change: alarms for DLQ depth, api 5xx rate, janitor errors and processor throttles, through SNS email; a $10/month budget alert; 30-day log retention.
+  - Verify: `sam validate`. Manual: confirm the SNS subscription and trigger a test alarm.
+
+- [ ] **34. fix(web): accessibility and phone pass**
+  - Covers: N7, N8
+  - Change: fixes from a keyboard-only run through browse, upload, share and search; contrast audit of the token ramp; reduced motion; phone layout fixes.
+  - Verify: automated axe checks on the main pages. Manual: a keyboard-only session and a phone session.
+
+- [ ] **35. docs: close out family-drive-v1 plan**
+  - Change: move durable content into `README.md` (setup, env vars, deploy, MCP), `docs/architecture.md` (data model, access model, search ranking, processing), and `AGENTS.md` (conventions); offer ADRs for Lambda-in-this-repo and the search ranking; delete `docs/plans/2026-12-21-feat-family-drive-v1/`; open the PR into `develop`.
+  - Verify: links resolve; the plan folder is gone.
+
+## Coverage
+
+| Requirement | Tasks |
+|---|---|
+| R1 | 5 |
+| R2 | 4, 5 |
+| R3 | 21, 22 |
+| R4 | 7 |
+| R5–R8 | 8, 12 |
+| R9 | 24, 25, 26 |
+| R10, R11 | 8, 12 |
+| R12–R14 | 9, 11 |
+| R15 | 13, 14 |
+| R16 | 15 |
+| R17 | 13, 14 |
+| R18, R19 | 18, 19 |
+| R20 | 20 |
+| R21 | 30 |
+| R22 | 20 |
+| R23 | 19 |
+| R24, R25, R27 | 24, 25 |
+| R26 | 26 |
+| R28–R31 | 21, 22 |
+| R32–R34 | 23 |
+| R35 | 16, 21 |
+| R36, R37, R39 | 27 |
+| R38 | 10 |
+| R40, R44 | 16, 17 |
+| R41, R42, R45, R46 | 16 |
+| R43 | 17 |
+| R47, R51 | 28 |
+| R48–R50 | 29 |
+| R52–R54 | 31 |
+| N1 | 7, 21 |
+| N2 | 6, 20 |
+| N3 | 4, 23 |
+| N4 | 32 |
+| N5 | 6, 13 |
+| N6 | 29, 33 |
+| N7, N8 | 10, 34 |
+| N9 | 18 |

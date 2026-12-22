@@ -8,7 +8,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 ## Milestone A: Skeleton and auth
 
-- [ ] **1. chore(repo): scaffold workspaces, tooling and CI**
+- [x] **1. chore(repo): scaffold workspaces, tooling and CI**
   - Covers: (foundation)
   - Change:
     - npm workspaces: `web/` (Next.js App Router + Tailwind), `api/` (Fastify + Mercurius with a `hello` query and `/health`), `mcp-server/` (stub), `infra/` (empty SAM template)

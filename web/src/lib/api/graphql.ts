@@ -1,26 +1,56 @@
+import { redirectToLogin, refreshSession } from "../auth/client";
 import { apiUrl } from "../config";
+
+export interface GraphQLError {
+  message: string;
+  extensions?: { code?: string };
+}
 
 export interface GraphQLResponse<T> {
   data?: T;
-  errors?: { message: string; extensions?: { code?: string } }[];
+  errors?: GraphQLError[];
 }
 
+/** The API said the signed-in user has no grant for Clang Drive. */
+export class NoAccessError extends Error {}
+
+export interface GqlDeps {
+  fetch: typeof fetch;
+  refresh: () => Promise<boolean>;
+  onSignedOut: () => void;
+}
+
+const browserDeps = (): GqlDeps => ({ fetch, refresh: () => refreshSession(), onSignedOut: () => redirectToLogin() });
+
 /**
- * Calls the Clang Drive GraphQL API from the browser. `credentials: "include"` sends the
- * clang-auth `ca_access` cookie to api.drive.clintonlangosch.com.
+ * Calls the Clang Drive GraphQL API from the browser. `credentials: "include"` sends the clang-auth
+ * `ca_access` cookie to api.drive.clintonlangosch.com. On 401 it refreshes the session and retries
+ * once; with no session it sends the user to sign in.
  */
-export async function gql<T>(
-  query: string,
-  variables?: Record<string, unknown>,
-  fetchImpl: typeof fetch = fetch,
-): Promise<T> {
-  const res = await fetchImpl(`${apiUrl()}/graphql`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ query, variables }),
-  });
+export async function gql<T>(query: string, variables?: Record<string, unknown>, deps: GqlDeps = browserDeps()): Promise<T> {
+  const send = () =>
+    deps.fetch(`${apiUrl()}/graphql`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query, variables }),
+    });
+
+  let res = await send();
+  if (res.status === 401) {
+    if (await deps.refresh()) {
+      res = await send();
+    }
+    if (res.status === 401) {
+      deps.onSignedOut();
+      throw new Error("Signed out");
+    }
+  }
+
   const body = (await res.json()) as GraphQLResponse<T>;
+  if (res.status === 403 && body.errors?.[0]?.extensions?.code === "FORBIDDEN") {
+    throw new NoAccessError(body.errors[0].message);
+  }
   if (body.errors?.length) throw new Error(body.errors[0]!.message);
   if (!res.ok || body.data === undefined) throw new Error(`API request failed (${res.status})`);
   return body.data;

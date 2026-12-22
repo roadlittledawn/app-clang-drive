@@ -44,7 +44,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - API-key `amr` captured in the request context
   - Verify: tests for a missing, expired, wrong-app and wrong-role token, an invalid Bearer token, a bad Origin, and users upserted.
 
-- [ ] **5. feat(web): sign-in redirect, ask-for-access page and session refresh** 🧑
+- [x] **5. feat(web): sign-in redirect, ask-for-access page and session refresh** 🧑
   - Covers: R1, R2
   - Change: `proxy.ts` redirects to clang-auth with `redirect_uri`; a "no access" page; a refresh timer that follows the integration guide; sign-out. Register the `drive` app and its origins in clang-auth.
   - Verify: tests for the proxy redirect logic. Manual: sign in on prod in **Chrome and Safari**, and confirm that `me` on `api.drive.` returns your user (the cookie reaches the API across subdomains).

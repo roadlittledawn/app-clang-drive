@@ -1,0 +1,219 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  One-time setup for deploying clang-drive from GitHub Actions without
+  long-lived AWS keys (infra/README.md). Same pattern as clang-auth:
+
+  - GitHubDeployRole: assumed by the deploy workflow through GitHub OIDC, only
+    from this repo's `production` environment. It can upload artifacts and
+    create/execute change sets on the clang-drive stack, and nothing else.
+  - CloudFormationExecutionRole: passed to CloudFormation, which uses it to
+    change the stack's resources. Scoped to clang-drive-* names. It covers the
+    services later tasks add (S3, SQS, EventBridge Scheduler, SSM, alarms) so
+    this stack only needs deploying once.
+
+Parameters:
+  GitHubRepo:
+    Type: String
+    Default: roadlittledawn/app-clang-drive
+    AllowedPattern: "[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"
+  GitHubEnvironment:
+    Type: String
+    Default: production
+  ServiceStackName:
+    Type: String
+    Default: clang-drive
+  CreateOidcProvider:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >-
+      "false" when the account already has the token.actions.githubusercontent.com
+      provider (clang-auth created it).
+
+Conditions:
+  MakeOidcProvider: !Equals [!Ref CreateOidcProvider, "true"]
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  CloudFormationExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      cfn-lint:
+        config:
+          # cfn-lint's action list lacks apigateway:TagResource/UntagResource, which
+          # CloudFormation needs to tag HTTP API stages (it fails with AccessDenied without them).
+          ignore_checks: [W3037]
+    Properties:
+      RoleName: !Sub ${ServiceStackName}-cfn-exec
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudformation.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: manage-clang-drive-stack
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Lambda
+                Effect: Allow
+                Action: lambda:*
+                Resource:
+                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${ServiceStackName}-*
+                  - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:event-source-mapping:*
+              - Sid: LambdaEventSourceMappings
+                Effect: Allow
+                Action: [lambda:CreateEventSourceMapping, lambda:GetEventSourceMapping, lambda:UpdateEventSourceMapping, lambda:DeleteEventSourceMapping, lambda:ListEventSourceMappings]
+                Resource: "*"
+              - Sid: StackRoles
+                Effect: Allow
+                Action:
+                  - iam:GetRole
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:GetRolePolicy
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
+                  - iam:PassRole
+                Resource: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ServiceStackName}-*
+              - Sid: ApiGateway
+                Effect: Allow
+                Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE, apigateway:TagResource, apigateway:UntagResource]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}::/apis*
+                  - !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}::/domainnames*
+                  - !Sub arn:${AWS::Partition}:apigateway:${AWS::Region}::/tags*
+              - Sid: Certificate
+                Effect: Allow
+                Action: [acm:RequestCertificate, acm:DescribeCertificate, acm:ListCertificates, acm:DeleteCertificate, acm:AddTagsToCertificate, acm:ListTagsForCertificate]
+                Resource: "*"
+              - Sid: Dns
+                Effect: Allow
+                Action: [route53:ChangeResourceRecordSets, route53:GetChange, route53:ListResourceRecordSets, route53:GetHostedZone]
+                Resource: ["arn:aws:route53:::hostedzone/*", "arn:aws:route53:::change/*"]
+              - Sid: Logs
+                Effect: Allow
+                Action: logs:*
+                Resource: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${ServiceStackName}-*
+              - Sid: LogsDescribe
+                Effect: Allow
+                Action: [logs:DescribeLogGroups, logs:CreateLogDelivery, logs:GetLogDelivery, logs:UpdateLogDelivery, logs:DeleteLogDelivery, logs:ListLogDeliveries]
+                Resource: "*"
+              - Sid: Bucket
+                Effect: Allow
+                Action: s3:*
+                Resource: !Sub arn:${AWS::Partition}:s3:::${ServiceStackName}-*
+              - Sid: Queues
+                Effect: Allow
+                Action: sqs:*
+                Resource: !Sub arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:${ServiceStackName}-*
+              - Sid: Schedules
+                Effect: Allow
+                Action: scheduler:*
+                Resource: !Sub arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/*/${ServiceStackName}-*
+              - Sid: Parameters
+                Effect: Allow
+                Action: [ssm:GetParameter, ssm:GetParameters]
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${ServiceStackName}/*
+              - Sid: Alarms
+                Effect: Allow
+                Action: [cloudwatch:PutMetricAlarm, cloudwatch:DeleteAlarms, cloudwatch:DescribeAlarms, cloudwatch:TagResource, cloudwatch:UntagResource, cloudwatch:ListTagsForResource]
+                Resource: !Sub arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${ServiceStackName}-*
+              - Sid: Notifications
+                Effect: Allow
+                Action: sns:*
+                Resource: !Sub arn:${AWS::Partition}:sns:${AWS::Region}:${AWS::AccountId}:${ServiceStackName}-*
+              - Sid: Budgets
+                Effect: Allow
+                Action: [budgets:ViewBudget, budgets:ModifyBudget, budgets:TagResource, budgets:UntagResource, budgets:ListTagsForResource]
+                Resource: !Sub arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/${ServiceStackName}-*
+              - Sid: ReadUploadedCode
+                Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource: !Sub arn:${AWS::Partition}:s3:::aws-sam-cli-managed-default-samclisourcebucket-*/*
+              - Sid: ExpandSamTransform
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31
+
+  GitHubDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${ServiceStackName}-github-deploy
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepo}:environment:${GitHubEnvironment}
+      Policies:
+        - PolicyName: deploy-clang-drive
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ServiceStack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResource
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:ListStackResources
+                  - cloudformation:GetTemplate
+                  - cloudformation:GetTemplateSummary
+                Resource:
+                  - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${ServiceStackName}/*
+                  - !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/aws-sam-cli-managed-default/*
+              - Sid: SamTransform
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31
+              - Sid: ValidateTemplate
+                Effect: Allow
+                Action: [cloudformation:ValidateTemplate, cloudformation:GetTemplateSummary]
+                Resource: "*"
+              - Sid: Artifacts
+                Effect: Allow
+                Action: [s3:PutObject, s3:GetObject, s3:ListBucket, s3:GetBucketLocation]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:s3:::aws-sam-cli-managed-default-samclisourcebucket-*
+                  - !Sub arn:${AWS::Partition}:s3:::aws-sam-cli-managed-default-samclisourcebucket-*/*
+              - Sid: HandStackChangesToCloudFormation
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt CloudFormationExecutionRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: cloudformation.amazonaws.com
+
+Outputs:
+  DeployRoleArn:
+    Description: Set as the AWS_DEPLOY_ROLE_ARN secret in the GitHub `production` environment.
+    Value: !GetAtt GitHubDeployRole.Arn
+  CloudFormationExecutionRoleArn:
+    Description: Set as the AWS_CFN_EXEC_ROLE_ARN secret in the GitHub `production` environment.
+    Value: !GetAtt CloudFormationExecutionRole.Arn

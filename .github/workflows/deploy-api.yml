@@ -1,0 +1,91 @@
+# Deploys the clang-drive stack (api Lambda, HTTP API, domain) on every push to
+# main that touches the backend, after the same checks as CI. One-time AWS and
+# GitHub setup: infra/README.md. The web app deploys separately through Netlify.
+name: Deploy API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "api/**"
+      - "infra/**"
+      - "package-lock.json"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two deploys at once, and never cancel one halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: sam deploy
+    needs: ci
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://${{ vars.API_DOMAIN_NAME }}
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC → AWS, no long-lived keys
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      API_DOMAIN_NAME: ${{ vars.API_DOMAIN_NAME }}
+    steps:
+      # Keep the account ID out of public Actions logs (sam prints ARNs).
+      - run: echo "::add-mask::${{ secrets.AWS_ACCOUNT_ID }}"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build -w api
+
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: sam deploy
+        # CloudFormation makes the resource changes with the execution role,
+        # not with this job's role.
+        run: |
+          overrides=("DomainName=${API_DOMAIN_NAME}")
+          # Only when the domain's DNS is in Route 53 (it's on Netlify DNS today).
+          if [ -n "${{ vars.HOSTED_ZONE_ID }}" ]; then
+            overrides+=("HostedZoneId=${{ vars.HOSTED_ZONE_ID }}")
+          fi
+          sam deploy --config-file samconfig.toml \
+            --region "$AWS_REGION" \
+            --role-arn "${{ secrets.AWS_CFN_EXEC_ROLE_ARN }}" \
+            --parameter-overrides "${overrides[@]}" \
+            --no-confirm-changeset --no-fail-on-empty-changeset
+
+      - name: Smoke test
+        run: |
+          base="https://${API_DOMAIN_NAME}"
+          for i in $(seq 1 30); do
+            curl -sf -m 5 "$base/health" | grep -q '"ok":true' && break
+            sleep 2
+          done
+          curl -sf -m 5 "$base/health" | grep -q '"ok":true'
+          # GraphQL requires sign-in: no token → 401, proving the new build answers.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -m 5 -X POST "$base/graphql" \
+            -H 'content-type: application/json' -d '{"query":"{ hello }"}')
+          test "$code" = 401
+          echo "health and GraphQL auth OK at $base"

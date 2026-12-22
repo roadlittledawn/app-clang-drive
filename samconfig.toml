@@ -1,0 +1,20 @@
+# Template for `sam deploy`. Keep real values out of git: copy to
+# samconfig.local.toml (gitignored) and deploy with
+#   npm run build -w api && sam deploy --config-file samconfig.local.toml
+version = 0.1
+
+[default.global.parameters]
+stack_name = "clang-drive"
+region = "us-west-2"
+
+[default.deploy.parameters]
+template_file = "infra/template.yaml"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+confirm_changeset = true
+parameter_overrides = [
+  "DomainName=api.drive.clintonlangosch.com",
+  # Only when DNS for the domain is in Route 53. clintonlangosch.com is on
+  # Netlify DNS, so leave it out and add the CNAMEs there (infra/README.md).
+  # "HostedZoneId=Z0000000000000000000",
+]

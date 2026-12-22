@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.env
+.env.local
+.env.*.local
+.DS_Store
+# SAM
+.aws-sam/
+samconfig.local.toml
+# Netlify
+.netlify/

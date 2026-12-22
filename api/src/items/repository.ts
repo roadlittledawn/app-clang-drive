@@ -1,4 +1,4 @@
-import { MongoServerError, ObjectId, type Collection, type Db, type Filter, type Sort } from "mongodb";
+import { MongoServerError, ObjectId, type Collection, type Db, type Document, type Filter, type Sort } from "mongodb";
 import { escapeRegex } from "../db/regex.js";
 import { extensionOf, withCopyNumber } from "../files/naming.js";
 import { NAME_COLLATION } from "./collation.js";
@@ -130,6 +130,11 @@ export class ItemsRepository {
       throw err;
     }
     return doc;
+  }
+
+  /** Runs an Atlas Search pipeline over items (search/query.ts builds it). */
+  async aggregate<T extends Document>(pipeline: Document[]): Promise<T[]> {
+    return (await this.collection()).aggregate<T>(pipeline).toArray();
   }
 
   /**

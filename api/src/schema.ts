@@ -6,6 +6,7 @@ import { repos, type Repos } from "./graphql/context.js";
 import { fileResolvers, fileSchema } from "./files/resolvers.js";
 import type { FileStore } from "./files/store.js";
 import { itemResolvers, itemSchema } from "./items/resolvers.js";
+import { searchResolvers, searchSchema } from "./search/resolvers.js";
 import { gqlError } from "./graphql/errors.js";
 
 // The GraphQL schema: base types here, one module per area (SDL + resolvers) merged below.
@@ -33,7 +34,7 @@ const baseSchema = /* GraphQL */ `
   }
 `;
 
-export const schema = [baseSchema, driveSchema, itemSchema, fileSchema].join("\n");
+export const schema = [baseSchema, driveSchema, itemSchema, fileSchema, searchSchema].join("\n");
 
 export type { Repos };
 
@@ -80,6 +81,7 @@ export const resolvers = {
     },
     ...driveResolvers.Query,
     ...itemResolvers.Query,
+    ...searchResolvers.Query,
   },
   Mutation: {
     ...driveResolvers.Mutation,
@@ -89,4 +91,5 @@ export const resolvers = {
   Drive: driveResolvers.Drive,
   Item: itemResolvers.Item,
   FolderPage: itemResolvers.FolderPage,
+  AppliedSearch: searchResolvers.AppliedSearch,
 };

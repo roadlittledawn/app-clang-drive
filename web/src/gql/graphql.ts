@@ -4,6 +4,16 @@ type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
 import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
+export type BeginUploadInput = {
+  driveId: string | number;
+  /** The browser's MIME type; anything invalid becomes application/octet-stream. */
+  mimeType?: string | null | undefined;
+  name: string;
+  parentId?: string | number | null | undefined;
+  /** Bytes, up to 5 GB. */
+  size: number;
+};
+
 export type DriveKind =
   | 'PERSONAL'
   | 'SHARED';
@@ -16,6 +26,11 @@ export type DriveRole =
 export type ItemKind =
   | 'FILE'
   | 'FOLDER';
+
+export type PartInput = {
+  etag: string;
+  partNumber: number;
+};
 
 /** Exactly one of userId (someone from the users list) or email. */
 export type PrincipalInput = {
@@ -44,6 +59,12 @@ export type SortInput = {
   direction?: SortDirection;
   field?: SortField;
 };
+
+export type UploadMethod =
+  /** Split the file into partCount parts of partSize bytes (the last may be smaller) and PUT each to its signParts URL. */
+  | 'MULTIPART'
+  /** PUT the whole file to url, with the Content-Type header set to contentType. */
+  | 'SINGLE';
 
 export type DrivesQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -113,6 +134,36 @@ export type SetMemberMutationVariables = Exact<{
 
 
 export type SetMemberMutation = { setMember: { id: string, kind: DriveKind, name: string, myRole: Role, members: Array<{ role: DriveRole, addedAt: string, person: { id: string, name: string | null, email: string } }>, pendingMembers: Array<{ email: string, role: DriveRole, addedAt: string }> } };
+
+export type BeginUploadMutationVariables = Exact<{
+  input: BeginUploadInput;
+}>;
+
+
+export type BeginUploadMutation = { beginUpload: { method: UploadMethod, url: string | null, contentType: string, partSize: number | null, partCount: number | null, item: { id: string, name: string } } };
+
+export type SignPartsMutationVariables = Exact<{
+  itemId: string | number;
+  partNumbers: Array<number> | number;
+}>;
+
+
+export type SignPartsMutation = { signParts: Array<{ partNumber: number, url: string }> };
+
+export type CompleteUploadMutationVariables = Exact<{
+  itemId: string | number;
+  parts?: Array<PartInput> | PartInput | null | undefined;
+}>;
+
+
+export type CompleteUploadMutation = { completeUpload: { id: string, name: string } };
+
+export type AbortUploadMutationVariables = Exact<{
+  itemId: string | number;
+}>;
+
+
+export type AbortUploadMutation = { abortUpload: boolean };
 
 export class TypedDocumentString<TResult, TVariables>
   extends String
@@ -333,3 +384,39 @@ export const SetMemberDocument = new TypedDocumentString(`
     addedAt
   }
 }`) as unknown as TypedDocumentString<SetMemberMutation, SetMemberMutationVariables>;
+export const BeginUploadDocument = new TypedDocumentString(`
+    mutation BeginUpload($input: BeginUploadInput!) {
+  beginUpload(input: $input) {
+    item {
+      id
+      name
+    }
+    method
+    url
+    contentType
+    partSize
+    partCount
+  }
+}
+    `) as unknown as TypedDocumentString<BeginUploadMutation, BeginUploadMutationVariables>;
+export const SignPartsDocument = new TypedDocumentString(`
+    mutation SignParts($itemId: ID!, $partNumbers: [Int!]!) {
+  signParts(itemId: $itemId, partNumbers: $partNumbers) {
+    partNumber
+    url
+  }
+}
+    `) as unknown as TypedDocumentString<SignPartsMutation, SignPartsMutationVariables>;
+export const CompleteUploadDocument = new TypedDocumentString(`
+    mutation CompleteUpload($itemId: ID!, $parts: [PartInput!]) {
+  completeUpload(itemId: $itemId, parts: $parts) {
+    id
+    name
+  }
+}
+    `) as unknown as TypedDocumentString<CompleteUploadMutation, CompleteUploadMutationVariables>;
+export const AbortUploadDocument = new TypedDocumentString(`
+    mutation AbortUpload($itemId: ID!) {
+  abortUpload(itemId: $itemId)
+}
+    `) as unknown as TypedDocumentString<AbortUploadMutation, AbortUploadMutationVariables>;

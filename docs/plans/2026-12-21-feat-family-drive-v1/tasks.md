@@ -103,7 +103,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: `beginUpload`, `signParts`, `completeUpload` (HeadObject size check, `bytesUsed`), `abortUpload`; immutable S3 keys.
   - Verify: integration tests against the S3 emulator: single, multipart, size mismatch rejected, abort, no access → forbidden.
 
-- [ ] **14. feat(web): upload tray with drag-and-drop and retry**
+- [x] **14. feat(web): upload tray with drag-and-drop and retry**
   - Covers: R15, R17
   - Change: file picker; drop target on the folder ("Drop into *X*"); tray with per-file progress; part retries (3×); retry for a failed file; 4 parts in parallel.
   - Verify: unit tests for the part scheduler and retry. Manual: upload a 1 GB+ file and a batch of small files; cut the network mid-upload, then retry.

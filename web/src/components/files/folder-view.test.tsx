@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { UploadProvider } from "@/components/upload/upload-provider";
+import { UploadManager } from "@/lib/upload/manager";
 import { FolderView } from "./folder-view";
 
 const nav = vi.hoisted(() => ({ search: "", replace: vi.fn(), push: vi.fn() }));
@@ -32,13 +34,32 @@ const page = (items: { id: string; name: string; kind?: "FILE" | "FOLDER" }[], r
   },
 });
 
+/** Records what's queued instead of uploading. */
+class RecordingManager extends UploadManager {
+  added: { names: string[]; destination: unknown }[] = [];
+  rejected: string[] = [];
+  constructor() {
+    super({ api: {} as never, transport: {} as never });
+  }
+  override add(files: Iterable<File>, destination: Parameters<UploadManager["add"]>[1]) {
+    this.added.push({ names: Array.from(files, (f) => f.name), destination });
+  }
+  override reject(name: string) {
+    this.rejected.push(name);
+  }
+}
+
 function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const manager = new RecordingManager();
   render(
     <QueryClientProvider client={client}>
-      <FolderView driveId="d1" />
+      <UploadProvider manager={manager}>
+        <FolderView driveId="d1" />
+      </UploadProvider>
     </QueryClientProvider>,
   );
+  return manager;
 }
 
 describe("FolderView sorting", () => {
@@ -130,3 +151,46 @@ describe("FolderView new folder and empty states", () => {
     expect(screen.queryByLabelText("New folder name")).toBeNull();
   });
 });
+
+describe("FolderView uploads (R15)", () => {
+  beforeEach(() => {
+    nav.search = "";
+    api.gql.mockReset();
+  });
+  afterEach(cleanup);
+
+  const file = (name: string) => new File(["x"], name, { type: "text/plain" });
+
+  it("uploads picked files into the folder being viewed", async () => {
+    api.gql.mockResolvedValue(page([]));
+    const manager = renderView();
+    await screen.findByRole("button", { name: "Upload" });
+    await userEvent.upload(screen.getByLabelText("Choose files to upload"), [file("a.txt"), file("b.txt")]);
+    expect(manager.added).toEqual([{ names: ["a.txt", "b.txt"], destination: { driveId: "d1", parentId: null, folderName: "Family" } }]);
+  });
+
+  it("turns the page into a drop target named for the folder while files are dragged over it", async () => {
+    api.gql.mockResolvedValue(page([]));
+    const manager = renderView();
+    await screen.findByRole("button", { name: "Upload" });
+    const types = ["Files"];
+    fireEvent.dragEnter(window, { dataTransfer: { types } });
+    expect(screen.getByTestId("drop-overlay").textContent).toBe("UploadDrop into Family");
+    const dir = { kind: "file", webkitGetAsEntry: () => ({ isDirectory: true, name: "Photos" }), getAsFile: () => null };
+    const one = { kind: "file", webkitGetAsEntry: () => ({ isDirectory: false }), getAsFile: () => file("a.txt") };
+    fireEvent.drop(window, { dataTransfer: { types, items: [one, dir], files: [] } });
+    expect(screen.queryByTestId("drop-overlay")).toBeNull();
+    expect(manager.added[0]!.names).toEqual(["a.txt"]);
+    expect(manager.rejected).toEqual(["Photos"]);
+  });
+
+  it("offers no upload to viewers", async () => {
+    api.gql.mockResolvedValue(page([], "VIEWER"));
+    renderView();
+    await screen.findByText(/You can view this drive/);
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
+    fireEvent.dragEnter(window, { dataTransfer: { types: ["Files"] } });
+    expect(screen.queryByTestId("drop-overlay")).toBeNull();
+  });
+});
+

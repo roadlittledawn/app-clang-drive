@@ -238,7 +238,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Covers: N7, N8
   - Change: small UI and UX issues gathered while using the app, fixed together. Add to this list as they come up:
     - create empty subfolders in a folder upload (today only folders that hold files are created)
-    - drag to move doesn't work in Firefox: dragging a row scrolls the page instead of picking it up (reported with task 19; Move to… works). Reproduce in Firefox first, then check whether the drag starts at all (dragstart on the row's link or div) and whether the folder accepts it (dragover, data types)
+    - drag to move doesn't work in Firefox: dragging a row scrolls the page instead of picking it up (reported with task 19; works in Safari, so Firefox-specific; Move to… works). Reproduce in Firefox first, then check whether the drag starts at all (dragstart on the row's link or div) and whether the folder accepts it (dragover, data types)
   - Verify: each item's own manual check.
 
 - [ ] **36. fix(web): accessibility and phone pass**

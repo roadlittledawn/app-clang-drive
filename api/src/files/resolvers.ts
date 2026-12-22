@@ -8,6 +8,8 @@ import { gqlError } from "../graphql/errors.js";
 import { cleanItemName } from "../graphql/validate.js";
 import { FileInTheWayError, MAX_DEPTH, NameTakenError, type ItemDoc } from "../items/repository.js";
 import { categoryOf, cleanMimeType } from "./naming.js";
+import { itemFor } from "../items/organize.js";
+import { deliveryFor } from "./disposition.js";
 import { URL_TTL_SECONDS, type FileStore } from "./store.js";
 
 /** R17: up to 5 GB per file. */
@@ -21,6 +23,25 @@ export const MAX_FOLDERS_IN_PATH = 50;
 export const MAX_PARTS_PER_CALL = 100;
 
 export const fileSchema = /* GraphQL */ `
+  extend type Query {
+    """
+    A short-lived link to a file's bytes (R20, R22): 15 minutes, straight from storage. inline asks
+    for a preview; it's honored only for types that can't run script (images, PDF, video, audio,
+    plain text and markdown), so check inline in the answer. Everything else downloads.
+    """
+    downloadUrl(id: ID!, inline: Boolean = false): SignedUrl!
+  }
+
+  type SignedUrl {
+    url: String!
+    "When url stops working."
+    expiresAt: DateTime!
+    "Whether the browser will show it (true) or save it as a download."
+    inline: Boolean!
+    "The content type storage will answer with."
+    contentType: String!
+  }
+
   extend type Mutation {
     """
     Starts uploading a file into a folder (editors; parentId null = the drive's root). A name that's
@@ -131,6 +152,16 @@ async function discard(ctx: Ctx, item: ItemDoc): Promise<void> {
 }
 
 export const fileResolvers = {
+  Query: {
+    downloadUrl: async (_root: unknown, args: { id: string; inline?: boolean | null }, ctx: Ctx) => {
+      const { item } = await itemFor(ctx, args.id, args.inline ? "preview" : "download");
+      if (item.kind !== "file" || !item.s3Key) throw gqlError("BAD_USER_INPUT", "Only files can be downloaded. Folders download as a zip.");
+      const delivery = deliveryFor(item.name, item.mimeType, !!args.inline);
+      const url = await files(ctx).presignGet(item.s3Key, delivery);
+      return { url, expiresAt: new Date(Date.now() + URL_TTL_SECONDS * 1000), inline: delivery.inline, contentType: delivery.contentType };
+    },
+  },
+
   Mutation: {
     beginUpload: async (
       _root: unknown,

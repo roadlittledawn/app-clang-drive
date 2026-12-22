@@ -15,6 +15,13 @@ jobs:
   check:
     name: Typecheck, lint, test, build
     runs-on: ubuntu-latest
+    services:
+      # MongoDB Atlas Local, for the Atlas Search tests (relevance fixture). Its image has a health
+      # check, which the runner waits for.
+      atlas:
+        image: mongodb/mongodb-atlas-local:8
+        ports:
+          - 27017:27017
     steps:
       - uses: actions/checkout@v4
 
@@ -53,5 +60,6 @@ jobs:
           export AWS_REGION=us-east-1 AWS_EC2_METADATA_DISABLED=true
           export NODE_EXTRA_CA_CERTS=$HOME/.aws/emulator/9297/ca.pem
           unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_PROFILE
+          export ATLAS_LOCAL_URI="mongodb://127.0.0.1:27017/?directConnection=true"
           npm test
       - run: npm run build

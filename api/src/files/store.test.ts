@@ -8,6 +8,16 @@ const store = new FileStore(
 process.env.AWS_ACCESS_KEY_ID ??= "test";
 process.env.AWS_SECRET_ACCESS_KEY ??= "test";
 
+describe("presigned download URLs", () => {
+  it("name the response type and disposition, and expire in 15 minutes", async () => {
+    const url = new URL(await store.presignGet("k", { contentType: "image/jpeg", contentDisposition: `inline; filename="a.jpg"` }));
+    expect(url.searchParams.get("response-content-type")).toBe("image/jpeg");
+    expect(url.searchParams.get("response-content-disposition")).toBe(`inline; filename="a.jpg"`);
+    expect(url.searchParams.get("response-cache-control")).toBe("private, max-age=900");
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("900");
+  });
+});
+
 describe("presigned upload URLs", () => {
   it("carry no precomputed checksum, which S3 would check against the browser's bytes", async () => {
     for (const url of [await store.presignPut("k", "text/plain", 11), await store.presignPart("k", "u", 1)]) {

@@ -4,17 +4,23 @@ import { FolderPlus, Users } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MembersPanel } from "@/components/drives/members-panel";
+import { useMoveItems, useRenameItem } from "@/lib/hooks/items";
 import { driveHref } from "@/components/shell/nav";
 import { DropOverlay, type Dropped } from "@/components/upload/drop-overlay";
 import { UploadButton } from "@/components/upload/upload-button";
 import { useUploads } from "@/components/upload/upload-provider";
 import type { PathedFile } from "@/lib/upload/manager";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LoadMore } from "@/components/ui/load-more";
 import { PageHeader } from "@/components/ui/page-header";
 import { ApiError } from "@/lib/api/graphql";
 import { useCreateFolder, useFolder } from "@/lib/hooks/folder";
 import { useViewMode } from "@/lib/hooks/view-mode";
 import { Breadcrumbs, type Crumb } from "./breadcrumbs";
+import { DetailsPanel } from "./details-panel";
+import { FilePreview } from "./file-preview";
+import { MoveDialog, type MoveSubject } from "./move-dialog";
+import { RenameField } from "./rename-field";
 import { ItemList, type ListItem } from "./item-list";
 import { NewFolderRow } from "./new-folder-row";
 import { parseSort, toggleSort, withSort, type Sort } from "./sort";
@@ -44,6 +50,11 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const create = useCreateFolder(driveId, folderId);
   const listRef = useRef<HTMLDivElement>(null);
   const uploads = useUploads();
+  const renameItem = useRenameItem();
+  const moveItems = useMoveItems();
+  const [renamingId, setRenamingId] = useState<string>();
+  const [moving, setMoving] = useState<MoveSubject[]>();
+  const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
 
   const replaceParams = (next: URLSearchParams) => {
     const qs = next.toString();
@@ -52,17 +63,64 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const setSort = (next: Sort) => replaceParams(withSort(params, next));
   const panelOpen = params.get("panel") === "members";
   const membersButton = useRef<HTMLButtonElement>(null);
+  // One side panel at a time: members, or an item's details (?item=).
   const setPanel = (open: boolean) => {
     const next = new URLSearchParams(params);
+    next.delete("item");
     if (open) next.set("panel", "members");
     else next.delete("panel");
     replaceParams(next);
     if (!open) requestAnimationFrame(() => membersButton.current?.focus());
   };
+  const showDetails = (id: string | undefined) => {
+    const next = new URLSearchParams(params);
+    next.delete("panel");
+    next.delete("preview");
+    if (id) next.set("item", id);
+    else next.delete("item");
+    replaceParams(next);
+  };
+  const showPreview = (id: string | undefined) => {
+    const next = new URLSearchParams(params);
+    if (id) next.set("preview", id);
+    else next.delete("preview");
+    replaceParams(next);
+  };
 
   const pages = query.data?.pages;
   const first = pages?.[0];
   const items: ListItem[] = pages?.flatMap((p) => p.items) ?? [];
+
+  // ?item=<id> (from a search result): load pages until it's there, then scroll to it and focus it.
+  // ?preview=<id> loads pages the same way, so the preview can step through the folder.
+  const highlightId = params.get("item") ?? undefined;
+  const previewId = params.get("preview") ?? undefined;
+  const previewItem = previewId ? items.find((i) => i.id === previewId) : undefined;
+  const found = !!highlightId && items.some((i) => i.id === highlightId);
+  const wantMore = (!!highlightId && !found) || (!!previewId && !previewItem);
+  const [revealed, setRevealed] = useState<string>();
+  const select = (id: string) => {
+    setRevealed(id); // already in view: no scrolling, and the panel takes focus
+    showDetails(id);
+  };
+  const closeDetails = () => {
+    const id = highlightId;
+    showDetails(undefined);
+    if (id) setFocusId(id);
+  };
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  useEffect(() => {
+    if (!wantMore || !hasNextPage || isFetchingNextPage) return;
+    void fetchNextPage();
+  }, [wantMore, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  useEffect(() => {
+    if (!found || revealed === highlightId) return;
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-item-id="${highlightId}"]`);
+    if (!el) return;
+    el.scrollIntoView?.({ block: "center" });
+    el.focus({ preventScroll: true });
+    setRevealed(highlightId);
+  }, [found, highlightId, revealed]);
 
   // After creating a folder, focus it once it appears in the refreshed listing.
   useEffect(() => {
@@ -117,8 +175,8 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const editable = canEdit(myRole);
   const crumbs: Crumb[] = folder
     ? [
-        { label: driveTitle, href: driveHref(driveId) },
-        ...folder.path.map((p) => ({ label: p.name, href: folderHref(driveId, p.id) })),
+        { label: driveTitle, href: driveHref(driveId), folderId: null },
+        ...folder.path.map((p) => ({ label: p.name, href: folderHref(driveId, p.id), folderId: p.id })),
         { label: folder.name, href: folderHref(driveId, folder.id) },
       ]
     : [];
@@ -137,6 +195,21 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
 
   const empty = items.length === 0 && !creating;
 
+  const moveInto = async (draggedId: string, target: { id: string | null; name: string }) => {
+    const dragged = items.find((i) => i.id === draggedId);
+    setNotice(undefined);
+    try {
+      await moveItems.mutateAsync({ ids: [draggedId], driveId, parentId: target.id });
+      setNotice({ text: `Moved ${dragged ? `“${dragged.name}”` : "it"} into ${target.name}.` });
+    } catch (err) {
+      setNotice({ text: err instanceof Error ? err.message : "Couldn't move it.", error: true });
+    }
+  };
+  const startPlace = [
+    ...(folder?.path.map((p) => ({ id: p.id, name: p.name })) ?? []),
+    ...(folder ? [{ id: folder.id, name: folder.name }] : []),
+  ];
+
   const shared = drive.kind === "SHARED";
   const destination = { driveId, parentId: folder?.id ?? null, folderName: title };
   const upload = (files: (File | PathedFile)[]) => uploads.add(files, destination);
@@ -149,7 +222,9 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
     <div className="flex min-h-full">
       <div onKeyDown={onKeyDown} ref={listRef} className="min-w-0 flex-1">
         <title>{`${title} · Clang Drive`}</title>
-        {folder && <Breadcrumbs crumbs={crumbs} />}
+        {folder && (
+          <Breadcrumbs crumbs={crumbs} onDropItem={editable ? (c, id) => void moveInto(id, { id: c.folderId ?? null, name: c.label }) : undefined} />
+        )}
         <PageHeader
           eyebrow={folder ? undefined : ROLE_LABEL[myRole]}
           title={title}
@@ -183,6 +258,9 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
           }
         />
         {!empty && <Toolbar sort={sort} onSort={setSort} layout={layout} onLayout={setLayout} />}
+        <p role={notice?.error ? "alert" : "status"} className={`px-gutter text-sm ${notice ? "pb-3" : ""} ${notice?.error ? "text-signal" : "text-ink-muted"}`}>
+          {notice?.text}
+        </p>
 
         {empty ? (
           <EmptyState title={folder ? "This folder is empty" : drive.kind === "PERSONAL" ? "Your files live here" : `Nothing in ${drive.name} yet`}>
@@ -210,6 +288,25 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
             onSort={(field) => setSort(toggleSort(sort, field))}
             hrefFor={(item) => (item.kind === "FOLDER" ? folderHref(driveId, item.id) : undefined)}
             revealCount={first.items.length}
+            highlightId={highlightId}
+            onSelect={(item) => select(item.id)}
+            onOpen={(item) => showPreview(item.id)}
+            onDetails={(item) => select(item.id)}
+            onRename={editable ? (item) => setRenamingId(item.id) : undefined}
+            renamingId={renamingId}
+            renameField={(item) => (
+              <RenameField
+                name={item.name}
+                kind={item.kind}
+                className="flex-1"
+                onRename={(name) => renameItem.mutateAsync({ id: item.id, name })}
+                onDone={() => {
+                  setRenamingId(undefined);
+                  setFocusId(item.id);
+                }}
+              />
+            )}
+            onDropInto={editable ? (target, id) => void moveInto(id, { id: target.id, name: target.name }) : undefined}
             leading={
               creating && (
                 <NewFolderRow
@@ -228,27 +325,38 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
       </div>
       {editable && <DropOverlay folderName={title} onDrop={onDrop} />}
       {shared && panelOpen && <MembersPanel driveId={driveId} onClose={() => setPanel(false)} />}
-    </div>
-  );
-}
-
-/** "Show more", clicked automatically when it scrolls into view. */
-function LoadMore({ onMore, loading }: { onMore: () => void; loading: boolean }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) onMore();
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [onMore]);
-  return (
-    <div className="px-gutter pb-10">
-      <button ref={ref} type="button" onClick={onMore} disabled={loading} className="text-sm text-accent underline underline-offset-4">
-        {loading ? "Loading…" : "Show more"}
-      </button>
+      {highlightId && !panelOpen && (
+        <DetailsPanel
+          key={highlightId}
+          itemId={highlightId}
+          onClose={closeDetails}
+          onMove={(item) => setMoving([{ id: item.id, name: item.name, kind: item.kind, parentId: item.parentId ?? null }])}
+          onPreview={(item) => showPreview(item.id)}
+        />
+      )}
+      {previewItem && (
+        <FilePreview
+          key="preview"
+          item={previewItem}
+          files={items.filter((i) => i.kind === "FILE")}
+          onNavigate={showPreview}
+          onClose={() => {
+            showPreview(undefined);
+            setFocusId(previewItem.id);
+          }}
+          onDetails={(id) => showDetails(id)}
+        />
+      )}
+      {moving && (
+        <MoveDialog
+          items={moving}
+          driveId={driveId}
+          driveName={driveTitle}
+          start={startPlace}
+          onClose={() => setMoving(undefined)}
+          onMoved={(dest) => setNotice({ text: `Moved ${moving.length === 1 ? `“${moving[0]!.name}”` : `${moving.length} items`} into ${dest.name}.` })}
+        />
+      )}
     </div>
   );
 }

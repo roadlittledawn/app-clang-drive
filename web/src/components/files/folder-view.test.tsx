@@ -209,3 +209,78 @@ describe("FolderView uploads (R15)", () => {
   });
 });
 
+
+describe("FolderView opened from a search result", () => {
+  beforeEach(() => {
+    nav.search = "";
+    api.gql.mockReset();
+  });
+  afterEach(cleanup);
+
+  it("loads pages until the file is there, then picks it out and focuses it", async () => {
+    nav.search = "item=f2";
+    const first = page([{ id: "f1", name: "One", kind: "FILE" }]);
+    first.folder.nextCursor = "c1" as never;
+    api.gql.mockImplementation((doc: unknown, vars: { after?: string | null }) => {
+      if (String(doc).includes("query Item")) return new Promise(() => {}); // the details panel: not under test here
+      return Promise.resolve(vars.after === "c1" ? page([{ id: "f2", name: "Two", kind: "FILE" }]) : first);
+    });
+    renderView();
+    const row = await screen.findByLabelText("Two");
+    expect(api.gql.mock.calls.some(([, v]) => (v as { after?: string }).after === "c1")).toBe(true);
+    expect(screen.getByRole("complementary", { name: "Loading…" })).toBeTruthy();
+    expect(row.hasAttribute("data-highlighted")).toBe(true);
+    expect(screen.getByLabelText("One").hasAttribute("data-highlighted")).toBe(false);
+    await vi.waitFor(() => expect(document.activeElement).toBe(row));
+  });
+});
+
+describe("FolderView details and rename", () => {
+  beforeEach(() => {
+    nav.search = "";
+    nav.replace.mockReset();
+    api.gql.mockReset();
+  });
+  afterEach(cleanup);
+
+  it("opens a file's details in the URL, closing the members panel", async () => {
+    nav.search = "panel=members";
+    api.gql.mockImplementation((doc: unknown) =>
+      String(doc).includes("query Folder") ? Promise.resolve(page([{ id: "f1", name: "Deed.pdf", kind: "FILE" }])) : new Promise(() => {}),
+    );
+    renderView();
+    await userEvent.click(await screen.findByLabelText("Deed.pdf"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/drive/d1?item=f1", { scroll: false });
+  });
+
+  it("previews a file on double-click, in the URL", async () => {
+    nav.search = "sort=size";
+    api.gql.mockResolvedValue(page([{ id: "f1", name: "Beach.jpg", kind: "FILE" }]));
+    renderView();
+    await userEvent.dblClick(await screen.findByLabelText("Beach.jpg"));
+    expect(nav.replace).toHaveBeenLastCalledWith("/drive/d1?sort=size&preview=f1", { scroll: false });
+  });
+
+  it("renames in the row with F2", async () => {
+    api.gql.mockImplementation((doc: unknown, vars: { name?: string }) => {
+      if (String(doc).includes("mutation RenameItem")) return Promise.resolve({ renameItem: { id: "f1", driveId: "d1", name: vars.name } });
+      return Promise.resolve(page([{ id: "f1", name: "Deed.pdf", kind: "FILE" }]));
+    });
+    renderView();
+    (await screen.findByLabelText("Deed.pdf")).focus();
+    await userEvent.keyboard("{F2}");
+    const input = screen.getByLabelText("New name for Deed.pdf");
+    expect(document.activeElement).toBe(input);
+    await userEvent.keyboard("House deed{Enter}");
+    const call = api.gql.mock.calls.find(([d]) => String(d).includes("RenameItem"))!;
+    expect(call[1]).toEqual({ id: "f1", name: "House deed.pdf" });
+  });
+
+  it("doesn't offer rename to viewers", async () => {
+    api.gql.mockResolvedValue(page([{ id: "f1", name: "Deed.pdf", kind: "FILE" }], "VIEWER"));
+    renderView();
+    (await screen.findByLabelText("Deed.pdf")).focus();
+    await userEvent.keyboard("{F2}");
+    expect(screen.queryByLabelText("New name for Deed.pdf")).toBeNull();
+  });
+});

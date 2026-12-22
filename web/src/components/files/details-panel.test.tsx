@@ -1,0 +1,144 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api/graphql";
+import type { ItemDetails } from "@/lib/hooks/items";
+import { DetailsPanel } from "./details-panel";
+
+const api = vi.hoisted(() => ({ gql: vi.fn() }));
+vi.mock("@/lib/api/graphql", async (orig) => ({ ...(await orig<object>()), gql: api.gql }));
+
+const ITEM: ItemDetails = {
+  id: "f1",
+  kind: "FILE",
+  name: "Wedding.mov",
+  driveId: "d2",
+  parentId: "p1",
+  path: [{ id: "p1", name: "Videos" }],
+  size: 3 * 1024 * 1024,
+  mimeType: "video/quicktime",
+  ext: "mov",
+  category: "video",
+  uploaderId: "dad",
+  uploaderName: "Dad",
+  createdAt: "2026-03-04T10:00:00.000Z",
+  modifiedAt: "2026-03-05T10:00:00.000Z",
+  lastEditor: { id: "mom", name: "Mom", email: "mom@example.com" },
+  description: { value: "The wedding, June 1985", source: "AI" },
+  tags: [
+    { name: "wedding", source: "USER" },
+    { name: "family", source: "AI" },
+  ],
+  people: ["Mom", "Dad"],
+  place: null,
+  date: "1985-06",
+  myRole: "EDITOR",
+  drive: { id: "d2", name: "Family", kind: "SHARED", members: [{ person: { id: "a" } }, { person: { id: "b" } }, { person: { id: "c" } }] },
+} as ItemDetails;
+
+function respond(item: ItemDetails, update?: (vars: Record<string, unknown>) => Promise<unknown>) {
+  api.gql.mockImplementation((doc: unknown, vars: Record<string, unknown>) => {
+    const text = String(doc);
+    if (text.includes("query Item")) return Promise.resolve({ item });
+    if (text.includes("mutation UpdateMetadata")) return update ? update(vars) : Promise.resolve({ updateMetadata: item });
+    if (text.includes("mutation RenameItem")) return Promise.resolve({ renameItem: { ...item, name: vars.name } });
+    return Promise.reject(new Error("unexpected"));
+  });
+}
+
+const onMove = vi.fn();
+const onPreview = vi.fn();
+const renderPanel = () =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <DetailsPanel itemId="f1" onClose={vi.fn()} onMove={onMove} onPreview={onPreview} />
+    </QueryClientProvider>,
+  );
+
+beforeEach(() => {
+  api.gql.mockReset();
+  onMove.mockReset();
+});
+afterEach(cleanup);
+
+const field = (label: string) => screen.getByText(label, { selector: "dt" }).nextElementSibling as HTMLElement;
+
+describe("DetailsPanel (R23)", () => {
+  it("shows every detail, marking AI suggestions and linking tags to search", async () => {
+    respond(ITEM);
+    renderPanel();
+    await screen.findByText("Wedding.mov");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Wedding.mov");
+    expect(field("Type").textContent).toBe("Video (MOV)");
+    expect(field("Size").textContent).toBe("3.0 MB");
+    expect(field("Location").textContent).toBe("Family / Videos");
+    expect(within(field("Location")).getByRole("link", { name: "Videos" }).getAttribute("href")).toBe("/drive/d2/folder/p1");
+    expect(field("Added by").textContent).toBe("Dad");
+    expect(field("Last edited by").textContent).toBe("Mom");
+    expect(field("From").textContent).toBe("Jun 1985");
+    expect(field("People").textContent).toBe("Mom, Dad");
+    expect(field("Place").textContent).toBe("—");
+    expect(field("Who can see it").textContent).toBe("Everyone in Family can see this (3 people).");
+    expect(field("Description").textContent).toContain("(suggested by AI)");
+    expect(screen.getByRole("link", { name: "wedding" }).getAttribute("href")).toBe("/search?q=wedding");
+    expect(screen.getByRole("link", { name: /family/ }).textContent).toContain("suggested by AI");
+  });
+
+  it("lets viewers preview and download, but not change anything", async () => {
+    respond({ ...ITEM, myRole: "VIEWER" } as ItemDetails);
+    renderPanel();
+    await screen.findByText("Wedding.mov");
+    expect(screen.queryByRole("button", { name: /Rename|Move to|Edit details/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(onPreview).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }));
+    expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
+  });
+
+  it("saves only the metadata that changed", async () => {
+    const update = vi.fn((vars: Record<string, unknown>) => {
+      const input = vars.input as { tags: string[]; date: string };
+      return Promise.resolve({ updateMetadata: { ...ITEM, date: input.date, tags: input.tags.map((name) => ({ name, source: "USER" })) } });
+    });
+    respond(ITEM, update);
+    renderPanel();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Edit details" }));
+    await user.type(screen.getByLabelText("Tags"), "beach{Enter}");
+    await user.clear(screen.getByLabelText("From"));
+    await user.type(screen.getByLabelText("From"), "1985-06-15");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(update).toHaveBeenCalledWith({ id: "f1", input: { tags: ["wedding", "family", "beach"], date: "1985-06-15" } });
+    expect(await screen.findByRole("button", { name: "Edit details" })).toBeTruthy();
+    expect(screen.getByText("Jun 15, 1985")).toBeTruthy();
+  });
+
+  it("shows the API's message when a save fails", async () => {
+    respond(ITEM, () => Promise.reject(new ApiError("Dates are a year, year and month, or full date.", "BAD_USER_INPUT")));
+    renderPanel();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Edit details" }));
+    await user.type(screen.getByLabelText("Place"), "Portland");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Dates are");
+  });
+
+  it("renames from the panel and hands Move to… to the folder", async () => {
+    respond(ITEM);
+    renderPanel();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Move to…" }));
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }));
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    await user.keyboard("Our wedding{Enter}");
+    expect(api.gql.mock.calls.find(([d]) => String(d).includes("RenameItem"))![1]).toEqual({ id: "f1", name: "Our wedding.mov" });
+    expect((await screen.findByRole("heading", { level: 2 })).textContent).toBe("Our wedding.mov");
+  });
+
+  it("says when the item is gone", async () => {
+    api.gql.mockRejectedValue(new ApiError("Not found", "NOT_FOUND"));
+    renderPanel();
+    expect(await screen.findByText("Not available")).toBeTruthy();
+  });
+});

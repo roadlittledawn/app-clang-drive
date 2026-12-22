@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ItemList, type ListItem } from "./item-list";
@@ -121,5 +121,104 @@ describe("ItemList sort headers", () => {
     expect(screen.getByRole("button", { name: "Sort by Name, ascending" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Sort by Modified" }));
     expect(onSort).toHaveBeenCalledWith("MODIFIED");
+  });
+});
+
+describe("ItemList actions", () => {
+  afterEach(cleanup);
+
+  const renderWith = (props: Partial<Parameters<typeof ItemList>[0]>) =>
+    render(
+      <ItemList
+        items={ITEMS}
+        layout="list"
+        sort={DEFAULT_SORT}
+        onSort={vi.fn()}
+        hrefFor={(i) => (i.kind === "FOLDER" ? `/drive/x/folder/${i.id}` : undefined)}
+        {...props}
+      />,
+    );
+
+  it("selects a file by click or Enter, and opens details with i or the details button", async () => {
+    const onSelect = vi.fn();
+    const onDetails = vi.fn();
+    renderWith({ onSelect, onDetails });
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText("Budget.pdf"));
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id: "d1" }));
+    screen.getByLabelText("Deed.pdf").focus();
+    await user.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ id: "d2" }));
+    screen.getByLabelText("Letters").focus();
+    await user.keyboard("i");
+    expect(onDetails).toHaveBeenLastCalledWith(expect.objectContaining({ id: "f1" }));
+    await user.click(screen.getByRole("button", { name: "Details for Will.pdf" }));
+    expect(onDetails).toHaveBeenLastCalledWith(expect.objectContaining({ id: "d3" }));
+    expect(screen.getByRole("button", { name: "Details for Will.pdf" }).tabIndex).toBe(-1);
+  });
+
+  it("previews a file with Space or a double-click", async () => {
+    const onOpen = vi.fn();
+    renderWith({ onOpen, onSelect: vi.fn() });
+    screen.getByLabelText("Deed.pdf").focus();
+    await userEvent.keyboard(" ");
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ id: "d2" }));
+    await userEvent.dblClick(screen.getByLabelText("Will.pdf"));
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ id: "d3" }));
+  });
+
+  it("starts renaming with F2 and shows the field in the row", async () => {
+    const onRename = vi.fn();
+    const { rerender } = renderWith({ onRename });
+    screen.getByLabelText("Photos").focus();
+    await userEvent.keyboard("{F2}");
+    expect(onRename).toHaveBeenCalledWith(expect.objectContaining({ id: "f2" }));
+    rerender(
+      <ItemList
+        items={ITEMS}
+        layout="list"
+        sort={DEFAULT_SORT}
+        onSort={vi.fn()}
+        hrefFor={() => undefined}
+        renamingId="f2"
+        renameField={(i) => <input aria-label={`Rename ${i.name}`} />}
+      />,
+    );
+    expect(screen.getByLabelText("Rename Photos")).toBeTruthy();
+    expect(screen.queryByLabelText("Photos")).toBeNull();
+  });
+
+  it("moves an item dropped on a folder, but not onto itself or a file", () => {
+    const onDropInto = vi.fn();
+    renderWith({ onDropInto });
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      setData: (t: string, v: string) => data.set(t, v),
+      getData: (t: string) => data.get(t) ?? "",
+      get types() {
+        return [...data.keys()];
+      },
+      effectAllowed: "",
+      dropEffect: "",
+    };
+    const budget = screen.getByLabelText("Budget.pdf");
+    const letters = screen.getByLabelText("Letters");
+    expect(budget.getAttribute("draggable")).toBe("true");
+    fireEvent.dragStart(budget, { dataTransfer });
+    fireEvent.dragOver(letters, { dataTransfer });
+    expect(letters.hasAttribute("data-drop-target")).toBe(true);
+    fireEvent.drop(letters, { dataTransfer });
+    expect(onDropInto).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }), "d1");
+
+    onDropInto.mockClear();
+    fireEvent.drop(screen.getByLabelText("Deed.pdf"), { dataTransfer });
+    fireEvent.dragStart(letters, { dataTransfer });
+    fireEvent.drop(letters, { dataTransfer });
+    expect(onDropInto).not.toHaveBeenCalled();
+  });
+
+  it("isn't draggable for viewers", () => {
+    renderWith({});
+    expect(screen.getByLabelText("Budget.pdf").getAttribute("draggable")).toBeNull();
   });
 });

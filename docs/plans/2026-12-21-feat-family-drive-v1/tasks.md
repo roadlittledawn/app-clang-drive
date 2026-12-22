@@ -105,7 +105,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 - [x] **14. feat(web): upload tray with drag-and-drop and retry**
   - Covers: R15, R17
-  - Change: file picker; drop target on the folder ("Drop into *X*"); tray with per-file progress; part retries (3×); retry for a failed file; 4 parts in parallel.
+  - Change: file picker; drop target on the folder ("Drop into _X_"); tray with per-file progress; part retries (3×); retry for a failed file; 4 parts in parallel.
   - Verify: unit tests for the part scheduler and retry. Manual: upload a 1 GB+ file and a batch of small files; cut the network mid-upload, then retry.
 
 - [x] **15. feat: folder upload that keeps its structure**
@@ -113,7 +113,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: api `relativePath` with idempotent folder creation; web walks dropped directories and `webkitdirectory`.
   - Verify: integration test of parallel uploads into the same new folder, with no duplicates. Manual: drop a nested folder from Finder.
 
-- [ ] **16. feat(api): Atlas Search index and ranked, access-filtered search**
+- [x] **16. feat(api): Atlas Search index and ranked, access-filtered search**
   - Covers: R35, R40, R41, R42, R44, R45, R46
   - Change:
     - index definition kept in the repo, with a script that applies it
@@ -124,22 +124,22 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - the **relevance fixture** (about 40 items, about 20 queries with expected top-3 results and must-not-appear items) against Atlas Local in CI
     - Manual: search the deployed app for a typo'd name
 
-- [ ] **17. feat(web): search UI with filter chips and catalog-style results**
+- [x] **17. feat(web): search UI with filter chips and catalog-style results**
   - Covers: R40, R43, R44
   - Change: `/` focuses search; results as you type (debounced); chips for type, owner, location and date; snippets with highlights; result opens its location.
   - Verify: component tests for chips ↔ mini-syntax. Manual: search by owner name and by folder name.
 
-- [ ] **18. feat(api): rename, move and metadata editing**
+- [x] **18. feat(api): rename, move and metadata editing**
   - Covers: R18, R19, N9
   - Change: `renameItem`, `moveItems` (within a drive; share-editors limited to their subtree; descendants' ancestors and pathText rewritten); `updateMetadata` (description, tags, people, place, date with `source: 'user'`).
   - Verify: integration tests for moving a folder (descendant paths updated), renaming a folder, a move cycle rejected, and permissions.
 
-- [ ] **19. feat(web): details panel with rename, move and metadata editing**
+- [x] **19. feat(web): details panel with rename, move and metadata editing**
   - Covers: R18, R19, R23
   - Change: side panel with every R23 field; inline rename (F2); "Move to…" dialog with keyboard support; drag to move; metadata editor.
   - Verify: component tests. Manual: rename, move and tag a file, then find it by the tag.
 
-- [ ] **20. feat: download and in-browser preview**
+- [x] **20. feat: download and in-browser preview**
   - Covers: R20, R22, N2
   - Change: api `downloadUrl` (15-minute TTL, content disposition; HTML/SVG always as attachment); web previews for images, PDF, video, audio and text/markdown, with download for other types.
   - Verify: unit tests for the disposition rules. Manual: preview each type on desktop and phone; check that the URL expires.
@@ -224,53 +224,70 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: alarms for DLQ depth, api 5xx rate, janitor errors and processor throttles, through SNS email; a $10/month budget alert; 30-day log retention.
   - Verify: `sam validate`. Manual: confirm the SNS subscription and trigger a test alarm.
 
-- [ ] **34. fix(web): accessibility and phone pass**
+- [ ] **34. style(web): typography: Monoton wordmark, then the heading and UI typefaces** 🧑
+  - Covers: N7, N8
+  - Change:
+    - the "Clang Drive" wordmark (rail, phone top bar, sign-in and no-access pages) set in [Monoton](https://fonts.google.com/specimen/Monoton); the wordmark keeps "Clang Drive" as its accessible name. add some pizzazz to it by giving each letter neon rainbow colors and have it shimmer
+    - Monoton is a single-weight display face, readable only large: wordmark only, never below about 24px, never for headings or running text
+    - the heading and UI typefaces you choose replace Newsreader and Hanken Grotesk in `--font-display` and `--font-sans`; re-check the type scale, line heights and the italic used in headings (the replacement may have no italic)
+    - fonts self-hosted with `next/font` (no request to Google at runtime), with fallback metrics so nothing jumps while they load
+  - Blocked on: your heading and UI font choices (the Monoton wordmark can go first on its own)
+  - Verify: tokens and contrast tests still pass. Manual: the wordmark and headings in light and dark, on desktop and phone.
+
+- [ ] **35. fix(web): polish pass**
+  - Covers: N7, N8
+  - Change: small UI and UX issues gathered while using the app, fixed together. Add to this list as they come up:
+    - create empty subfolders in a folder upload (today only folders that hold files are created)
+    - drag to move doesn't work in Firefox: dragging a row scrolls the page instead of picking it up (reported with task 19; works in Safari, so Firefox-specific; Move to… works). Reproduce in Firefox first, then check whether the drag starts at all (dragstart on the row's link or div) and whether the folder accepts it (dragover, data types)
+  - Verify: each item's own manual check.
+
+- [ ] **36. fix(web): accessibility and phone pass**
   - Covers: N7, N8
   - Change: fixes from a keyboard-only run through browse, upload, share and search; contrast audit of the token ramp; reduced motion; phone layout fixes.
   - Verify: automated axe checks on the main pages. Manual: a keyboard-only session and a phone session.
 
-- [ ] **35. docs: close out family-drive-v1 plan**
+- [ ] **37. docs: close out family-drive-v1 plan**
   - Change: move durable content into `README.md` (setup, env vars, deploy, MCP), `docs/architecture.md` (data model, access model, search ranking, processing), and `AGENTS.md` (conventions); offer ADRs for Lambda-in-this-repo and the search ranking; delete `docs/plans/2026-12-21-feat-family-drive-v1/`; open the PR into `develop`.
   - Verify: links resolve; the plan folder is gone.
 
 ## Coverage
 
-| Requirement | Tasks |
-|---|---|
-| R1 | 5 |
-| R2 | 4, 5 |
-| R3 | 21, 22 |
-| R4 | 7 |
-| R5–R8 | 8, 12 |
-| R9 | 24, 25, 26 |
-| R10, R11 | 8, 12 |
-| R12–R14 | 9, 11 |
-| R15 | 13, 14 |
-| R16 | 15 |
-| R17 | 13, 14 |
-| R18, R19 | 18, 19 |
-| R20 | 20 |
-| R21 | 30 |
-| R22 | 20 |
-| R23 | 19 |
-| R24, R25, R27 | 24, 25 |
-| R26 | 26 |
-| R28–R31 | 21, 22 |
-| R32–R34 | 23 |
-| R35 | 16, 21 |
-| R36, R37, R39 | 27 |
-| R38 | 10 |
-| R40, R44 | 16, 17 |
-| R41, R42, R45, R46 | 16 |
-| R43 | 17 |
-| R47, R51 | 28 |
-| R48–R50 | 29 |
-| R52–R54 | 31 |
-| N1 | 7, 21 |
-| N2 | 6, 20 |
-| N3 | 4, 23 |
-| N4 | 32 |
-| N5 | 6, 13 |
-| N6 | 29, 33 |
-| N7, N8 | 10, 34 |
-| N9 | 18 |
+| Requirement        | Tasks          |
+| ------------------ | -------------- |
+| R1                 | 5              |
+| R2                 | 4, 5           |
+| R3                 | 21, 22         |
+| R4                 | 7              |
+| R5–R8              | 8, 12          |
+| R9                 | 24, 25, 26     |
+| R10, R11           | 8, 12          |
+| R12–R14            | 9, 11          |
+| R15                | 13, 14         |
+| R16                | 15             |
+| R17                | 13, 14         |
+| R18, R19           | 18, 19         |
+| R20                | 20             |
+| R21                | 30             |
+| R22                | 20             |
+| R23                | 19             |
+| R24, R25, R27      | 24, 25         |
+| R26                | 26             |
+| R28–R31            | 21, 22         |
+| R32–R34            | 23             |
+| R35                | 16, 21         |
+| R36, R37, R39      | 27             |
+| R38                | 10             |
+| R40, R44           | 16, 17         |
+| R41, R42, R45, R46 | 16             |
+| R43                | 17             |
+| R47, R51           | 28             |
+| R48–R50            | 29             |
+| R52–R54            | 31             |
+| N1                 | 7, 21          |
+| N2                 | 6, 20          |
+| N3                 | 4, 23          |
+| N4                 | 32             |
+| N5                 | 6, 13          |
+| N6                 | 29, 33         |
+| N7, N8             | 10, 34, 35, 36 |
+| N9                 | 18             |

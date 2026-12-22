@@ -1,0 +1,55 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ItemDetailsFragment, MetadataInput } from "@/gql/graphql";
+import { gql } from "@/lib/api/graphql";
+import { ItemQuery, MoveItemsMutation, RenameItemMutation, UpdateMetadataMutation } from "@/lib/api/queries";
+
+export type ItemDetails = ItemDetailsFragment;
+
+export const itemKey = (id: string) => ["item", id] as const;
+
+/** One item's details (R23). */
+export function useItem(id: string | undefined) {
+  return useQuery({
+    queryKey: itemKey(id ?? ""),
+    queryFn: () => gql(ItemQuery, { id: id! }).then((d) => d.item as ItemDetails),
+    enabled: !!id,
+  });
+}
+
+/** After a change: store the item's new details and refresh listings and search, which show it. */
+function useItemsChanged() {
+  const client = useQueryClient();
+  return (changed: ItemDetails[]) => {
+    for (const item of changed) client.setQueryData(itemKey(item.id), item);
+    const drives = new Set(changed.map((i) => i.driveId));
+    for (const d of drives) void client.invalidateQueries({ queryKey: ["folder", d] });
+    void client.invalidateQueries({ queryKey: ["search"] });
+  };
+}
+
+export function useRenameItem() {
+  const changed = useItemsChanged();
+  return useMutation({
+    mutationFn: (v: { id: string; name: string }) => gql(RenameItemMutation, v).then((d) => d.renameItem as ItemDetails),
+    onSuccess: (item) => changed([item]),
+  });
+}
+
+export function useMoveItems() {
+  const changed = useItemsChanged();
+  return useMutation({
+    mutationFn: (v: { ids: string[]; driveId: string; parentId: string | null }) =>
+      gql(MoveItemsMutation, v).then((d) => d.moveItems as ItemDetails[]),
+    onSuccess: changed,
+  });
+}
+
+export function useUpdateMetadata() {
+  const changed = useItemsChanged();
+  return useMutation({
+    mutationFn: (v: { id: string; input: MetadataInput }) => gql(UpdateMetadataMutation, v).then((d) => d.updateMetadata as ItemDetails),
+    onSuccess: (item) => changed([item]),
+  });
+}

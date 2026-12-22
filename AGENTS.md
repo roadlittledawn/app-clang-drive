@@ -44,3 +44,12 @@ The API's upload tests run against the [AWS Emulator](https://github.com/aws/aws
 
 The tests use only a loopback endpoint, so they can't reach real AWS.
 
+## Search tests
+
+Search runs on Atlas Search, so its tests (including the relevance fixture in `api/src/search/relevance.fixture.ts`) need [MongoDB Atlas Local](https://hub.docker.com/r/mongodb/mongodb-atlas-local). They skip when it isn't running; CI always runs them.
+
+1. `docker run -d --name atlas-local -p 127.0.0.1:27018:27017 mongodb/mongodb-atlas-local:8`
+2. `ATLAS_LOCAL_URI="mongodb://127.0.0.1:27018/?directConnection=true" npm test -w api`
+
+The search index is defined in `api/src/search/index-definition.ts`. After changing it, apply it to production with `AWS_PROFILE=admin npm run search-index -w api`. A change to the query's boosts shows up in the query builder's snapshot: check it against the relevance fixture before accepting it.
+

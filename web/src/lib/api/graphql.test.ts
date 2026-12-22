@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { gql, NoAccessError, type GqlDeps } from "./graphql";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { browserDeps, gql, NoAccessError, type GqlDeps } from "./graphql";
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
@@ -43,5 +43,21 @@ describe("gql", () => {
 
   it("throws the first GraphQL error", async () => {
     await expect(gql("{ ok }", undefined, deps([json(200, { errors: [{ message: "nope" }] })]))).rejects.toThrow("nope");
+  });
+});
+
+describe("browserDeps", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it("calls the global fetch unbound, as browsers require", async () => {
+    // Browsers throw when fetch runs with `this` set to anything but the window.
+    globalThis.fetch = function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Can only call Window.fetch on instances of Window");
+      return Promise.resolve(new Response(JSON.stringify({ data: { ok: true } }), { status: 200 }));
+    } as typeof fetch;
+    await expect(gql("{ ok }", undefined, browserDeps())).resolves.toEqual({ ok: true });
   });
 });

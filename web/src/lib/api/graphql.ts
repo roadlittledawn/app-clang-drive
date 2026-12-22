@@ -20,7 +20,15 @@ export interface GqlDeps {
   onSignedOut: () => void;
 }
 
-const browserDeps = (): GqlDeps => ({ fetch, refresh: () => refreshSession(), onSignedOut: () => redirectToLogin() });
+/**
+ * Real browser dependencies. `fetch` is wrapped because calling it as a method of another object
+ * (`deps.fetch(...)`) makes browsers throw ("Can only call Window.fetch on instances of Window").
+ */
+export const browserDeps = (): GqlDeps => ({
+  fetch: (input, init) => globalThis.fetch(input, init),
+  refresh: () => refreshSession(),
+  onSignedOut: () => redirectToLogin(),
+});
 
 /**
  * Calls the Clang Drive GraphQL API from the browser. `credentials: "include"` sends the clang-auth

@@ -29,3 +29,7 @@ Run from the repo root:
 - Tests: Vitest, next to the code (`*.test.ts`) or in `__tests__/`.
 - The API owns all validation and authorization. The web app and the MCP server are both clients of it.
 - Active plan: `docs/plans/` (deleted when the work ships).
+
+## GraphQL types
+
+The API's schema is exported to `api/schema.graphql` (`npm run schema -w api`; a test fails when it's stale). The web app's types are generated from it into `web/src/gql/` (`npm run codegen -w web`; CI fails when they're stale). Write web queries with ``graphql(`...`)`` from `@/gql` and pass them to `gql()`.

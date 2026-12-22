@@ -77,7 +77,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: the `items` collection and indexes; `createFolder` (name conflicts, ancestors, pathText); the `folder` query with sort and cursor.
   - Verify: integration tests for nesting, conflicts, sort orders, pagination and access denied.
 
-- [ ] **10. feat(web): design tokens and app shell**
+- [x] **10. feat(web): design tokens and app shell**
   - Covers: R38, N7, N8
   - Change:
     - OKLCH tokens (light/dark), type pair, spacing scale (frontend-design skill)

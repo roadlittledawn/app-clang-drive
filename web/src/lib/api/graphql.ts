@@ -1,3 +1,4 @@
+import type { TypedDocumentString } from "@/gql/graphql";
 import { redirectToLogin, refreshSession } from "../auth/client";
 import { apiUrl } from "../config";
 
@@ -35,13 +36,17 @@ export const browserDeps = (): GqlDeps => ({
  * `ca_access` cookie to api.drive.clintonlangosch.com. On 401 it refreshes the session and retries
  * once; with no session it sends the user to sign in.
  */
-export async function gql<T>(query: string, variables?: Record<string, unknown>, deps: GqlDeps = browserDeps()): Promise<T> {
+export async function gql<T, V = Record<string, unknown>>(
+  query: TypedDocumentString<T, V> | string,
+  variables?: V,
+  deps: GqlDeps = browserDeps(),
+): Promise<T> {
   const send = () =>
     deps.fetch(`${apiUrl()}/graphql`, {
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ query, variables }),
+      body: JSON.stringify({ query: query.toString(), variables }),
     });
 
   let res = await send();

@@ -129,7 +129,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: `/` focuses search; results as you type (debounced); chips for type, owner, location and date; snippets with highlights; result opens its location.
   - Verify: component tests for chips ↔ mini-syntax. Manual: search by owner name and by folder name.
 
-- [ ] **18. feat(api): rename, move and metadata editing**
+- [x] **18. feat(api): rename, move and metadata editing**
   - Covers: R18, R19, N9
   - Change: `renameItem`, `moveItems` (within a drive; share-editors limited to their subtree; descendants' ancestors and pathText rewritten); `updateMetadata` (description, tags, people, place, date with `source: 'user'`).
   - Verify: integration tests for moving a folder (descendant paths updated), renaming a folder, a move cycle rejected, and permissions.

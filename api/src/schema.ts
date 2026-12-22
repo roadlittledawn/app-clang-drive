@@ -5,6 +5,7 @@ import { driveResolvers, driveSchema } from "./drives/resolvers.js";
 import { repos, type Repos } from "./graphql/context.js";
 import { fileResolvers, fileSchema } from "./files/resolvers.js";
 import type { FileStore } from "./files/store.js";
+import { organizeResolvers, organizeSchema } from "./items/organize.js";
 import { itemResolvers, itemSchema } from "./items/resolvers.js";
 import { searchResolvers, searchSchema } from "./search/resolvers.js";
 import { gqlError } from "./graphql/errors.js";
@@ -34,7 +35,7 @@ const baseSchema = /* GraphQL */ `
   }
 `;
 
-export const schema = [baseSchema, driveSchema, itemSchema, fileSchema, searchSchema].join("\n");
+export const schema = [baseSchema, driveSchema, itemSchema, organizeSchema, fileSchema, searchSchema].join("\n");
 
 export type { Repos };
 
@@ -86,10 +87,11 @@ export const resolvers = {
   Mutation: {
     ...driveResolvers.Mutation,
     ...itemResolvers.Mutation,
+    ...organizeResolvers.Mutation,
     ...fileResolvers.Mutation,
   },
   Drive: driveResolvers.Drive,
-  Item: itemResolvers.Item,
+  Item: { ...itemResolvers.Item, ...organizeResolvers.Item },
   FolderPage: itemResolvers.FolderPage,
   AppliedSearch: searchResolvers.AppliedSearch,
 };

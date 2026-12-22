@@ -37,8 +37,13 @@ export interface ItemDoc {
   uploadStatus?: "uploading" | "ready";
   /** In-flight multipart uploads only. */
   upload?: { uploadId: string; partSize: number };
-  // Metadata (files and folders).
-  tags: { name: string; source: "user" | "ai" }[];
+  // Metadata (files and folders). Fields match childhood-archive's catalog (N9).
+  tags: { name: string; source: MetadataSource }[];
+  description?: { value: string; source: MetadataSource };
+  people?: string[];
+  place?: string;
+  /** When it's from, as YYYY, YYYY-MM or YYYY-MM-DD (not when it was uploaded). */
+  date?: string;
   // Trash.
   trashed: boolean;
   trashedAt?: Date;
@@ -46,7 +51,28 @@ export interface ItemDoc {
   trashRootId?: ObjectId;
 }
 
+export type MetadataSource = "user" | "ai";
+
+/** A user's edit: fields given are set (null or empty clears them); fields left out don't change. */
+export interface MetadataChange {
+  description?: string | null;
+  tags?: string[];
+  people?: string[];
+  place?: string | null;
+  date?: string | null;
+}
+
 export const MAX_DEPTH = 100;
+
+/** pathText from the (already updated) ancestors, inside an update pipeline. */
+const PATH_TEXT = {
+  $reduce: {
+    input: "$ancestors.name",
+    initialValue: "",
+    in: { $cond: [{ $eq: ["$$value", ""] }, "$$this", { $concat: ["$$value", " / ", "$$this"] }] },
+  },
+};
+const pathTextOf = (ancestors: FolderRef[]) => ancestors.map((a) => a.name).join(" / ");
 
 export class NameTakenError extends Error {}
 
@@ -130,6 +156,127 @@ export class ItemsRepository {
       throw err;
     }
     return doc;
+  }
+
+  /**
+   * Renames an item. A folder's new name is written into its descendants' paths too. Files get their
+   * extension and category from the new name. Throws NameTakenError on a clash in the folder.
+   */
+  async rename(item: ItemDoc, name: string, userId: string, fileFields: Partial<Pick<ItemDoc, "ext" | "category">> = {}): Promise<ItemDoc> {
+    const items = await this.collection();
+    let updated: ItemDoc | null;
+    try {
+      updated = await items.findOneAndUpdate(
+        { _id: item._id },
+        { $set: { name, modifiedAt: this.now(), lastEditorId: userId, ...fileFields } },
+        { returnDocument: "after" },
+      );
+    } catch (err) {
+      if (err instanceof MongoServerError && err.code === 11000) throw new NameTakenError(name);
+      throw err;
+    }
+    if (item.kind === "folder") {
+      await items.updateMany({ "ancestors._id": item._id }, [
+        {
+          $set: {
+            ancestors: {
+              $map: {
+                input: "$ancestors",
+                as: "a",
+                // $literal: a name starting with "$" must stay a name, not a field path.
+                in: { $cond: [{ $eq: ["$$a._id", item._id] }, { _id: "$$a._id", name: { $literal: name } }, "$$a"] },
+              },
+            },
+          },
+        },
+        { $set: { pathText: PATH_TEXT } },
+      ]);
+    }
+    return updated ?? item;
+  }
+
+  /**
+   * Moves an item under `parent` (null = the drive's root) in the same drive. Its descendants' paths
+   * get the new prefix. The item moves first, so a name clash (NameTakenError) changes nothing.
+   */
+  async move(item: ItemDoc, parent: ItemDoc | null, userId: string): Promise<ItemDoc> {
+    const items = await this.collection();
+    const ancestors: FolderRef[] = parent ? [...parent.ancestors, { _id: parent._id, name: parent.name }] : [];
+    let updated: ItemDoc | null;
+    try {
+      updated = await items.findOneAndUpdate(
+        { _id: item._id },
+        { $set: { parentId: parent?._id ?? null, ancestors, pathText: pathTextOf(ancestors), modifiedAt: this.now(), lastEditorId: userId } },
+        { returnDocument: "after" },
+      );
+    } catch (err) {
+      if (err instanceof MongoServerError && err.code === 11000) throw new NameTakenError(item.name);
+      throw err;
+    }
+    if (item.kind === "folder") {
+      // Each descendant's path is [..., item, ...below]: replace everything up to the item.
+      const prefix = [...ancestors, { _id: item._id, name: item.name }];
+      await items.updateMany({ "ancestors._id": item._id }, [
+        {
+          $set: {
+            ancestors: {
+              $concatArrays: [
+                { $literal: prefix },
+                { $slice: ["$ancestors", { $add: [{ $indexOfArray: ["$ancestors._id", item._id] }, 1] }, MAX_DEPTH + 1] },
+              ],
+            },
+          },
+        },
+        { $set: { pathText: PATH_TEXT } },
+      ]);
+    }
+    return updated ?? item;
+  }
+
+  /** Of these names, the ones already used in the folder (ignoring case, like the unique index). */
+  async namesTaken(driveId: ObjectId, parentId: ObjectId | null, names: string[], except: ObjectId[] = []): Promise<string[]> {
+    if (!names.length) return [];
+    const found = await (await this.collection())
+      .find({ driveId, parentId, trashed: false, name: { $in: names }, _id: { $nin: except } }, { projection: { name: 1 } })
+      .collation(NAME_COLLATION)
+      .toArray();
+    return found.map((d) => d.name);
+  }
+
+  /** How many levels sit below a folder (0 when it's empty or holds only files at its top). */
+  async depthBelow(folder: ItemDoc): Promise<number> {
+    const [deepest] = await (await this.collection())
+      .aggregate<{ depth: number }>([
+        { $match: { "ancestors._id": folder._id } },
+        { $project: { depth: { $size: "$ancestors" } } },
+        { $sort: { depth: -1 } },
+        { $limit: 1 },
+      ])
+      .toArray();
+    return deepest ? deepest.depth - folder.ancestors.length : 0;
+  }
+
+  /** Applies a user's metadata edit; what they set is marked source "user", so AI never overwrites it (R50). */
+  async updateMetadata(item: ItemDoc, change: MetadataChange, userId: string): Promise<ItemDoc> {
+    const $set: Record<string, unknown> = { modifiedAt: this.now(), lastEditorId: userId };
+    const $unset: Record<string, ""> = {};
+    const setOrClear = (field: string, value: unknown, empty: boolean) => {
+      if (empty) $unset[field] = "";
+      else $set[field] = value;
+    };
+    if (change.description !== undefined) {
+      setOrClear("description", { value: change.description, source: "user" }, !change.description);
+    }
+    if (change.tags !== undefined) $set.tags = change.tags.map((name) => ({ name, source: "user" as const }));
+    if (change.people !== undefined) setOrClear("people", change.people, change.people.length === 0);
+    if (change.place !== undefined) setOrClear("place", change.place, !change.place);
+    if (change.date !== undefined) setOrClear("date", change.date, !change.date);
+    const updated = await (await this.collection()).findOneAndUpdate(
+      { _id: item._id },
+      Object.keys($unset).length ? { $set, $unset } : { $set },
+      { returnDocument: "after" },
+    );
+    return updated ?? item;
   }
 
   /** Runs an Atlas Search pipeline over items (search/query.ts builds it). */

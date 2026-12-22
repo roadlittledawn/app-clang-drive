@@ -35,6 +35,11 @@ input BeginUploadInput {
 
 scalar DateTime
 
+type Description {
+  source: MetadataSource!
+  value: String!
+}
+
 type Drive {
   """Bytes of all files in the drive, trash included."""
   bytesUsed: Float!
@@ -101,10 +106,19 @@ type HighlightPart {
 type Item {
   category: String
   createdAt: DateTime!
+
+  """
+  When it's from (YYYY, YYYY-MM or YYYY-MM-DD), as opposed to when it was uploaded.
+  """
+  date: String
+  description: Description
   driveId: ID!
   ext: String
   id: ID!
   kind: ItemKind!
+
+  """Who last renamed, moved, edited or uploaded it."""
+  lastEditor: Person!
   mimeType: String
   modifiedAt: DateTime!
   name: String!
@@ -114,9 +128,12 @@ type Item {
 
   """Folders from the drive's root down to the parent, for breadcrumbs."""
   path: [FolderRef!]!
+  people: [String!]!
+  place: String
 
   """Files only."""
   size: Float
+  tags: [Tag!]!
 
   """Who created or uploaded it."""
   uploaderId: ID!
@@ -126,6 +143,24 @@ type Item {
 enum ItemKind {
   FILE
   FOLDER
+}
+
+"""Null or an empty list clears a field."""
+input MetadataInput {
+  """When it's from: YYYY, YYYY-MM or YYYY-MM-DD."""
+  date: String
+  description: String
+  people: [String!]
+  place: String
+  tags: [String!]
+}
+
+"""
+Who set a piece of metadata: a person, or the AI processor (which never overwrites a person).
+"""
+enum MetadataSource {
+  AI
+  USER
 }
 
 type Mutation {
@@ -155,8 +190,20 @@ type Mutation {
   """Creates a shared drive; you become its first manager."""
   createSharedDrive(name: String!): Drive!
 
+  """
+  Moves items into a folder (parentId) or the root of driveId (editors, on the items and the
+  destination). Moves stay within a drive for now. Nothing moves if any name is already taken
+  there (CONFLICT, NAME_TAKEN) or a folder would go inside itself (MOVE_CYCLE).
+  """
+  moveItems(driveId: ID!, ids: [ID!]!, parentId: ID): [Item!]!
+
   """Renames a shared drive (managers)."""
   renameDrive(id: ID!, name: String!): Drive!
+
+  """
+  Renames a file or folder (editors). A file's type follows its new extension.
+  """
+  renameItem(id: ID!, name: String!): Item!
 
   """
   Adds, changes or removes (role: null) a member of a shared drive. An email for someone who hasn't
@@ -170,6 +217,11 @@ type Mutation {
   Presigned URLs for parts of a multipart upload (at most 100 per call). Each expires in 15 minutes.
   """
   signParts(itemId: ID!, partNumbers: [Int!]!): [PartUrl!]!
+
+  """
+  Edits a file or folder's description, tags, people, place and date (editors). Fields left out don't change.
+  """
+  updateMetadata(id: ID!, input: MetadataInput!): Item!
 }
 
 input PartInput {
@@ -305,6 +357,11 @@ enum SortField {
 input SortInput {
   direction: SortDirection! = ASC
   field: SortField! = NAME
+}
+
+type Tag {
+  name: String!
+  source: MetadataSource!
 }
 
 enum UploadMethod {

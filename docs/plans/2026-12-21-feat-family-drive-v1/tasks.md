@@ -6,6 +6,8 @@ Each task is one commit and leaves `npm run typecheck`, `npm run lint`, `npm tes
 
 Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of each milestone (A–F).
 
+**Temporary:** the Netlify site `clang-drive` uses `feat/family-drive-v1` as its production branch while `main` is empty. When the milestone A PR reaches `main`, set it back to `main` (Site configuration → Build & deploy → Branches).
+
 ## Milestone A: Skeleton and auth
 
 - [x] **1. chore(repo): scaffold workspaces, tooling and CI**

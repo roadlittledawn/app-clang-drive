@@ -68,6 +68,11 @@ export class LinksRepository {
   }
 
   /** Stops a link working. False when it was already revoked. */
+  /** Removes everything for a drive that's being purged. */
+  async deleteForDrive(driveId: ObjectId): Promise<void> {
+    await (await this.collection()).deleteMany({ driveId });
+  }
+
   /** Removes every link to these items (they're being deleted for good). */
   async deleteForItems(itemIds: ObjectId[]): Promise<void> {
     if (itemIds.length) await (await this.collection()).deleteMany({ itemId: { $in: itemIds } });

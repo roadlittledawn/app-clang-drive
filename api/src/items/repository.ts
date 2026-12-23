@@ -120,9 +120,13 @@ export class ItemsRepository {
       },
       // Subtree operations: moves, renames, trash, shares that cover descendants.
       { key: { "ancestors._id": 1 }, name: "ancestors" },
-      // Recent (R36) and the janitor (trash older than 30 days).
+      // Recent (R36).
       { key: { driveId: 1, trashed: 1, modifiedAt: -1 }, name: "recent" },
-      { key: { trashed: 1, trashedAt: 1 }, name: "trash_age" },
+      // The janitor: Trash entries older than 30 days (R26), and uploads that never finished.
+      { key: { trashedAt: 1 }, name: "trash_expiry", partialFilterExpression: { trashRoot: true } },
+      { key: { createdAt: 1 }, name: "stale_uploads", partialFilterExpression: { uploadStatus: "uploading" } },
+      // Purging a deleted drive, and recomputing each drive's bytesUsed.
+      { key: { driveId: 1, kind: 1, uploadStatus: 1 }, name: "drive_files" },
       // The Trash view (R24): what each drive's users trashed, newest first.
       {
         key: { driveId: 1, trashedAt: -1, _id: -1 },
@@ -371,6 +375,45 @@ export class ItemsRepository {
     const below = await items.find({ "ancestors._id": rootId }).limit(limit).toArray();
     if (below.length) return below;
     return items.find({ _id: rootId }).toArray();
+  }
+
+  /** Trash entries trashed before `before`, oldest first, after a previous page's last entry (R26). */
+  async trashEntriesBefore(before: Date, limit: number, after?: ItemDoc): Promise<ItemDoc[]> {
+    const filter: Filter<ItemDoc> = { trashRoot: true, trashedAt: { $lt: before } };
+    if (after?.trashedAt) {
+      filter.$or = [{ trashedAt: { $gt: after.trashedAt, $lt: before } }, { trashedAt: after.trashedAt, _id: { $gt: after._id } }];
+    }
+    return (await this.collection()).find(filter).sort({ trashedAt: 1, _id: 1 }).limit(limit).toArray();
+  }
+
+  /** How many items purging this entry would delete (itself and everything below it). */
+  async subtreeSize(rootId: ObjectId): Promise<number> {
+    return (await this.collection()).countDocuments({ $or: [{ _id: rootId }, { "ancestors._id": rootId }] });
+  }
+
+  /** Up to `limit` items of a drive, for purging a deleted drive. */
+  async driveBatch(driveId: ObjectId, limit: number): Promise<ItemDoc[]> {
+    return (await this.collection()).find({ driveId }).limit(limit).toArray();
+  }
+
+  async countInDrive(driveId: ObjectId): Promise<number> {
+    return (await this.collection()).countDocuments({ driveId });
+  }
+
+  /** Uploads started before `before` that never finished. */
+  async staleUploads(before: Date, limit: number): Promise<ItemDoc[]> {
+    return (await this.collection()).find({ uploadStatus: "uploading", createdAt: { $lt: before } }).limit(limit).toArray();
+  }
+
+  /** Stored bytes of finished files per drive, trash included: what bytesUsed should be. */
+  async bytesByDrive(): Promise<Map<string, number>> {
+    const rows = await (await this.collection())
+      .aggregate<{ _id: ObjectId; bytes: number }>([
+        { $match: { kind: "file", uploadStatus: "ready" } },
+        { $group: { _id: "$driveId", bytes: { $sum: { $ifNull: ["$size", 0] } } } },
+      ])
+      .toArray();
+    return new Map(rows.map((r) => [r._id.toHexString(), r.bytes]));
   }
 
   async deleteByIds(ids: ObjectId[]): Promise<void> {

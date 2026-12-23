@@ -171,7 +171,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: Trash page per drive, restore, delete forever (owner/manager), "Drive: X" entries, days-remaining labels.
   - Verify: component tests. Manual: trash and restore a folder.
 
-- [ ] **26. feat(infra): janitor Lambda on a daily schedule**
+- [x] **26. feat(infra): janitor Lambda on a daily schedule**
   - Covers: R26
   - Change: janitor Lambda and EventBridge schedule: purge trash older than 30 days and deleted drives, remove `uploading` items older than 24 h, reconcile `bytesUsed` weekly; its own IAM role.
   - Verify: integration tests of the janitor against seeded dates. Manual: invoke it once on prod and check the logged counts.

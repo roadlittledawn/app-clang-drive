@@ -153,6 +153,25 @@ export class DrivesRepository {
     return res.matchedCount === 1;
   }
 
+  /** Shared drives deleted before `before`, oldest first (the janitor purges them, R9). */
+  async deletedBefore(before: Date): Promise<DriveDoc[]> {
+    return (await this.collection()).find({ kind: "shared", deletedAt: { $lt: before } }).sort({ deletedAt: 1 }).toArray();
+  }
+
+  /** Every drive's id and recorded bytesUsed, for the weekly reconcile. */
+  async allBytesUsed(): Promise<{ _id: ObjectId; bytesUsed: number }[]> {
+    return (await this.collection()).find({}, { projection: { bytesUsed: 1 } }).toArray();
+  }
+
+  async setBytes(id: ObjectId, bytes: number): Promise<void> {
+    await (await this.collection()).updateOne({ _id: id }, { $set: { bytesUsed: bytes } });
+  }
+
+  /** Removes a deleted drive's document, once everything in it is gone. */
+  async deletePurged(id: ObjectId): Promise<void> {
+    await (await this.collection()).deleteOne({ _id: id, deletedAt: { $exists: true } });
+  }
+
   /** Deleted shared drives the user manages, most recently deleted first (their Trash entries). */
   async listDeletedManagedBy(userId: string): Promise<DriveDoc[]> {
     return (await this.collection())

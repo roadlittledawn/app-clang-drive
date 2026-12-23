@@ -4,7 +4,7 @@ AWS SAM templates for Clang Drive. Everything runs in **us-west-2**.
 
 | File | What |
 |---|---|
-| `template.yaml` | The `clang-drive` stack: the api Lambda (arm64, Node 24) behind an HTTP API at `api.drive.clintonlangosch.com`, and its ACM certificate. Later tasks add the S3 bucket, processor, janitor and alarms. |
+| `template.yaml` | The `clang-drive` stack: the api Lambda (arm64, Node 24) behind an HTTP API at `api.drive.clintonlangosch.com` with its ACM certificate, the files bucket, and the daily janitor Lambda. Later tasks add the processor and alarms. |
 | `github-deploy.yaml` | One-time `clang-drive-github-deploy` stack: the OIDC role GitHub Actions assumes, and the CloudFormation execution role that changes the stack. |
 
 ## One-time setup
@@ -75,3 +75,17 @@ Intelligent-Tiering for `drives/`, CORS for the web origin only.
 ## Rollback
 
 Revert the bad commit on `main` and let the workflow redeploy. For a faster fix, point the `live` alias of `clang-drive-api` at the previous version.
+
+## Janitor
+
+`clang-drive-janitor` runs daily at 11:00 UTC (EventBridge Scheduler `clang-drive-janitor-daily`). It purges trash older than 30 days and shared drives deleted more than 30 days ago, removes uploads unfinished after 24 hours, and on Sundays recomputes each drive's `bytesUsed`. It logs one `janitor finished` line with the counts, and fails the invocation when any piece failed (the next run retries it).
+
+Invoke it by hand with a dry run first, which only counts:
+
+```sh
+aws lambda invoke --region us-west-2 --profile admin --function-name clang-drive-janitor \
+  --cli-binary-format raw-in-base64-out --payload '{"dryRun":true,"reconcile":true}' /dev/stdout
+```
+
+Leave out `dryRun` to do the work; `reconcile` forces the bytesUsed recompute on any day.
+

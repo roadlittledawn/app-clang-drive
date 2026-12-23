@@ -56,6 +56,11 @@ export class SharesRepository {
     return docs.map((d) => d.itemId);
   }
 
+  /** Removes everything for a drive that's being purged. */
+  async deleteForDrive(driveId: ObjectId): Promise<void> {
+    await (await this.collection()).deleteMany({ driveId });
+  }
+
   /** Removes every share on these items (they're being deleted for good). */
   async deleteForItems(itemIds: ObjectId[]): Promise<void> {
     if (itemIds.length) await (await this.collection()).deleteMany({ itemId: { $in: itemIds } });

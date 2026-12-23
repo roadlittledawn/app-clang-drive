@@ -33,20 +33,46 @@ export async function purgeItem(deps: PurgeDeps, rootId: ObjectId): Promise<numb
   for (;;) {
     const batch = await deps.items.purgeBatch(rootId, PURGE_BATCH);
     if (!batch.length) return purged;
-
-    const stored = batch.filter((i) => i.kind === "file" && i.s3Key);
-    if (stored.length) {
-      if (!deps.files) throw new Error("file storage not configured");
-      for (const f of stored) if (f.upload) await deps.files.abortMultipart(f.s3Key!, f.upload.uploadId);
-      await deps.files.deleteMany(stored.map((f) => f.s3Key!));
-    }
-    const ids = batch.map((i) => i._id);
-    await deps.shares.deleteForItems(ids);
-    await deps.links.deleteForItems(ids);
-    await deps.items.deleteByIds(ids);
-    for (const [driveId, bytes] of readyBytesByDrive(batch)) await deps.drives.addBytes(driveId, -bytes);
+    await deleteBatch(deps, batch);
     purged += batch.length;
   }
+}
+
+/**
+ * Deletes a deleted shared drive for good (R9): everything in it, in the same batches and order,
+ * then its shares and links, then the drive itself. Returns how many items were deleted.
+ */
+export async function purgeDrive(deps: PurgeDeps, driveId: ObjectId): Promise<number> {
+  let purged = 0;
+  for (;;) {
+    const batch = await deps.items.driveBatch(driveId, PURGE_BATCH);
+    if (!batch.length) break;
+    await deleteBatch(deps, batch);
+    purged += batch.length;
+  }
+  await deps.shares.deleteForDrive(driveId);
+  await deps.links.deleteForDrive(driveId);
+  await deps.drives.deletePurged(driveId);
+  return purged;
+}
+
+/**
+ * Deletes up to 1000 items: stored bytes (and any unfinished multipart upload) first, then shares
+ * and links, then the documents, then the drives' byte counts. If it fails partway, the documents
+ * are still there to try again.
+ */
+export async function deleteBatch(deps: PurgeDeps, batch: ItemDoc[]): Promise<void> {
+  const stored = batch.filter((i) => i.kind === "file" && i.s3Key);
+  if (stored.length) {
+    if (!deps.files) throw new Error("file storage not configured");
+    for (const f of stored) if (f.upload) await deps.files.abortMultipart(f.s3Key!, f.upload.uploadId);
+    await deps.files.deleteMany(stored.map((f) => f.s3Key!));
+  }
+  const ids = batch.map((i) => i._id);
+  await deps.shares.deleteForItems(ids);
+  await deps.links.deleteForItems(ids);
+  await deps.items.deleteByIds(ids);
+  for (const [driveId, bytes] of readyBytesByDrive(batch)) await deps.drives.addBytes(driveId, -bytes);
 }
 
 /** Bytes counted in drives.bytesUsed (finished uploads only), per drive. */

@@ -362,7 +362,7 @@ function ContentsPrivacy({ item, editable }: { item: ItemDetails; editable: bool
           onClick={() => set.mutate({ id: item.id, skip: !item.skipContents })}
           className={`relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 ${on ? "border-accent bg-accent" : "border-rule-strong bg-paper-sunken"}`}
         >
-          <span aria-hidden className={`block size-4.5 rounded-full bg-paper shadow-sm transition-transform motion-reduce:transition-none ${on ? "translate-x-[1.125rem]" : "translate-x-0.5"}`} />
+          <span aria-hidden className={`block size-4.5 rounded-full shadow-sm transition-transform motion-reduce:transition-none ${on ? "translate-x-[1.125rem] bg-on-accent" : "translate-x-0.5 bg-ink-muted"}`} />
         </button>
       </div>
     </section>

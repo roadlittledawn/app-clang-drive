@@ -13,7 +13,7 @@
   --color-paper-raised: light-dark(oklch(95.2% 0.01 80), oklch(21% 0.01 70));
   --color-paper-sunken: light-dark(oklch(92.4% 0.012 80), oklch(25.5% 0.011 70));
   --color-rule: light-dark(oklch(88% 0.012 78), oklch(31% 0.011 70));
-  --color-rule-strong: light-dark(oklch(62% 0.014 75), oklch(52% 0.012 75));
+  --color-rule-strong: light-dark(oklch(59% 0.014 75), oklch(55% 0.012 75));
 
   /* Ink: text. */
   --color-ink: light-dark(oklch(23.5% 0.016 65), oklch(92.5% 0.012 82));

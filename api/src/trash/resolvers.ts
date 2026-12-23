@@ -1,3 +1,4 @@
+import { syncPrivacy } from "../items/privacy.js";
 import type { MercuriusContext } from "mercurius";
 import { ObjectId } from "mongodb";
 import { roleOn } from "../access/resolve.js";
@@ -167,7 +168,11 @@ export const trashResolvers = {
       let restored = 0;
       for (const { item } of loaded) {
         try {
-          if (await repos(ctx).items.restore(item, await restoreTarget(ctx, item))) restored++;
+          if (await repos(ctx).items.restore(item, await restoreTarget(ctx, item))) {
+            restored++;
+            // It may come back somewhere else (R56).
+            await syncPrivacy(ctx, [item._id]);
+          }
         } catch (err) {
           if (err instanceof NameTakenError) throw gqlError("CONFLICT", `Too many things named "${item.name}" there.`, { reason: "NAME_TAKEN" });
           throw err;

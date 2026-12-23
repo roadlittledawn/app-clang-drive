@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { ObjectId } from "mongodb";
 import type { DrivesRepository } from "../drives/repository.js";
+import { BadZipCursorError, zipManifestPage } from "../files/zip.js";
 import { deliveryFor } from "../files/disposition.js";
 import { URL_TTL_SECONDS, type FileStore } from "../files/store.js";
 import type { ItemDoc, ItemsRepository } from "../items/repository.js";
@@ -125,6 +126,23 @@ export function registerPublicRoutes(app: FastifyInstance, deps: PublicDeps): vo
       const from = folder.ancestors.findIndex((a) => a._id.equals(root._id));
       const path = from < 0 ? [] : folder.ancestors.slice(from).map((a) => ({ id: a._id.toHexString(), name: a.name }));
       return { folder: publicItem(folder), path, items: page.items.map(publicItem), nextCursor: page.next ? encodeCursor(page.next) : null };
+    }),
+  );
+
+  app.get("/public/:token/zipManifest", (request: Req, reply) =>
+    guard(request, reply, async (root, expiresAt) => {
+      const folder = await within(root, request.query.folderId);
+      if (folder.kind !== "folder") throw new NotInLink();
+      if (!deps.files) throw new Error("file storage not configured");
+      try {
+        // The file links stop working when the share link does.
+        const ttlSeconds = Math.floor((expiresAt.getTime() - Date.now()) / 1000);
+        const page = await zipManifestPage(deps.items, deps.files, folder, request.query.after, { ttlSeconds });
+        return { ...page, entries: page.entries.map((e) => ({ ...e, modifiedAt: e.modifiedAt.toISOString() })) };
+      } catch (err) {
+        if (err instanceof BadZipCursorError) return reply.code(400).send({ error: "bad_cursor" });
+        throw err;
+      }
     }),
   );
 

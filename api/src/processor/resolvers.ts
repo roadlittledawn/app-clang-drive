@@ -35,6 +35,8 @@ export const processingSchema = /* GraphQL */ `
     FAILED
     "Nothing to send to AI (no text, or a type that isn't processed)."
     NONE
+    """"Don't read contents" is on (R56): no text was read and nothing went to AI."""
+    PRIVATE
   }
 
   type Processing {
@@ -62,6 +64,11 @@ export const processingSchema = /* GraphQL */ `
     thumbnailUrl(size: ThumbnailSize = SMALL): String
     "Whether text was found in the file for search."
     hasText: Boolean!
+    """
+    A link (15 minutes) to all the text found in the file, as UTF-8 plain text: what search reads,
+    without the 100 KB cut. Null when no text was found.
+    """
+    textUrl: String
   }
 `;
 
@@ -96,5 +103,9 @@ export const processingResolvers = {
       return ctx.files.presignThumbnail(args.size === "LARGE" ? i.thumbs.large : i.thumbs.small);
     },
     hasText: (i: ItemDoc) => !!i.textKey,
+    textUrl: (i: ItemDoc, _args: unknown, ctx: Ctx) => {
+      if (!i.textKey || !ctx.files) return null;
+      return ctx.files.presignGet(i.textKey, { contentType: "text/plain; charset=utf-8", contentDisposition: "inline" });
+    },
   },
 };

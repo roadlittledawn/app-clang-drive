@@ -15,6 +15,11 @@ enum AiStatus {
 
   """The AI step is switched off."""
   OFF
+
+  """
+  "Don't read contents" is on (R56): no text was read and nothing went to AI.
+  """
+  PRIVATE
 }
 
 type AppliedSearch {
@@ -105,6 +110,11 @@ enum DriveRole {
   VIEWER
 }
 
+type FolderContents {
+  bytes: Float!
+  files: Int!
+}
+
 type FolderPage {
   drive: Drive!
 
@@ -135,6 +145,22 @@ type HighlightPart {
 
 type Item {
   category: String
+
+  """
+  Folders only: the files anywhere below it, not counting the trash. Worked out on request, so
+  ask for it on one folder (details), not in listings. Null for files.
+  """
+  contents: FolderContents
+
+  """
+  Whether this item's contents are kept unread: it, or a folder above it, has the setting on (R56).
+  """
+  contentsPrivate: Boolean!
+
+  """
+  The nearest folder above with the setting on, when that's why contentsPrivate is true; null if you can't see it.
+  """
+  contentsPrivateFrom: FolderRef
   createdAt: DateTime!
 
   """
@@ -188,7 +214,16 @@ type Item {
 
   """Files only."""
   size: Float
+
+  """Whether "Don't read contents" is set on this item itself."""
+  skipContents: Boolean!
   tags: [Tag!]!
+
+  """
+  A link (15 minutes) to all the text found in the file, as UTF-8 plain text: what search reads,
+  without the 100 KB cut. Null when no text was found.
+  """
+  textUrl: String
 
   """
   A webp thumbnail (images only): a link that stays the same for 10 minutes, so it caches.
@@ -321,6 +356,13 @@ type Mutation {
   member a manager. A drive always keeps at least one manager (code CONFLICT, reason LAST_MANAGER).
   """
   setMember(driveId: ID!, role: DriveRole, user: PrincipalInput!): Drive!
+
+  """
+  Turns "Don't read contents" on or off for a file or folder (editors; R56). On: what was read from
+  it (and, for a folder, everything inside) is forgotten: its text, and AI descriptions and tags.
+  Off: files read again, unless a folder above still has it on. API keys can only turn it on.
+  """
+  setSkipContents(id: ID!, skip: Boolean!): Item!
 
   """
   Shares a file or folder with someone as viewer or editor, changes their role, or (role null)
@@ -480,6 +522,14 @@ type Query {
   People who use Clang Drive, matching name or email (for sharing and membership pickers, R3).
   """
   users(q: String): [Person!]!
+
+  """
+  What a folder's zip holds (R21), a page of up to 100 files at a time: every file anywhere below
+  the folder, each with its path inside the zip and a link to fetch it (1 hour). The browser
+  builds the zip. Pass next as after for the next page; asking for the same page again signs its
+  links again.
+  """
+  zipManifest(after: String, folderId: ID!): ZipManifestPage!
 }
 
 type RecentPage {
@@ -688,4 +738,31 @@ type User {
 
   """Roles in Clang Drive, e.g. admin."""
   roles: [String!]!
+}
+
+type ZipEntry {
+  """The file's item id."""
+  id: ID!
+  modifiedAt: DateTime!
+
+  """
+  Its path inside the zip: the folder's name, the folders below it, then the file's name.
+  """
+  path: String!
+  size: Float!
+  url: String!
+}
+
+type ZipManifestPage {
+  entries: [ZipEntry!]!
+  folderName: String!
+
+  """The cursor for the next page; null on the last."""
+  next: String
+
+  """Their bytes."""
+  totalBytes: Float!
+
+  """Files below the folder, on every page (not only this one)."""
+  totalFiles: Int!
 }

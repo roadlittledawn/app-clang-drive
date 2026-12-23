@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Info } from "lucide-react";
+import { ArrowDown, ArrowUp, EyeOff, Info } from "lucide-react";
 import Link from "next/link";
 import { useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import type { FolderQuery, SortField } from "@/gql/graphql";
@@ -11,6 +11,14 @@ import { SORT_LABELS, type Sort } from "./sort";
 import { useRovingFocus } from "./use-roving-focus";
 
 export type ListItem = FolderQuery["folder"]["items"][number];
+
+/** "Don't read contents" is on (R56). */
+const PrivateMark = ({ className = "shrink-0" }: { className?: string }) => (
+  <span title="Contents not read for search or AI" className={`text-ink-muted ${className}`}>
+    <EyeOff size={13} aria-hidden />
+    <span className="sr-only">(contents not read)</span>
+  </span>
+);
 export type Layout = "list" | "grid";
 
 interface Props {
@@ -205,7 +213,10 @@ export function ItemList({
                 <span className="grid aspect-[4/3] place-items-center rounded-sm bg-paper-sunken">
                   <ItemIcon kind={item.kind} category={item.category} size={34} />
                 </span>
-                <span className="line-clamp-2 text-sm font-medium break-words">{item.name}</span>
+                <span className="line-clamp-2 text-sm font-medium break-words">
+                  {item.name}
+                  {item.skipContents && <PrivateMark className="ml-1.5 inline align-[-2px]" />}
+                </span>
                 <span id={`meta-${item.id}`} className="text-xs text-ink-muted tabular">
                   {meta(item)}
                 </span>
@@ -244,7 +255,10 @@ export function ItemList({
                 <span className="flex min-w-0 items-center gap-3">
                   <ItemIcon kind={item.kind} category={item.category} />
                   <span className="min-w-0">
-                    <span className={`block truncate ${item.kind === "FOLDER" ? "font-medium" : ""}`}>{item.name}</span>
+                    <span className={`flex items-center gap-1.5 ${item.kind === "FOLDER" ? "font-medium" : ""}`}>
+                      <span className="truncate">{item.name}</span>
+                      {item.skipContents && <PrivateMark />}
+                    </span>
                     <span id={`meta-${item.id}`} className="block text-xs text-ink-muted tabular @2xl:sr-only">
                       {meta(item)}
                     </span>

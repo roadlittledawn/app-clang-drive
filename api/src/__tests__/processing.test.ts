@@ -15,7 +15,7 @@ import { hasEmulator, testBucket } from "../test/s3.js";
 const DRIVES = `{ drives { id kind } }`;
 const BEGIN = `mutation ($i: BeginUploadInput!) { beginUpload(input: $i) { item { id } url contentType } }`;
 const COMPLETE = `mutation ($id: ID!) { completeUpload(itemId: $id) { id processing { status } } }`;
-const ITEM = `query ($id: ID!) { item(id: $id) { id hasText thumbnailUrl large: thumbnailUrl(size: LARGE) processing { status error canRetry } } }`;
+const ITEM = `query ($id: ID!) { item(id: $id) { id hasText textUrl thumbnailUrl large: thumbnailUrl(size: LARGE) processing { status error canRetry } } }`;
 const META = `query ($id: ID!) { item(id: $id) { description { value source } tags { name source } processing { ai } } }`;
 const UPDATE = `mutation ($id: ID!, $i: MetadataInput!) { updateMetadata(id: $id, input: $i) { id } }`;
 const RETRY = `mutation ($id: ID!) { retryProcessing(id: $id) { processing { status } } }`;
@@ -79,6 +79,10 @@ describe.skipIf(!hasEmulator)("processing (R47, R51) against the AWS Emulator", 
       thumbnailUrl: null,
       processing: { status: "DONE", error: null, canRetry: false },
     });
+    // The full text, for the MCP server's get_file.
+    const text = await fetch((await c.ok("alice", ITEM, { id })).item.textUrl);
+    expect(text.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(await text.text()).toContain("Parcel 18-221");
 
     // A duplicate message, or one for a file that's done, changes nothing.
     expect(await processItem(deps, id)).toBe("ignored");
@@ -96,6 +100,7 @@ describe.skipIf(!hasEmulator)("processing (R47, R51) against the AWS Emulator", 
     expect(await processItem(deps, photo)).toBe("done");
     const { item } = await c.ok("alice", ITEM, { id: photo });
     expect(item.hasText).toBe(false);
+    expect(item.textUrl).toBeNull();
     const small = await fetch(item.thumbnailUrl);
     expect(small.headers.get("cache-control")).toBe("private, max-age=600");
     expect(await sharp(new Uint8Array(await small.arrayBuffer())).metadata()).toMatchObject({ format: "webp", width: 320, height: 180 });

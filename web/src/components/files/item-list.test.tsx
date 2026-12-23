@@ -10,6 +10,7 @@ const item = (id: string, kind: "FILE" | "FOLDER", name: string): ListItem => ({
   kind,
   name,
   size: kind === "FILE" ? 2048 : null,
+  skipContents: false,
   category: kind === "FILE" ? "pdf" : null,
   ext: kind === "FILE" ? "pdf" : null,
   modifiedAt: "2026-03-04T10:00:00.000Z",

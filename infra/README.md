@@ -114,3 +114,21 @@ With the AI step on, the processor sends each file to Claude Haiku 5.5. Images a
 - **Turn it off:** deploy with `AiEnrichment=off`, or delete the key parameter (takes effect within 10 minutes for new files). Text extraction and thumbnails keep running.
 - Each file's `processing.ai` records what happened: `done`, `off`, `limit`, `failed` or `none`.
 - The live test calls Claude for real: `CLAUDE_LIVE_TEST=1 npx vitest run src/processor/ai.live.test.ts` in `api/`, signed in with `ant auth login` or with `ANTHROPIC_API_KEY` set.
+
+## Alerts
+
+Alarms email `AlertEmail` through the `clang-drive-alerts` SNS topic. Set the parameter in `samconfig.local.toml` for local deploys and as the `ALERT_EMAIL` secret for CI; the CI deploy stops if the secret is missing, so it can't drop the emails. After the first deploy, click the confirmation link AWS emails you.
+
+| Alarm | When |
+|---|---|
+| `clang-drive-processing-dlq` | A file failed processing three times and is waiting in the dead-letter queue. |
+| `clang-drive-api-5xx` | Over 5% of API requests got a server error in 10 minutes (at least 20 requests). |
+| `clang-drive-janitor-errors` | The daily janitor failed; its "janitor finished" log line says what. |
+| `clang-drive-processor-throttles` | The processor was throttled every 5 minutes for an hour. |
+
+The `clang-drive-monthly` budget emails the same address when the AWS account's spend this month passes `MonthlyBudgetUsd` ($10 by default), or is forecast to. It counts the whole account, not just this stack.
+
+To check the email path, set an alarm to ALARM by hand; it goes back to its real state at the next evaluation:
+
+    aws cloudwatch set-alarm-state --region us-west-2 --alarm-name clang-drive-processing-dlq \
+      --state-value ALARM --state-reason "Testing the alert email"

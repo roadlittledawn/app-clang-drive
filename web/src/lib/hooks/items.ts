@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ItemDetailsFragment, MetadataInput } from "@/gql/graphql";
 import { gql } from "@/lib/api/graphql";
-import { ItemQuery, MoveItemsMutation, RenameItemMutation, UpdateMetadataMutation, RetryProcessingMutation } from "@/lib/api/queries";
+import { ItemQuery, MoveItemsMutation, RenameItemMutation, UpdateMetadataMutation, RetryProcessingMutation, SetSkipContentsMutation } from "@/lib/api/queries";
 
 export type ItemDetails = ItemDetailsFragment;
 
@@ -57,6 +57,20 @@ export function useMoveItems() {
     mutationFn: (v: { ids: string[]; driveId: string; parentId: string | null }) =>
       gql(MoveItemsMutation, v).then((d) => d.moveItems as ItemDetails[]),
     onSuccess: changed,
+  });
+}
+
+/** Turns "Don't read contents" on or off (R56). Listings and search change, since text and AI details go. */
+export function useSetSkipContents() {
+  const changed = useItemsChanged();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; skip: boolean }) => gql(SetSkipContentsMutation, v).then((d) => d.setSkipContents as ItemDetails),
+    onSuccess: (item) => {
+      changed([item]);
+      // Everything inside changed too.
+      void client.invalidateQueries({ queryKey: ["item"] });
+    },
   });
 }
 

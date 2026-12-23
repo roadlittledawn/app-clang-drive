@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import type { FileStore } from "../files/store.js";
 import type { AiStatus, ItemDoc, ItemsRepository, ProcessingStatus } from "../items/repository.js";
 import { AiUnusableError, isTransientAiError, MAX_CALLS_PER_FILE, MAX_OCR_PAGES, PDF_CHUNK_PAGES, type AiClient, type AiInput, type AiResult } from "./ai.js";
+import { redactText } from "./redact.js";
 import { officeText, pdfText, routeFor, TEXT_READ_BYTES, textFrom, truncateUtf8, type Route } from "./extract.js";
 import { pdfChunks } from "./pdf-chunks.js";
 import { imageForClaude, makeThumbnails } from "./thumbnails.js";
@@ -54,10 +55,21 @@ export async function processItem(deps: ProcessorDeps, itemId: string, opts: { r
   }
   const lastAttempt = (opts.receiveCount ?? 1) >= MAX_ATTEMPTS;
   try {
+    // "Don't read contents" (R56): images still get thumbnails (made here, no AI); nothing is read.
+    if (item.contentsPrivate) {
+      const thumbs = route.kind === "image" ? await thumbnails(deps, item) : undefined;
+      await deps.items.finishProcessing(item._id, { status: "done", ...(thumbs ? { thumbs } : {}), ai: "private" });
+      return "done";
+    }
     const ai = new AiSession(deps, item.name, lastAttempt);
-    const result = await run(deps, item, route, ai);
+    const { text, thumbs } = await run(deps, item, route, ai);
+    // The setting may have been turned on while this ran: then keep nothing that was read.
+    if ((await deps.items.findById(item._id))?.contentsPrivate) {
+      await deps.items.finishProcessing(item._id, { status: "done", ...(thumbs ? { thumbs } : {}), ai: "private" });
+      return "done";
+    }
     if (ai.meta) await deps.items.applyAiMetadata(item._id, ai.meta);
-    await deps.items.finishProcessing(item._id, { status: "done", ...result, ai: ai.status });
+    await deps.items.finishProcessing(item._id, { status: "done", ...(thumbs ? { thumbs } : {}), ...(await saveText(deps, item, text)), ai: ai.status });
     return "done";
   } catch (err) {
     const unreadable = err instanceof UnreadableFileError;
@@ -115,8 +127,10 @@ class AiSession {
     try {
       const result = await this.deps.ai!.describe(input);
       if (this.status !== "failed") this.status = "done";
-      if (!this.meta && (result.description || result.tags.length)) this.meta = { description: result.description || undefined, tags: result.tags };
-      return result;
+      if (!this.meta && (result.description || result.tags.length)) {
+        this.meta = { description: result.description ? await redactText(result.description) : undefined, tags: await Promise.all(result.tags.map(redactText)) };
+      }
+      return { ...result, text: result.text ? await redactText(result.text) : result.text };
     } catch (err) {
       // Rate limits, overload and network errors retry the whole file later, unless this is its last try.
       if (isTransientAiError(err) && !this.lastAttempt) throw err;
@@ -128,17 +142,25 @@ class AiSession {
   }
 }
 
-async function run(deps: ProcessorDeps, item: ItemDoc, route: Exclude<Route, { kind: "skip" }>, ai: AiSession) {
+/** Makes and stores an image's thumbnails. */
+async function thumbnails(deps: ProcessorDeps, item: ItemDoc, bytes?: Uint8Array) {
+  const data = bytes ?? (await deps.files.getBytes(item.s3Key!));
+  const thumbs = await readable("This image couldn't be read. It may be damaged.", () => makeThumbnails(data));
+  const keys = thumbKeysFor(item._id);
+  await deps.files.put(keys.small, thumbs.small, "image/webp");
+  await deps.files.put(keys.large, thumbs.large, "image/webp");
+  return keys;
+}
+
+/** Reads a file: its text (masked, R57) and, for images, thumbnails. Stores only the thumbnails. */
+async function run(deps: ProcessorDeps, item: ItemDoc, route: Exclude<Route, { kind: "skip" }>, ai: AiSession): Promise<{ text: string; thumbs?: { small: string; large: string } }> {
   const key = item.s3Key!;
   if (route.kind === "image") {
     const bytes = await deps.files.getBytes(key);
-    const thumbs = await readable("This image couldn't be read. It may be damaged.", () => makeThumbnails(bytes));
-    const keys = thumbKeysFor(item._id);
-    await deps.files.put(keys.small, thumbs.small, "image/webp");
-    await deps.files.put(keys.large, thumbs.large, "image/webp");
+    const thumbs = await thumbnails(deps, item, bytes);
     let ocr = "";
     if (ai.available) ocr = (await ai.call({ kind: "image", name: item.name, jpeg: await imageForClaude(bytes) }))?.text ?? "";
-    return { thumbs: keys, ...(await saveText(deps, item, ocr)) };
+    return { thumbs, text: ocr };
   }
 
   let text: string;
@@ -147,18 +169,20 @@ async function run(deps: ProcessorDeps, item: ItemDoc, route: Exclude<Route, { k
   } else if (route.kind === "pdf") {
     const bytes = await deps.files.getBytes(key);
     const layer = await readable("This PDF couldn't be read. It may be damaged or password-protected.", () => pdfText(bytes));
-    text = layer.text;
+    text = await redactText(layer.text);
     if (layer.pages > 0 && text.length / layer.pages < SCANNED_CHARS_PER_PAGE && ai.available) {
       const ocr = await ocrPdf(bytes, item.name, ai);
       if (ocr) text = [text, ocr].filter(Boolean).join("\n\n");
-      return saveText(deps, item, text);
+      return { text };
     }
   } else {
     const bytes = await deps.files.getBytes(key);
     text = await readable("This document couldn't be read. It may be damaged.", async () => officeText(bytes, route.format));
   }
+  // Masked before it's stored or sent (R57).
+  text = await redactText(text);
   if (text && ai.available) await ai.call({ kind: "text", name: item.name, text });
-  return saveText(deps, item, text);
+  return { text };
 }
 
 /** A scanned PDF's text, read by Claude in runs of up to 20 pages, at most 200 pages (R48). */

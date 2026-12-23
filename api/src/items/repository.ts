@@ -51,6 +51,11 @@ export interface ItemDoc {
   textKey?: string;
   /** Thumbnail objects (webp), when the file is an image the processor could read. */
   thumbs?: { small: string; large: string };
+  // Privacy (R56): "Don't read contents".
+  /** Set by someone on this item: its contents (and, for a folder, everything inside) aren't read. */
+  skipContents?: true;
+  /** Whether this item's contents are kept unread: it or a folder above it has skipContents. Kept up to date by syncPrivacy. */
+  contentsPrivate?: true;
   // Trash.
   trashed: boolean;
   trashedAt?: Date;
@@ -80,9 +85,10 @@ export interface Processing {
 
 /**
  * done: described (and OCR'd); off: switched off or not set up; limit: this month's cap was reached;
- * failed: Claude errored or declined; none: nothing to send (no text, or a skipped type).
+ * failed: Claude errored or declined; none: nothing to send (no text, or a skipped type);
+ * private: "Don't read contents" is on, so no text was read and nothing went to AI (R56).
  */
-export type AiStatus = "done" | "off" | "limit" | "failed" | "none";
+export type AiStatus = "done" | "off" | "limit" | "failed" | "none" | "private";
 
 /** A run still "processing" after this long has died (the Lambda's limit is 15 minutes). */
 export const STUCK_PROCESSING_MS = 20 * 60 * 1000;
@@ -140,7 +146,8 @@ export class ItemsRepository {
   static async ensureIndexes(db: Db): Promise<void> {
     await db.collection<ItemDoc>("items").createIndexes([
       // Folder listings (R13, R14), sorted by name with the name collation.
-      { key: { driveId: 1, parentId: 1, trashed: 1, kind: 1, name: 1 }, name: "listing", collation: NAME_COLLATION },
+      // Ends with _id, the tiebreak, so a page is read in index order, not sorted in memory (N4).
+      { key: { driveId: 1, parentId: 1, trashed: 1, kind: 1, name: 1, _id: 1 }, name: "listing_sorted", collation: NAME_COLLATION },
       // Names are unique within a folder among items not in the trash.
       {
         key: { driveId: 1, parentId: 1, name: 1 },
@@ -151,8 +158,8 @@ export class ItemsRepository {
       },
       // Subtree operations: moves, renames, trash, shares that cover descendants.
       { key: { "ancestors._id": 1 }, name: "ancestors" },
-      // Recent (R36).
-      { key: { driveId: 1, trashed: 1, modifiedAt: -1 }, name: "recent" },
+      // Recent (R36): the whole sort, so a page is read in order instead of sorted in memory (N4).
+      { key: { driveId: 1, trashed: 1, modifiedAt: -1, _id: -1 }, name: "recent_sorted" },
       // The janitor: Trash entries older than 30 days (R26), and uploads that never finished.
       { key: { trashedAt: 1 }, name: "trash_expiry", partialFilterExpression: { trashRoot: true } },
       { key: { createdAt: 1 }, name: "stale_uploads", partialFilterExpression: { uploadStatus: "uploading" } },
@@ -169,6 +176,8 @@ export class ItemsRepository {
       // Restoring: everything that went to the trash with an item.
       { key: { trashRootId: 1 }, name: "trash_root_id", partialFilterExpression: { trashed: true } },
     ]);
+    // Replaced by recent_sorted and listing_sorted (2026-12-23).
+    for (const old of ["recent", "listing"]) await db.collection("items").dropIndex(old).catch(() => {});
   }
 
   async findById(id: string | ObjectId): Promise<ItemDoc | null> {
@@ -208,6 +217,7 @@ export class ItemsRepository {
       createdAt: now,
       modifiedAt: now,
       tags: [],
+      ...(input.parent?.contentsPrivate ? { contentsPrivate: true as const } : {}),
       trashed: false,
     };
     try {
@@ -422,16 +432,23 @@ export class ItemsRepository {
     limit: number;
     after?: { modifiedAt: Date; id: ObjectId };
   }): Promise<ItemDoc[]> {
-    const reach: Filter<ItemDoc>[] = [{ driveId: { $in: input.driveIds } }];
-    if (input.sharedRootIds.length) reach.push({ _id: { $in: input.sharedRootIds } }, { "ancestors._id": { $in: input.sharedRootIds } });
-    const and: Filter<ItemDoc>[] = [{ $or: reach }];
-    if (input.after) {
-      and.push({ $or: [{ modifiedAt: { $lt: input.after.modifiedAt } }, { modifiedAt: input.after.modifiedAt, _id: { $lt: input.after.id } }] });
-    }
-    const filter: Filter<ItemDoc> = { kind: "file", trashed: false, uploadStatus: "ready", $and: and };
-    if (input.excludeDriveIds.length) filter.driveId = { $nin: input.excludeDriveIds };
-    if (input.byUserId) filter.lastEditorId = input.byUserId;
-    return (await this.collection()).find(filter).sort({ modifiedAt: -1, _id: -1 }).limit(input.limit).toArray();
+    const base: Filter<ItemDoc> = { kind: "file", trashed: false, uploadStatus: "ready" };
+    if (input.byUserId) base.lastEditorId = input.byUserId;
+    const after: Filter<ItemDoc>[] = input.after
+      ? [{ $or: [{ modifiedAt: { $lt: input.after.modifiedAt } }, { modifiedAt: input.after.modifiedAt, _id: { $lt: input.after.id } }] }]
+      : [];
+    const items = await this.collection();
+    const page = (filter: Filter<ItemDoc>) => items.find(filter).sort({ modifiedAt: -1, _id: -1 }).limit(input.limit).toArray();
+    // Two queries, each read in index order (N4); one $or across both makes Mongo sort everything in memory.
+    const own = page({ ...base, $and: [{ driveId: { $in: input.driveIds } }, ...after] });
+    if (!input.sharedRootIds.length) return own;
+    const reach = { $or: [{ _id: { $in: input.sharedRootIds } }, { "ancestors._id": { $in: input.sharedRootIds } }] };
+    const shared = page({ ...base, $and: [reach, ...after, ...(input.excludeDriveIds.length ? [{ driveId: { $nin: input.excludeDriveIds } }] : [])] });
+    const seen = new Set<string>();
+    return [...(await own), ...(await shared)]
+      .filter((d) => (seen.has(d._id.toHexString()) ? false : (seen.add(d._id.toHexString()), true)))
+      .sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime() || (b._id.toHexString() < a._id.toHexString() ? -1 : 1))
+      .slice(0, input.limit);
   }
 
   /** Trash entries trashed before `before`, oldest first, after a previous page's last entry (R26). */
@@ -446,6 +463,26 @@ export class ItemsRepository {
   /** How many items purging this entry would delete (itself and everything below it). */
   async subtreeSize(rootId: ObjectId): Promise<number> {
     return (await this.collection()).countDocuments({ $or: [{ _id: rootId }, { "ancestors._id": rootId }] });
+  }
+
+  /** Ready, untrashed files anywhere below a folder, in _id order after `after` (zip downloads). */
+  async filesUnder(folderId: ObjectId, after: ObjectId | undefined, limit: number): Promise<ItemDoc[]> {
+    return (await this.collection())
+      .find({ "ancestors._id": folderId, kind: "file", trashed: false, uploadStatus: "ready", ...(after ? { _id: { $gt: after } } : {}) })
+      .sort({ _id: 1 })
+      .limit(limit)
+      .toArray();
+  }
+
+  /** How many ready, untrashed files are below a folder, and their bytes. */
+  async totalsUnder(folderId: ObjectId): Promise<{ files: number; bytes: number }> {
+    const [row] = await (await this.collection())
+      .aggregate<{ files: number; bytes: number }>([
+        { $match: { "ancestors._id": folderId, kind: "file", trashed: false, uploadStatus: "ready" } },
+        { $group: { _id: null, files: { $sum: 1 }, bytes: { $sum: { $ifNull: ["$size", 0] } } } },
+      ])
+      .toArray();
+    return { files: row?.files ?? 0, bytes: row?.bytes ?? 0 };
   }
 
   /** Up to `limit` items of a drive, for purging a deleted drive. */
@@ -562,6 +599,7 @@ export class ItemsRepository {
         s3Key: `drives/${input.driveId.toHexString()}/${input._id.toHexString()}`,
         uploadStatus: "uploading",
         tags: [],
+        ...(input.parent?.contentsPrivate ? { contentsPrivate: true as const } : {}),
         trashed: false,
       };
       try {
@@ -718,6 +756,58 @@ export class ItemsRepository {
         { $set: { tags: ai.tags.map((name) => ({ name, source: "ai" as const })) } },
       );
     }
+  }
+
+  /** Sets or clears an item's own "Don't read contents" (R56). Call syncPrivacy after. */
+  async setSkipContents(id: ObjectId, skip: boolean, userId: string): Promise<void> {
+    await (await this.collection()).updateOne(
+      { _id: id },
+      skip ? { $set: { skipContents: true, lastEditorId: userId } } : { $unset: { skipContents: "" }, $set: { lastEditorId: userId } },
+    );
+  }
+
+  /**
+   * Works out contentsPrivate again for an item and everything inside it (after its setting
+   * changed, or it moved or came back from the trash), then returns what needs doing: private
+   * files whose contents were read (to clear), and files no longer private that were left unread
+   * because they were (to read now).
+   */
+  async syncPrivacy(rootId: ObjectId): Promise<{ toClear: ItemDoc[]; toRead: ItemDoc[] }> {
+    const items = await this.collection();
+    const root = await items.findOne({ _id: rootId });
+    if (!root) return { toClear: [], toRead: [] };
+    const subtree: Filter<ItemDoc> = { $or: [{ _id: root._id }, { "ancestors._id": root._id }] };
+    const fromAbove = root.ancestors.length > 0 && (await items.countDocuments({ _id: { $in: root.ancestors.map((a) => a._id) }, skipContents: true }, { limit: 1 })) > 0;
+    if (fromAbove || root.skipContents) {
+      await items.updateMany(subtree, { $set: { contentsPrivate: true } });
+    } else {
+      const set = await items.find({ "ancestors._id": root._id, kind: "folder", skipContents: true }, { projection: { _id: 1 } }).toArray();
+      const priv: Filter<ItemDoc> = { $or: [{ skipContents: true }, { "ancestors._id": { $in: set.map((f) => f._id) } }] };
+      await items.updateMany({ $and: [subtree, priv] }, { $set: { contentsPrivate: true } });
+      await items.updateMany({ $and: [subtree, { $nor: [priv] }] }, { $unset: { contentsPrivate: "" } });
+    }
+    const files: Filter<ItemDoc> = { $and: [subtree, { kind: "file", uploadStatus: "ready" }] };
+    const read: Filter<ItemDoc> = {
+      $or: [{ textKey: { $exists: true } }, { extractedText: { $gt: "" } }, { "description.source": "ai" }, { "tags.source": "ai" }, { "processing.ai": { $in: ["done", "failed", "limit", "off", "none"] } }],
+    };
+    const projection = { _id: 1, textKey: 1 };
+    const toClear = await items.find({ $and: [files, { contentsPrivate: true }, read] }, { projection }).toArray();
+    const toRead = await items.find({ $and: [files, { contentsPrivate: { $exists: false } }, { "processing.ai": "private" }] }, { projection }).toArray();
+    return { toClear, toRead };
+  }
+
+  /**
+   * Forgets what was read from these files (R56): their text, AI description and AI tags. Details a
+   * person entered stay. Returns nothing; the caller deletes the text objects.
+   */
+  async clearContents(ids: ObjectId[]): Promise<void> {
+    if (!ids.length) return;
+    const items = await this.collection();
+    await items.updateMany(
+      { _id: { $in: ids } },
+      { $unset: { extractedText: "", textKey: "" }, $set: { "processing.ai": "private" }, $pull: { tags: { source: "ai" } } },
+    );
+    await items.updateMany({ _id: { $in: ids }, "description.source": "ai" }, { $unset: { description: "" } });
   }
 
   /** Marks files as waiting in the queue (the janitor's requeue). */

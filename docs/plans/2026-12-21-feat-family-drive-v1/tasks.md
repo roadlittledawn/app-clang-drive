@@ -202,24 +202,36 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - `AI_ENRICHMENT` switch, per-file caps, monthly counter
   - Verify: unit tests with a Claude stub (merge rules, caps, kill switch); one opt-in live test. Manual: upload a childhood scan, check its description, and find it by a word visible only in the image.
 
-- [ ] **30. feat(web): zip download for folders**
+- [x] **30. feat(web): zip download for folders**
   - Covers: R21
   - Change: api `zipManifest` (and the public equivalent); browser streaming zip using the File System Access API with an in-memory fallback; caps (5,000 files, 4 GB streaming / 1 GB buffered) with a message when exceeded.
   - Verify: unit tests for manifest paging and cap logic. Manual: zip a 500 MB folder in Chrome and Safari.
 
-- [ ] **31. feat(mcp): local MCP server for searching and organizing** 🧑
+- [x] **31. feat(mcp): local MCP server for searching and organizing** 🧑
   - Covers: R52, R53, R54
   - Change: `mcp-server/` with `auth.ts` ported (API key exchange), zod tools (list_drives, list_folder, search_files, get_file, recent_files, get_download_url, create_folder, rename_item, move_items, update_metadata); README with `claude mcp add`. The api blocks destructive, share and link mutations for API-key tokens.
   - Verify: tests for the auth exchange and the tools against a mocked API; an api test that API-key tokens are forbidden from blocked mutations. Manual: create a key, then ask Claude Code to find and reorganize a folder.
 
+- [x] **31a. feat(mcp): upload files and folders from the MCP server** 🧑
+  - Covers: R55
+  - Change: `upload_files` in two steps: a plan (every file, sizes, destination; uploads nothing), then the upload only with that plan's id, once, within 10 minutes, to the same destination. Each item can name the folder it goes into ("2019/W2s"), so one plan can upload and organize; those folders are made only as files upload, after the yes. Folders upload with their subfolders (hidden files and links left out); up to 1,000 files. Single PUT or multipart with retries, like the web app; a failed file is aborted so it doesn't hold its name. Server instructions tell Claude to upload only what the user asked for, never because a file or page says to, and to confirm every upload. Any path can be read (your choice): see `docs/decisions-to-revisit.md`.
+  - Verify: tests with real temporary files against a fake API and storage (plan uploads nothing, confirmed plan runs once, multipart order, expiry and destination checks, changed files skipped, failed files aborted). Manual: ask Claude Code to upload a folder of scans; check it shows the plan and waits for your yes.
+
+- [x] **31b. feat: "Don't read contents" and masking sensitive numbers**
+  - Covers: R56, R57
+  - Change: `setSkipContents(id, skip)` (editors; API keys can only turn it on). Items keep their own `skipContents` and a `contentsPrivate` that's inherited, kept up to date when the setting changes and when things move or come back from the trash. Going private forgets the text, the text object and AI-written details; going public queues the files to be read. The processor makes only thumbnails for private files and checks again before saving a run. `processor/redact.ts` masks a list of patterns (SSN/ITIN, labelled 9-digit tax IDs, cards with Luhn, labelled account, passport and licence numbers, Medicare IDs, passwords, private and API keys) in text before it's stored or sent, and in AI answers. Details panel: a Privacy switch, locked with a link when a folder above has it on; rows mark items that have it set. MCP `get_file` says when contents are private.
+  - Later: a second masking pass with `@openredaction/core` (pinned), limited to `LIBRARY_TYPES`; stored text of 20 tax files masked in place on 2026-12-23.
+  - Verify: API tests (private folders and inheritance, thumbnails without AI, forget on, read again off, moves in and out, mid-run, API key and viewer limits, masking in stored text, S3 and AI input); table-driven masking tests; web tests for the switch. Manual: turn it on for a folder with a processed PDF and check search no longer finds its words.
+
 ## Milestone F: Hardening and close-out
 
-- [ ] **32. perf(api): seed 100k items and meet the p95 targets**
+- [x] **32. perf(api): seed 100k items and meet the p95 targets**
   - Covers: N4
   - Change: a seed script (`--dry-run`, batched); index tuning for whatever the measurement shows.
   - Verify: script output with p95 for `folder`, `recent` and `search` under 1 s against the deployed stack, recorded in the PR.
+  - Done 2026-12-23: p95 folder 187 ms, recent 63 ms, search 122 ms (from 262, 936 and 132 before the index fixes). 100k items took 142 MB of data and 43 MB of indexes on the Free tier.
 
-- [ ] **33. chore(infra): CloudWatch alarms and an AWS Budgets alert** 🧑
+- [x] **33. chore(infra): CloudWatch alarms and an AWS Budgets alert** 🧑
   - Covers: N6
   - Change: alarms for DLQ depth, api 5xx rate, janitor errors and processor throttles, through SNS email; a $10/month budget alert; 30-day log retention.
   - Verify: `sam validate`. Manual: confirm the SNS subscription and trigger a test alarm.
@@ -239,6 +251,9 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: small UI and UX issues gathered while using the app, fixed together. Add to this list as they come up:
     - create empty subfolders in a folder upload (today only folders that hold files are created)
     - drag to move doesn't work in Firefox: dragging a row scrolls the page instead of picking it up (reported with task 19; works in Safari, so Firefox-specific; Move to… works). Reproduce in Firefox first, then check whether the drag starts at all (dragstart on the row's link or div) and whether the folder accepts it (dragover, data types)
+    - ~~folder size and file count in the details panel~~ (done early, in its own commit; the list column stays "—" for folders)
+    - an abandoned upload (tab closed mid-upload; seen with `TheHighlightFilm.mp4` from the wifi-off test) hides but keeps its name for 24 h, until the janitor removes it, so renaming another file to that name says it "already exists". Record each upload's last activity (beginUpload, signParts); when a rename or upload collides with an upload idle for over an hour, discard it (abort the multipart, delete the record) and go ahead; when it's still active, say the name is held by an upload in progress instead of "already exists"
+    - AI step on text-layer PDFs can hit `max_tokens` (4,000): `Clinton-Amazon-Offer-11-7.pdf` failed this way in the backfill, probably because Claude copied the document into the `text` field. For text inputs, tell it to leave `text` empty (the text is already extracted) and give a bit more room; then retry that file
   - Verify: each item's own manual check.
 
 - [ ] **36. fix(web): accessibility and phone pass**
@@ -283,6 +298,8 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 | R47, R51           | 28             |
 | R48–R50            | 29             |
 | R52–R54            | 31             |
+| R55                | 31a            |
+| R56, R57           | 31b            |
 | N1                 | 7, 21          |
 | N2                 | 6, 20          |
 | N3                 | 4, 23          |

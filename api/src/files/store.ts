@@ -46,7 +46,7 @@ export class FileStore {
   }
 
   /** A GET URL for one object, telling S3 which content type and disposition to answer with. */
-  presignGet(key: string, response: { contentType: string; contentDisposition: string }): Promise<string> {
+  presignGet(key: string, response: { contentType: string; contentDisposition: string }, expiresIn = URL_TTL_SECONDS): Promise<string> {
     return getSignedUrl(
       this.s3,
       new GetObjectCommand({
@@ -57,7 +57,7 @@ export class FileStore {
         // Shared caches never keep a copy of a private file.
         ResponseCacheControl: "private, max-age=900",
       }),
-      { expiresIn: URL_TTL_SECONDS },
+      { expiresIn },
     );
   }
 

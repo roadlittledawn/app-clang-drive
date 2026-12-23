@@ -9,8 +9,8 @@ npm workspaces:
 | Workspace | What | Runs on |
 |---|---|---|
 | `web/` | Next.js App Router + Tailwind UI. No server-side data access; talks to the API. | Netlify, `drive.clintonlangosch.com` |
-| `api/` | Fastify + Mercurius GraphQL API, plus the processor and janitor Lambdas (later). | AWS Lambda (arm64, Node 24), `api.drive.clintonlangosch.com` |
-| `mcp-server/` | Local stdio MCP server that wraps the API (stub until later). | Your machine |
+| `api/` | Fastify + Mercurius GraphQL API, plus the processor and janitor Lambdas. | AWS Lambda (arm64, Node 24), `api.drive.clintonlangosch.com` |
+| `mcp-server/` | Local stdio MCP server that wraps the API with a clang-auth API key (see its README). | Your machine |
 | `infra/` | AWS SAM template for the `clang-drive` stack (us-west-2). | GitHub Actions deploy |
 
 `web/AGENTS.md` holds Next.js's own agent rules. This Next.js version is newer than most training data, so read `node_modules/next/dist/docs/` before writing web code.
@@ -22,13 +22,15 @@ Run from the repo root:
 - `npm run dev`: the web app on http://localhost:3000
 - `npm run dev:api`: the API on http://localhost:4100 (`/graphql`, `/health`)
 - `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`: what CI runs
+- `AWS_PROFILE=admin npx tsx api/scripts/perf.ts seed|measure|remove`: the N4 check (100k items in a "Perf test" drive of the MCP key's owner, p95 through the deployed API). Run `seed --dry-run` first; always `remove` after.
 
 ## Conventions
 
 - Branches: `<type>/<slug>` → `develop` → `main`. Conventional commits.
 - Tests: Vitest, next to the code (`*.test.ts`) or in `__tests__/`.
 - The API owns all validation and authorization. The web app and the MCP server are both clients of it.
-- Active plan: `docs/plans/` (deleted when the work ships).
+- Active plan: `docs/plans/` (deleted when the work ships). Choices to look at again later: `docs/decisions-to-revisit.md`.
+- Text read from files is masked by `api/src/processor/redact.ts` before it's stored or sent to AI: our patterns, then the pinned openredaction library limited to `LIBRARY_TYPES`. To catch something new, add a pattern or a type there and a case to its test. Upgrade the library only on purpose (see `docs/decisions-to-revisit.md`).
 
 ## GraphQL types
 

@@ -56,6 +56,7 @@ export const FolderQuery = graphql(`
         ext
         modifiedAt
         uploaderName
+        skipContents
       }
       nextCursor
     }
@@ -221,6 +222,10 @@ export const ItemDetailsFragment = graphql(`
     id
     kind
     name
+    contents {
+      files
+      bytes
+    }
     processing {
       status
       ai
@@ -228,6 +233,12 @@ export const ItemDetailsFragment = graphql(`
       canRetry
     }
     hasText
+    skipContents
+    contentsPrivate
+    contentsPrivateFrom {
+      id
+      name
+    }
     thumbnailUrl(size: LARGE)
     driveId
     parentId
@@ -402,6 +413,24 @@ export const UpdateMetadataMutation = graphql(`
   }
 `);
 
+export const ZipManifestQuery = graphql(`
+  query ZipManifest($folderId: ID!, $after: String) {
+    zipManifest(folderId: $folderId, after: $after) {
+      folderName
+      totalFiles
+      totalBytes
+      next
+      entries {
+        id
+        path
+        size
+        url
+        modifiedAt
+      }
+    }
+  }
+`);
+
 export const DownloadUrlQuery = graphql(`
   query DownloadUrl($id: ID!, $inline: Boolean) {
     downloadUrl(id: $id, inline: $inline) {
@@ -541,6 +570,14 @@ export const StorageQuery = graphql(`
         kind
         bytesUsed
       }
+    }
+  }
+`);
+
+export const SetSkipContentsMutation = graphql(`
+  mutation SetSkipContents($id: ID!, $skip: Boolean!) {
+    setSkipContents(id: $id, skip: $skip) {
+      ...ItemDetails
     }
   }
 `);

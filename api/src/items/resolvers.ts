@@ -70,6 +70,16 @@ export const itemSchema = /* GraphQL */ `
     uploaderName: String!
     createdAt: DateTime!
     modifiedAt: DateTime!
+    """
+    Folders only: the files anywhere below it, not counting the trash. Worked out on request, so
+    ask for it on one folder (details), not in listings. Null for files.
+    """
+    contents: FolderContents
+  }
+
+  type FolderContents {
+    files: Int!
+    bytes: Float!
   }
 
   type FolderPage {
@@ -185,6 +195,7 @@ export const itemResolvers = {
       visiblePath(await accessScope(ctx), i).atTop ? null : (i.parentId?.toHexString() ?? null),
     path: async (i: ItemDoc, _args: unknown, ctx: Ctx) =>
       visiblePath(await accessScope(ctx), i).ancestors.map((a) => ({ id: a._id.toHexString(), name: a.name })),
+    contents: async (i: ItemDoc, _args: unknown, ctx: Ctx) => (i.kind === "folder" ? repos(ctx).items.totalsUnder(i._id) : null),
   },
 
   FolderPage: {

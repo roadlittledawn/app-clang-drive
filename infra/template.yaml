@@ -3,7 +3,7 @@ Transform: AWS::Serverless-2016-10-31
 Description: >-
   Clang Drive backend (stack clang-drive, us-west-2): the GraphQL api Lambda
   behind an HTTP API at api.drive.clintonlangosch.com, the files bucket and the
-  daily janitor. Later tasks add the processor and alarms.
+  daily janitor, the processor, and alarms and a budget alert by email.
 
 Parameters:
   DomainName:
@@ -51,8 +51,20 @@ Parameters:
     MinValue: 1
     Description: Most Claude calls per calendar month (UTC), across all files. About $0.0005 a call at Haiku 5.5's prices.
 
+  # Monitoring (N6). Kept out of git: samconfig.local.toml locally, the ALERT_EMAIL secret in CI.
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Where alarms and the budget alert are emailed. Empty means no emails (the alarms still show in CloudWatch).
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 10
+    MinValue: 1
+    Description: Email when the AWS account's spend this month passes this many dollars.
+
 Conditions:
   UseRoute53: !Not [!Equals [!Ref HostedZoneId, ""]]
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
 
 Globals:
   Function:
@@ -361,6 +373,152 @@ Resources:
             ScalingConfig:
               MaximumConcurrency: 2
 
+  # --- Monitoring (N6): alarms → SNS → email ------------------------------------------------------
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: clang-drive-alerts
+      DisplayName: Clang Drive alerts
+
+  AlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  # A file failed processing three times and was set aside (it's marked failed in the app too).
+  DeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: clang-drive-processing-dlq
+      AlarmDescription: Messages are waiting in the processing dead-letter queue. Check the processor's log, then redrive or delete them.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !GetAtt ProcessingDeadLetterQueue.QueueName
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  # Over 5% of API requests failing with a 5xx in 10 minutes, once there are at least 20 requests.
+  Api5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: clang-drive-api-5xx
+      AlarmDescription: More than 5% of API requests failed with a server error over 10 minutes. Check the api function's log.
+      Metrics:
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/ApiGateway
+              MetricName: 5xx
+              Dimensions:
+                - Name: ApiId
+                  Value: !Ref HttpApi
+            Period: 600
+            Stat: Sum
+        - Id: requests
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/ApiGateway
+              MetricName: Count
+              Dimensions:
+                - Name: ApiId
+                  Value: !Ref HttpApi
+            Period: 600
+            Stat: Sum
+        - Id: rate
+          Label: Percent of requests with a 5xx
+          Expression: IF(requests >= 20, 100 * errors / requests, 0)
+          ReturnData: true
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  # The janitor throws when any of its work failed (it logs which, in one line).
+  JanitorErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: clang-drive-janitor-errors
+      AlarmDescription: The daily janitor failed. Its log's "janitor finished" line lists what went wrong.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref JanitorFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+
+  # Throttled every 5 minutes for an hour: files are piling up faster than two at a time can handle.
+  ProcessorThrottlesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: clang-drive-processor-throttles
+      AlarmDescription: The processor has been throttled for an hour. Files wait longer to become searchable; check the queue's age.
+      Namespace: AWS/Lambda
+      MetricName: Throttles
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ProcessorFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 12
+      DatapointsToAlarm: 12
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  # The whole AWS account's spend this month (Budgets has no per-stack view without cost tags).
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasAlertEmail
+    Properties:
+      Budget:
+        BudgetName: clang-drive-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+
 Outputs:
   ApiUrl:
     Description: Public base URL of the API
@@ -380,3 +538,5 @@ Outputs:
     Value: !Ref ProcessorFunction
   ProcessingDeadLetterQueueUrl:
     Value: !Ref ProcessingDeadLetterQueue
+  AlertTopicArn:
+    Value: !Ref AlertTopic

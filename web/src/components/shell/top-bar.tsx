@@ -1,10 +1,9 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { searchHref } from "@/lib/search/syntax";
 import { AccountMenu } from "./account-menu";
 import { Wordmark } from "@/components/brand/wordmark";
@@ -16,8 +15,8 @@ const isTyping = (el: Element | null) =>
 export const SEARCH_DEBOUNCE_MS = 250;
 
 /**
- * Search dominates the bar; "/" focuses it from anywhere. On phones the field folds away behind a
- * search button and opens in a row under the bar (always open on the search page). Results update as you type: the first
+ * Search dominates the bar; "/" focuses it from anywhere. On phones search has its own tab in the
+ * bottom bar, so the field shows only on the search page, in a row under the bar. Results update as you type: the first
  * keystrokes open the search page, later ones replace its query (so Back leaves search in one step).
  */
 export function TopBar() {
@@ -31,20 +30,11 @@ export function TopBar() {
   /** The query this bar last sent, so its own navigation doesn't overwrite newer typing. */
   const [sent, setSent] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const toggle = useRef<HTMLButtonElement>(null);
-  /** Phones only: whether the folded-away field is open. Wider screens always show it. */
-  const [open, setOpen] = useState(false);
-  const shown = open || onSearch;
-  const openSearch = () => {
-    // Show the field first: a hidden input can't take focus.
-    flushSync(() => setOpen(true));
-    input.current?.focus();
-  };
-  const closeSearch = () => {
-    setOpen(false);
-    // Back to the button, when it's the one showing (phones).
-    if (toggle.current?.offsetParent) toggle.current.focus();
-  };
+
+  // Arriving on an empty search page (the phone's Search tab): ready to type.
+  useEffect(() => {
+    if (onSearch && !input.current?.value) input.current?.focus();
+  }, [onSearch]);
 
   // Follow the URL when something else changes it: a filter chip, Back, leaving search.
   const [seenQ, setSeenQ] = useState(urlQ);
@@ -71,7 +61,7 @@ export function TopBar() {
     function onKey(e: KeyboardEvent) {
       if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !isTyping(document.activeElement)) {
         e.preventDefault();
-        openSearch();
+        input.current?.focus();
       }
     }
     window.addEventListener("keydown", onKey);
@@ -85,21 +75,10 @@ export function TopBar() {
           <Wordmark />
         </Link>
       </div>
-      <button
-        ref={toggle}
-        type="button"
-        aria-expanded={shown}
-        aria-controls="global-search-form"
-        aria-label={shown && !onSearch ? "Close search" : "Search"}
-        onClick={() => (shown && !onSearch ? closeSearch() : openSearch())}
-        className="ml-auto grid size-10 place-items-center rounded-md text-ink-muted hover:bg-paper-sunken hover:text-ink md:hidden"
-      >
-        {shown && !onSearch ? <X size={20} aria-hidden /> : <Search size={20} aria-hidden />}
-      </button>
       <form
         id="global-search-form"
         role="search"
-        className={`${shown ? "block" : "hidden"} relative order-last w-full pb-3 md:order-none md:block md:w-auto md:max-w-2xl md:min-w-0 md:flex-1 md:pb-0`}
+        className={`${onSearch ? "block" : "hidden"} relative order-last w-full pb-3 md:order-none md:block md:w-auto md:max-w-2xl md:min-w-0 md:flex-1 md:pb-0`}
         onSubmit={(e) => {
           e.preventDefault();
           go(value);
@@ -121,13 +100,9 @@ export function TopBar() {
           value={value}
           onChange={(e) => onType(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key !== "Escape") return;
-            if (value) {
+            if (e.key === "Escape" && value) {
               e.preventDefault();
               onType("");
-            } else if (open) {
-              e.preventDefault();
-              closeSearch();
             }
           }}
           placeholder="Search names, people, places, text…"
@@ -141,7 +116,7 @@ export function TopBar() {
           /
         </kbd>
       </form>
-      <div className="md:ml-auto">
+      <div className="ml-auto">
         <AccountMenu />
       </div>
     </header>

@@ -104,33 +104,19 @@ describe("TopBar search", () => {
 });
 
 describe("TopBar search on phones", () => {
-  it("opens under the bar from the search button, focused, and closes with the button or Escape", () => {
+  // jsdom applies no CSS: check the class that hides the field below the md breakpoint.
+  const hiddenOnPhones = (input: HTMLInputElement) => /(^| )hidden( |$)/.test(input.closest("form")!.className);
+
+  it("leaves search to the bottom bar's tab outside the search page", () => {
     const { input } = renderBar();
-    const button = screen.getByRole("button", { name: "Search" });
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(input.closest("form")!.className).toMatch(/(^| )hidden( |$)/);
-
-    act(() => button.click());
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(button.getAttribute("aria-label")).toBe("Close search");
-    expect(input.closest("form")!.className).not.toMatch(/(^| )hidden( |$)/);
-    expect(document.activeElement).toBe(input);
-
-    act(() => button.click());
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-
-    act(() => button.click());
-    fireEvent.keyDown(input, { key: "Escape" });
-    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(hiddenOnPhones(input)).toBe(true);
+    expect(screen.queryByRole("button", { name: /search/i })).toBeNull();
   });
 
-  it("stays open on the search page", () => {
-    Object.assign(nav, { pathname: "/search", search: "q=grandma" });
+  it("shows the field on the search page, focused when it's empty", () => {
+    Object.assign(nav, { pathname: "/search", search: "" });
     const { input } = renderBar();
-    const button = screen.getByRole("button", { name: "Search" });
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    act(() => button.click());
+    expect(hiddenOnPhones(input)).toBe(false);
     expect(document.activeElement).toBe(input);
-    expect(button.getAttribute("aria-expanded")).toBe("true");
   });
 });

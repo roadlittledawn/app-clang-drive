@@ -61,7 +61,7 @@ function SortHeader({ field, sort, onSort, className = "" }: { field: SortField;
       type="button"
       onClick={() => onSort(field)}
       aria-label={`Sort by ${SORT_LABELS[field]}${active ? `, ${sort.direction === "ASC" ? "ascending" : "descending"}` : ""}`}
-      className={`inline-flex items-center gap-1 label-caps hover:text-ink ${active ? "text-ink" : ""} ${className}`}
+      className={`inline-flex min-h-6 items-center gap-1 label-caps hover:text-ink ${active ? "text-ink" : ""} ${className}`}
     >
       {SORT_LABELS[field]}
       {active && <Arrow size={12} aria-hidden />}

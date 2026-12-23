@@ -7,6 +7,7 @@ import { ToastProvider } from "@/components/toast/toast-provider";
 import { UploadProvider } from "@/components/upload/upload-provider";
 import { UploadManager } from "@/lib/upload/manager";
 import { FolderView } from "./folder-view";
+import { expectAccessible } from "@/test/axe";
 
 const nav = vi.hoisted(() => ({ search: "", replace: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -83,6 +84,7 @@ describe("FolderView sorting", () => {
     await screen.findByLabelText("A");
     expect(api.gql.mock.calls[0]![1]).toMatchObject({ driveId: "d1", id: null, sort: { field: "MODIFIED", direction: "DESC" } });
     expect((screen.getByLabelText("Sort by") as HTMLSelectElement).value).toBe("MODIFIED");
+    await expectAccessible();
   });
 
   it("puts a new sort in the URL, leaving defaults out", async () => {

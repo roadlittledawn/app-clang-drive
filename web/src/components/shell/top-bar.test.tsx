@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEARCH_DEBOUNCE_MS, TopBar } from "./top-bar";
+import { expectAccessible } from "@/test/axe";
 
 const nav = vi.hoisted(() => ({ pathname: "/", search: "", replace: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -51,7 +52,7 @@ describe("TopBar search", () => {
     expect(nav.push).toHaveBeenCalledExactlyOnceWith("/search?q=grandma");
   });
 
-  it("replaces the query while on the search page, and searches at once on Enter", () => {
+  it("replaces the query while on the search page, and searches at once on Enter", async () => {
     Object.assign(nav, { pathname: "/search", search: "q=gr" });
     const { input } = renderBar();
     expect(input.value).toBe("gr");
@@ -61,6 +62,7 @@ describe("TopBar search", () => {
     act(() => vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS));
     expect(nav.replace).toHaveBeenCalledTimes(1);
     expect(nav.push).not.toHaveBeenCalled();
+    await expectAccessible();
   });
 
   it("follows the URL when a filter chip changes it, but not its own navigation", () => {

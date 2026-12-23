@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/graphql";
 import type { ItemDetails } from "@/lib/hooks/items";
 import { DetailsPanel } from "./details-panel";
+import { expectAccessible } from "@/test/axe";
 
 const zip = vi.hoisted(() => ({ zipFolder: vi.fn(async () => {}) }));
 vi.mock("@/lib/zip/start", () => zip);
@@ -99,6 +100,7 @@ describe("DetailsPanel (R23)", () => {
     expect(field("Description").textContent).toContain("(suggested by AI)");
     expect(screen.getByRole("link", { name: "wedding" }).getAttribute("href")).toBe("/search?q=wedding");
     expect(screen.getByRole("link", { name: /family/ }).textContent).toContain("suggested by AI");
+    await expectAccessible();
   });
 
   it("lets viewers preview and download, but not change anything", async () => {

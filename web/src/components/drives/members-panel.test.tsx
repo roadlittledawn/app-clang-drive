@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MembersPanel } from "./members-panel";
 import { NewDriveForm } from "./new-drive-form";
+import { expectAccessible } from "@/test/axe";
 
 const nav = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: nav.push, replace: vi.fn() }) }));
@@ -97,6 +98,7 @@ describe("MembersPanel", () => {
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Rename drive" })).toBeNull();
     expect(screen.getByRole("button", { name: "Leave drive" })).toBeTruthy();
+    await expectAccessible();
   });
 
   it("adds someone by email with the chosen role", async () => {

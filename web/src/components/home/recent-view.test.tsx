@@ -4,6 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RecentView } from "./recent-view";
+import { expectAccessible } from "@/test/axe";
 
 const nav = vi.hoisted(() => ({ replace: vi.fn(), search: "" }));
 vi.mock("next/navigation", () => ({
@@ -72,6 +73,7 @@ describe("RecentView (R36, R37)", () => {
     expect(rows[1]!.textContent).toMatch(/My Files · .* by you/);
     expect(rows[2]!.textContent).toContain("Shared with me / Plans");
     expect(api.calls.find(([n]) => n === "Recent")![1]).toMatchObject({ byMe: false });
+    await expectAccessible();
   });
 
   it("filters to By me through the URL", async () => {

@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/graphql";
 import { MoveDialog } from "./move-dialog";
+import { expectAccessible } from "@/test/axe";
 
 const api = vi.hoisted(() => ({ gql: vi.fn() }));
 vi.mock("@/lib/api/graphql", async (orig) => ({ ...(await orig<object>()), gql: api.gql }));
@@ -55,6 +56,7 @@ describe("MoveDialog", () => {
     expect(call[1]).toEqual({ ids: ["p"], driveId: "d1", parentId: "a1" });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onMoved).toHaveBeenCalledWith({ id: "a1", name: "Old" });
+    await expectAccessible();
   });
 
   it("works by keyboard: arrows, → to open, Backspace to go up", async () => {

@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api/graphql";
 import type { ItemDetails } from "@/lib/hooks/items";
 import type { ShareEntry } from "@/lib/hooks/shares";
 import { ShareSection } from "./share-section";
+import { expectAccessible } from "@/test/axe";
 
 const api = vi.hoisted(() => ({ gql: vi.fn() }));
 vi.mock("@/lib/api/graphql", async (orig) => ({ ...(await orig<object>()), gql: api.gql }));
@@ -78,6 +79,7 @@ describe("ShareSection", () => {
     expect(screen.getByText(/Can also add, rename, move/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Share" }));
     expect(calls).toEqual([{ itemId: "f1", user: { userId: "bob" }, role: "EDITOR" }]);
+    await expectAccessible();
   });
 
   it("invites an email address nobody has signed in with (R3)", async () => {

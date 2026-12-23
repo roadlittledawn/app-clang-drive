@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BottomDock } from "@/components/shell/bottom-dock";
 import { TOAST_MS, ToastStore } from "@/lib/toast/store";
 import { ToastProvider } from "./toast-provider";
+import { expectAccessible } from "@/test/axe";
 
 let store: ToastStore;
 function renderDock(tray = <section aria-label="Uploads" />) {
@@ -25,13 +26,14 @@ afterEach(() => {
 });
 
 describe("toasts", () => {
-  it("sit above the upload tray, newest last, at most three", () => {
+  it("sit above the upload tray, newest last, at most three", async () => {
     renderDock();
     for (const n of [1, 2, 3, 4]) show(`Toast ${n}`);
     expect(toastTexts()).toEqual(["Toast 2", "Toast 3", "Toast 4"]);
     const list = screen.getByRole("list", { name: "Notifications" });
     const tray = screen.getByRole("region", { name: "Uploads" });
     expect(list.compareDocumentPosition(tray) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expectAccessible();
   });
 
   it("dismiss themselves after 8 seconds", () => {

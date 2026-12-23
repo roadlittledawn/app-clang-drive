@@ -1,23 +1,29 @@
 import type { Metadata, Viewport } from "next";
-import { Hanken_Grotesk, Monoton, Newsreader } from "next/font/google";
+import { Atkinson_Hyperlegible_Next, Monoton, Schibsted_Grotesk } from "next/font/google";
 import "./globals.css";
 
-const newsreader = Newsreader({
-  variable: "--font-newsreader",
+/** Headings and drive names. */
+const schibsted = Schibsted_Grotesk({
+  variable: "--font-schibsted",
   subsets: ["latin"],
   style: ["normal", "italic"],
-  axes: ["opsz"],
 });
 
+/** Everything else: built so similar characters (I l 1, 0 O) are easy to tell apart. */
+const atkinson = Atkinson_Hyperlegible_Next({
+  variable: "--font-atkinson",
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  // Next has no metrics for this font, so the matched fallback is declared in globals.css.
+  adjustFontFallback: false,
+  fallback: ["Atkinson Fallback", "ui-sans-serif", "system-ui", "sans-serif"],
+});
+
+/** The wordmark only. */
 const monoton = Monoton({
   variable: "--font-monoton",
   subsets: ["latin"],
   weight: "400",
-});
-
-const hanken = Hanken_Grotesk({
-  variable: "--font-hanken",
-  subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
@@ -34,7 +40,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${newsreader.variable} ${hanken.variable} ${monoton.variable} h-full antialiased`}>
+    <html lang="en" className={`${schibsted.variable} ${atkinson.variable} ${monoton.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

@@ -38,9 +38,10 @@
   --color-cat-media: light-dark(oklch(52% 0.08 310), oklch(70% 0.07 310));
   --color-cat-other: light-dark(oklch(55% 0.015 70), oklch(68% 0.012 70));
 
-  /* Type: Newsreader for display, Hanken Grotesk for UI and data. */
-  --font-display: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
-  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  /* Type: Schibsted Grotesk for headings and drive names (bold, tight), Atkinson Hyperlegible Next for
+     the interface and data. */
+  --font-display: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
 
   /* Fluid modular scale (~1.2 at small widths, ~1.25 wide). */
   --text-xs: clamp(0.75rem, 0.73rem + 0.08vw, 0.8rem);
@@ -59,6 +60,20 @@
   --radius-md: 6px;
 
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/*
+ * Arial resized to Atkinson Hyperlegible Next's metrics, so text doesn't move when the font arrives.
+ * Measured from the font file (units per em 1000, ascent 984, descent 316, no line gap; average
+ * English letter width within 0.1% of Arial's). Re-measure if the font is ever changed.
+ */
+@font-face {
+  font-family: "Atkinson Fallback";
+  src: local("Arial"), local("ArialMT"), local("Helvetica");
+  size-adjust: 99.97%;
+  ascent-override: 98.43%;
+  descent-override: 31.61%;
+  line-gap-override: 0%;
 }
 
 :root {
@@ -195,6 +210,15 @@ body {
   }
 }
 
+/* The heading face is set bold and tight wherever it's used; utilities (font-normal, tracking-*) still
+   override it, being in a later layer. */
+@layer components {
+  .font-display {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+}
+
 /* Rendered markdown in file previews: the archive's type, quietly. */
 .markdown {
   font-size: var(--text-base);
@@ -206,6 +230,8 @@ body {
   & h2,
   & h3 {
     font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
     line-height: 1.2;
     margin-top: 1.4em;
   }

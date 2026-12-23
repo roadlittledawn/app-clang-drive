@@ -236,7 +236,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: alarms for DLQ depth, api 5xx rate, janitor errors and processor throttles, through SNS email; a $10/month budget alert; 30-day log retention.
   - Verify: `sam validate`. Manual: confirm the SNS subscription and trigger a test alarm.
 
-- [ ] **34. style(web): typography: Monoton wordmark, then the heading and UI typefaces** 🧑
+- [x] **34. style(web): typography: Monoton wordmark, then the heading and UI typefaces** 🧑
   - Covers: N7, N8
   - Change:
     - the "Clang Drive" wordmark (rail, phone top bar, sign-in and no-access pages) set in [Monoton](https://fonts.google.com/specimen/Monoton); the wordmark keeps "Clang Drive" as its accessible name. add some pizzazz to it by giving each letter neon rainbow colors and have it shimmer
@@ -244,7 +244,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - the heading and UI typefaces you choose replace Newsreader and Hanken Grotesk in `--font-display` and `--font-sans`; re-check the type scale, line heights and the italic used in headings (the replacement may have no italic)
     - fonts self-hosted with `next/font` (no request to Google at runtime), with fallback metrics so nothing jumps while they load
   - Done first (own commit): the wordmark, chosen from a preview: '80s neon (pink, violet, electric blue, lime, orange; deeper on light paper), the full spectrum traveling across the word every 6 s, no glow; holds still with Reduce motion (your choice), plain text in forced-colors mode
-  - Blocked on: your heading and UI font choices
+  - Done: chosen from a preview of seven sans-serif options: Schibsted Grotesk (headings and drive names, bold, tight, true italics) and Atkinson Hyperlegible Next (interface). Both self-hosted with `next/font`; Next has no fallback metrics for Atkinson, so `globals.css` declares a measured "Atkinson Fallback" (Arial with size and line overrides)
   - Verify: tokens and contrast tests still pass. Manual: the wordmark and headings in light and dark, on desktop and phone.
 
 - [ ] **35. fix(web): polish pass**

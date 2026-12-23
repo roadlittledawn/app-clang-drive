@@ -22,7 +22,7 @@ function Snippet({ hit }: { hit: Hit }) {
   const h = hit.highlights[0];
   if (!h) return null;
   return (
-    <p className="mt-1 line-clamp-2 font-display text-[0.95rem] leading-snug text-ink-muted italic">
+    <p className="mt-1 line-clamp-2 font-display text-[0.95rem] font-normal leading-snug tracking-normal text-ink-muted italic">
       {h.field === "description.value" ? "" : "…"}
       {h.parts.map((p, i) =>
         p.hit ? (

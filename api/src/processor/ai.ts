@@ -123,6 +123,54 @@ export function isTransientAiError(err: unknown): boolean {
 }
 
 /**
+ * An AiClient whose key is read on first use (from SSM, in the Lambda). Until the key exists,
+ * ready() is false, and it's looked up again at most every 10 minutes. When Claude rejects the key
+ * (it was replaced), the key is read again and the call retried once, so a new key takes effect
+ * without waiting for the Lambda's instances to be replaced.
+ */
+export function keyedAi(
+  readKey: () => Promise<string>,
+  makeClient: (key: string) => AiClient,
+  now: () => number = Date.now,
+): AiClient {
+  let client: AiClient | undefined;
+  let key: string | undefined;
+  let missingSince: number | undefined;
+  const load = async (): Promise<boolean> => {
+    try {
+      key = await readKey();
+      client = makeClient(key);
+      missingSince = undefined;
+      return true;
+    } catch (err) {
+      if ((err as { name?: string }).name !== "ParameterNotFound") throw err;
+      missingSince = now();
+      return false;
+    }
+  };
+  const ready = async () => {
+    if (client) return true;
+    if (missingSince !== undefined && now() - missingSince < 10 * 60_000) return false;
+    return load();
+  };
+  return {
+    ready,
+    async describe(input) {
+      if (!(await ready())) throw new Error("Claude API key isn't stored");
+      try {
+        return await client!.describe(input);
+      } catch (err) {
+        if (!(err instanceof Anthropic.AuthenticationError)) throw err;
+        const rejected = key;
+        client = undefined;
+        if (!(await load()) || key === rejected) throw err;
+        return client!.describe(input);
+      }
+    },
+  };
+}
+
+/**
  * The monthly cap on Claude calls (N6), counted in `counters` as `ai-calls-YYYY-MM` (UTC). A call is
  * reserved before it's made, so the cap holds with two processors running at once.
  */

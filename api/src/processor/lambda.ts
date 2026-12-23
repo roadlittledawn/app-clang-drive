@@ -1,10 +1,11 @@
+import { SSMClient } from "@aws-sdk/client-ssm";
 import type { SQSEvent, SQSBatchResponse } from "aws-lambda";
 import { loadConfig } from "../config.js";
 import { createDbProvider } from "../db/mongo.js";
 import { createS3Client, FileStore } from "../files/store.js";
 import { ItemsRepository } from "../items/repository.js";
 import { ssmSecret } from "../secrets.js";
-import { AiBudget, createClaudeAi, type AiClient } from "./ai.js";
+import { AiBudget, createClaudeAi, keyedAi } from "./ai.js";
 import { processItem, type ProcessorDeps } from "./process.js";
 
 const config = loadConfig();
@@ -15,40 +16,13 @@ const uri = config.mongo.uri ? () => Promise.resolve(config.mongo.uri!) : ssmSec
 const db = createDbProvider(uri, config.mongo.dbName);
 const log = (obj: Record<string, unknown>) => console.log(JSON.stringify(obj));
 
-/**
- * Claude, with the key read from SSM on first use. Until the key parameter exists, ready() is false
- * and files are processed without AI (checked again at most every 10 minutes).
- */
-function lazyAi(keyParam: string, model: string): AiClient {
-  let key = ssmSecret(keyParam, config.awsRegion);
-  let client: AiClient | undefined;
-  let missingSince: number | undefined;
-  return {
-    async ready() {
-      if (client) return true;
-      if (missingSince !== undefined && Date.now() - missingSince < 10 * 60_000) return false;
-      try {
-        client = createClaudeAi(await key(), model);
-        return true;
-      } catch (err) {
-        if ((err as { name?: string }).name !== "ParameterNotFound") throw err;
-        missingSince = Date.now();
-        key = ssmSecret(keyParam, config.awsRegion);
-        return false;
-      }
-    },
-    async describe(input) {
-      if (!client && !(await this.ready!())) throw new Error("Claude API key isn't stored");
-      return client!.describe(input);
-    },
-  };
-}
-
+const ssm = new SSMClient({ region: config.awsRegion });
 const aiOn = config.ai.enabled && !!config.ai.apiKeyParam;
 const deps: ProcessorDeps = {
   items: new ItemsRepository(db),
   files: new FileStore(createS3Client({ region: config.awsRegion }), config.filesBucket),
-  ai: aiOn ? lazyAi(config.ai.apiKeyParam!, config.ai.model) : undefined,
+  // The key isn't cached by ssmSecret here: keyedAi decides when to read it again.
+  ai: aiOn ? keyedAi(() => ssmSecret(config.ai.apiKeyParam!, config.awsRegion, ssm)(), (key) => createClaudeAi(key, config.ai.model)) : undefined,
   budget: aiOn ? new AiBudget(db, config.ai.monthlyCallLimit) : undefined,
   log,
 };

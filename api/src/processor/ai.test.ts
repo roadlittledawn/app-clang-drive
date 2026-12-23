@@ -3,7 +3,7 @@ import { type Db } from "mongodb";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { startTestMongo } from "../test/mongo.js";
 import { scannedPdf } from "../test/fixtures.js";
-import { AiBudget, clean, ClaudeAi, isTransientAiError } from "./ai.js";
+import { AiBudget, clean, ClaudeAi, isTransientAiError, keyedAi, type AiClient } from "./ai.js";
 import { pdfChunks } from "./pdf-chunks.js";
 import { claudeSize } from "./thumbnails.js";
 
@@ -106,5 +106,48 @@ describe("AiBudget (N6)", () => {
     expect(await budget.used()).toBe(5);
     now = new Date("2027-02-01T00:30:00Z");
     expect(await budget.reserve()).toBe(true);
+  });
+});
+
+describe("keyedAi", () => {
+  const input = { kind: "text" as const, name: "a.txt", text: "hi" };
+  const result = { description: "d", tags: [], text: "" };
+  const rejected = () => new Anthropic.AuthenticationError(401, { type: "error" }, "invalid x-api-key", new Headers());
+  const notFound = () => Object.assign(new Error("missing"), { name: "ParameterNotFound" });
+
+  it("rereads the key when Claude rejects it, and retries the call once with the new one", async () => {
+    const keys = ["old", "new"];
+    const calls: string[] = [];
+    const ai = keyedAi(
+      async () => keys[0]!,
+      (key): AiClient => ({ describe: async () => (calls.push(key), key === "old" ? Promise.reject(rejected()) : result) }),
+    );
+    await expect(ai.describe(input)).rejects.toBeInstanceOf(Anthropic.AuthenticationError); // same key: no retry
+    expect(calls).toEqual(["old"]);
+    keys.shift();
+    await expect(ai.describe(input)).resolves.toEqual(result);
+    expect(calls).toEqual(["old", "old", "new"]);
+    await ai.describe(input);
+    expect(calls).toEqual(["old", "old", "new", "new"]);
+  });
+
+  it("looks for a missing key at most every 10 minutes", async () => {
+    let t = 0;
+    let reads = 0;
+    let stored = false;
+    const ai = keyedAi(
+      async () => (reads++, stored ? "k" : Promise.reject(notFound())),
+      () => ({ describe: async () => result }),
+      () => t,
+    );
+    expect(await ai.ready!()).toBe(false);
+    stored = true;
+    t = 9 * 60_000;
+    expect(await ai.ready!()).toBe(false);
+    expect(reads).toBe(1);
+    t = 10 * 60_000;
+    expect(await ai.ready!()).toBe(true);
+    await expect(ai.describe(input)).resolves.toEqual(result);
+    expect(reads).toBe(2);
   });
 });

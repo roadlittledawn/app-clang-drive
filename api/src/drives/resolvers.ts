@@ -3,6 +3,7 @@ import type { ObjectId } from "mongodb";
 import { can, driveRole, type DriveRole, type Role } from "../access/roles.js";
 import { gqlError } from "../graphql/errors.js";
 import { cleanEmail, cleanName } from "../graphql/validate.js";
+import { purgesAt } from "../trash/purge.js";
 import { repos } from "../graphql/context.js";
 import type { DriveDoc, DrivesRepository, MemberChange } from "./repository.js";
 
@@ -12,6 +13,8 @@ export const driveSchema = /* GraphQL */ `
     drives: [Drive!]!
     "A drive you're a member of (or own). Null when it doesn't exist or you have no access."
     drive(id: ID!): Drive
+    "Shared drives you manage that were deleted and can still be restored (R9), most recent first."
+    deletedDrives: [Drive!]!
   }
 
   extend type Mutation {
@@ -26,6 +29,13 @@ export const driveSchema = /* GraphQL */ `
     member a manager. A drive always keeps at least one manager (code CONFLICT, reason LAST_MANAGER).
     """
     setMember(driveId: ID!, user: PrincipalInput!, role: DriveRole): Drive!
+    """
+    Deletes a shared drive (managers, R9). It leaves everyone's drive list and waits in its managers'
+    trash for 30 days, then is deleted for good with everything in it. Not available to API keys.
+    """
+    deleteDrive(id: ID!): Boolean!
+    "Brings back a deleted shared drive (its managers)."
+    restoreDrive(id: ID!): Drive!
   }
 
   enum DriveKind {
@@ -85,10 +95,15 @@ export const driveSchema = /* GraphQL */ `
     "Bytes of all files in the drive, trash included."
     bytesUsed: Float!
     createdAt: DateTime!
+    "Deleted drives only (see deletedDrives)."
+    deletedAt: DateTime
+    "When a deleted drive is deleted for good."
+    purgesAt: DateTime
   }
 `;
 
-export type DriveParent = DriveDoc & { myRole: Role };
+/** viaShare: reached through a shared item by someone who isn't a member. */
+export type DriveParent = DriveDoc & { myRole: Role; viaShare?: boolean };
 type Ctx = MercuriusContext;
 
 export const withRole = (userId: string, d: DriveDoc): DriveParent => ({ ...d, myRole: driveRole(userId, d) });
@@ -139,6 +154,8 @@ export const driveResolvers = {
       await repos(ctx).drives.ensurePersonal(ctx.auth.userId);
       return visibleDrive(ctx, args.id).catch(() => null);
     },
+    deletedDrives: async (_root: unknown, _args: unknown, ctx: Ctx): Promise<DriveParent[]> =>
+      (await repos(ctx).drives.listDeletedManagedBy(ctx.auth.userId)).map((d) => withRole(ctx.auth.userId, d)),
   },
 
   Mutation: {
@@ -153,6 +170,26 @@ export const driveResolvers = {
       if (!can(drive.myRole, "renameDrive")) throw gqlError("FORBIDDEN", "Only a manager can rename this drive.");
       const name = cleanName(args.name, "Drive name");
       if (!(await repos(ctx).drives.rename(drive._id, name))) check("gone");
+      return reload(ctx, drive._id);
+    },
+
+    deleteDrive: async (_root: unknown, args: { id: string }, ctx: Ctx): Promise<boolean> => {
+      if (ctx.auth.viaApiKey) throw gqlError("FORBIDDEN", "API keys can't delete drives.");
+      const drive = await visibleDrive(ctx, args.id);
+      if (drive.kind === "personal") throw gqlError("BAD_USER_INPUT", "Your personal drive can't be deleted.");
+      if (!can(drive.myRole, "deleteDrive")) throw gqlError("FORBIDDEN", "Only a manager can delete this drive.");
+      if (!(await repos(ctx).drives.markDeleted(drive._id, ctx.auth.userId))) check("gone");
+      return true;
+    },
+
+    restoreDrive: async (_root: unknown, args: { id: string }, ctx: Ctx): Promise<DriveParent> => {
+      const { drives } = repos(ctx);
+      const drive = await drives.findById(args.id);
+      // Deleted drives are only visible to their managers.
+      if (!drive?.deletedAt || driveRole(ctx.auth.userId, drive) !== "manager") {
+        throw gqlError("NOT_FOUND", "That drive isn't in your trash.");
+      }
+      if (!(await drives.restore(drive._id))) throw gqlError("NOT_FOUND", "That drive isn't in your trash.");
       return reload(ctx, drive._id);
     },
 
@@ -214,7 +251,11 @@ export const driveResolvers = {
     id: (d: DriveParent) => d._id.toHexString(),
     kind: (d: DriveParent) => d.kind.toUpperCase(),
     myRole: (d: DriveParent) => d.myRole.toUpperCase(),
+    deletedAt: (d: DriveParent) => d.deletedAt ?? null,
+    purgesAt: (d: DriveParent) => (d.deletedAt ? purgesAt(d.deletedAt) : null),
     members: async (d: DriveParent, _args: unknown, ctx: Ctx) => {
+      // Someone who only has a share in this drive doesn't get its member list.
+      if (d.viaShare) return [];
       const members = d.members ?? [];
       const people = await repos(ctx).users.findByIds(members.map((m) => m.userId));
       return members.map((m) => {

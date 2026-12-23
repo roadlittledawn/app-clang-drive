@@ -146,37 +146,37 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 ## Milestone D: Sharing and trash
 
-- [ ] **21. feat(api): share with users, pending email shares, and Shared with me**
+- [x] **21. feat(api): share with users, pending email shares, and Shared with me**
   - Covers: R3, R28, R29, R30, R31, R35, N1
   - Change: `shares` collection; `share` mutation (owner/manager only); pending shares resolved at sign-in; share role in `effectiveRole` (ancestors); the `sharedWithMe` query (the `users` picker query already exists, from task 12). Load share grants in `access/resolve.ts` (`roleOn`), which every item resolver already calls. For a user with no drive role, trim `Item.path` and `FolderPage` breadcrumbs to start at the shared root, so folder names above it don't leak (R35).
   - Verify: integration tests: folder share covers new children; revoke; an editor can't re-share; no leaks in listings or search for unshared siblings.
 
-- [ ] **22. feat(web): share panel and Shared with me view**
+- [x] **22. feat(web): share panel and Shared with me view**
   - Covers: R3, R28, R29, R30, R31
   - Change: share side panel (people picker with email fallback, roles, revoke); Shared with me page showing who shared and when.
   - Verify: component tests. Manual: share a folder with a second account and check it from that account.
 
-- [ ] **23. feat: public links**
+- [x] **23. feat: public links**
   - Covers: R32, R33, R34, N3
   - Change: api `createLink` and `revokeLink` (256-bit token, stored as a hash, expiry required); `/public/:token/*` routes with subtree and trash checks and per-IP rate limiting; web `/s/:token` page; link management in the share panel.
   - Verify: integration tests for expired, revoked, out-of-subtree, trashed and rate-limited links. Manual: open a link in a private window.
 
-- [ ] **24. feat(api): trash, restore, permanent delete, and drive delete/restore**
+- [x] **24. feat(api): trash, restore, permanent delete, and drive delete/restore**
   - Covers: R9, R24, R25, R27
   - Change: `trashItems`, `restoreItems` (missing parent → root; name conflicts), `deleteForever` (S3 first, then documents, then `bytesUsed`), `deleteDrive` and `restoreDrive`, `trash` query.
   - Verify: integration tests for subtree trash and restore, restore to root, ordering when a delete fails partway, and permissions.
 
-- [ ] **25. feat(web): Trash view**
+- [x] **25. feat(web): Trash view**
   - Covers: R9, R24, R25, R27
   - Change: Trash page per drive, restore, delete forever (owner/manager), "Drive: X" entries, days-remaining labels.
   - Verify: component tests. Manual: trash and restore a folder.
 
-- [ ] **26. feat(infra): janitor Lambda on a daily schedule**
+- [x] **26. feat(infra): janitor Lambda on a daily schedule**
   - Covers: R26
   - Change: janitor Lambda and EventBridge schedule: purge trash older than 30 days and deleted drives, remove `uploading` items older than 24 h, reconcile `bytesUsed` weekly; its own IAM role.
   - Verify: integration tests of the janitor against seeded dates. Manual: invoke it once on prod and check the logged counts.
 
-- [ ] **27. feat: home page with Recent and storage usage**
+- [x] **27. feat: home page with Recent and storage usage**
   - Covers: R36, R37, R39
   - Change: api `recent` (with "by me") and `storage`; web home with a Recent list, a "by me" toggle, storage in the rail, and an admin total.
   - Verify: integration tests for Recent access filtering and ordering. Manual: upload, then see the file at the top of Recent.

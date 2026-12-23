@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Eye, FolderInput, Pencil, Sparkles, X } from "lucide-react";
+import { Download, Eye, FolderInput, Pencil, Share2, Sparkles, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { driveHref } from "@/components/shell/nav";
@@ -14,6 +14,7 @@ import { formatDateTime, typeLabel } from "@/lib/items/labels";
 import { formatDateValue, searchHref } from "@/lib/search/syntax";
 import { ItemIcon } from "./item-icon";
 import { RenameField } from "./rename-field";
+import { canShareRole, ShareSection } from "./share-section";
 
 const folderHref = (driveId: string, id: string) => `${driveHref(driveId)}/folder/${id}`;
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : "Something went wrong.");
@@ -45,20 +46,34 @@ export function DetailsPanel({
   onClose,
   onMove,
   onPreview,
+  onTrash,
+  startSharing = false,
 }: {
   itemId: string;
+  /** Open with the share field focused (a folder's Share button). */
+  startSharing?: boolean;
   onClose: () => void;
-  onMove: (item: ItemDetails) => void;
+  /** Left out where there's no folder to move within (Shared with me). */
+  onMove?: (item: ItemDetails) => void;
   onPreview: (item: ItemDetails) => void;
+  /** Moves it to the trash (editors); left out where the page can't follow it there. */
+  onTrash?: (item: ItemDetails) => void;
 }) {
   const { data: item, isPending, isError, error } = useItem(itemId);
   const rename = useRenameItem();
   const heading = useRef<HTMLHeadingElement>(null);
+  const shareInput = useRef<HTMLInputElement>(null);
   const [renaming, setRenaming] = useState(false);
   const [editing, setEditing] = useState(false);
   const [downloadError, setDownloadError] = useState<string>();
 
-  useEffect(() => heading.current?.focus(), [itemId]);
+  useEffect(() => {
+    if (!startSharing) heading.current?.focus();
+  }, [itemId, startSharing]);
+  const loaded = !!item;
+  useEffect(() => {
+    if (startSharing && loaded) shareInput.current?.focus();
+  }, [startSharing, loaded]);
 
   const shell = (title: ReactNode, children: ReactNode) => (
     <aside
@@ -100,14 +115,8 @@ export function DetailsPanel({
   }
 
   const editable = canEditRole(item.myRole);
-  const driveName = item.drive.kind === "PERSONAL" ? "My Files" : item.drive.name;
-  const memberCount = item.drive.members.length;
-  const access =
-    item.drive.kind === "PERSONAL"
-      ? item.myRole === "OWNER"
-        ? "Only you can see this."
-        : "Shared with you from someone's My Files."
-      : `Everyone in ${item.drive.name} can see this (${memberCount} ${memberCount === 1 ? "person" : "people"}).`;
+  const viaShare = item.drive.myRole === "NONE";
+  const driveName = viaShare ? "Shared with me" : item.drive.kind === "PERSONAL" ? "My Files" : item.drive.name;
 
   const title = renaming ? (
     <div className="mt-1">
@@ -166,12 +175,24 @@ export function DetailsPanel({
           <button type="button" onClick={() => setRenaming(true)} className={button} aria-keyshortcuts="F2">
             <Pencil size={15} aria-hidden /> Rename
           </button>
-          <button type="button" onClick={() => onMove(item)} className={button}>
-            <FolderInput size={15} aria-hidden /> Move to…
-          </button>
+          {onMove && (
+            <button type="button" onClick={() => onMove(item)} className={button}>
+              <FolderInput size={15} aria-hidden /> Move to…
+            </button>
+          )}
           <button type="button" onClick={() => setEditing(true)} className={button}>
             Edit details
           </button>
+          {canShareRole(item.myRole) && (
+            <button type="button" onClick={() => shareInput.current?.focus()} className={button}>
+              <Share2 size={15} aria-hidden /> Share
+            </button>
+          )}
+          {onTrash && (
+            <button type="button" onClick={() => onTrash(item)} className={`${button} hover:text-signal`} aria-keyshortcuts="Delete">
+              <Trash2 size={15} aria-hidden /> Move to trash
+            </button>
+          )}
         </div>
       )}
 
@@ -229,7 +250,7 @@ export function DetailsPanel({
           </Field>
           {item.kind === "FILE" && <Field label="Size">{formatBytes(item.size)}</Field>}
           <Field label="Location">
-            <Link href={driveHref(item.driveId)} className="underline-offset-4 hover:underline">
+            <Link href={viaShare ? "/shared" : driveHref(item.driveId)} className="underline-offset-4 hover:underline">
               {driveName}
             </Link>
             {item.path.map((p) => (
@@ -249,9 +270,10 @@ export function DetailsPanel({
             <span className="tabular">{formatDateTime(item.modifiedAt)}</span>
           </Field>
           <Field label="Last edited by">{item.lastEditor.name ?? item.lastEditor.email ?? <Empty />}</Field>
-          <Field label="Who can see it">{access}</Field>
         </dl>
       </section>
+
+      <ShareSection item={item} inputRef={shareInput} />
     </>,
   );
 }

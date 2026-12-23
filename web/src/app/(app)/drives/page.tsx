@@ -6,6 +6,7 @@ import { useState } from "react";
 import { NewDriveForm } from "@/components/drives/new-drive-form";
 import { driveHref, splitDrives } from "@/components/shell/nav";
 import { EmptyState } from "@/components/ui/empty-state";
+import { StorageSummary } from "@/components/shell/storage-summary";
 import { PageHeader } from "@/components/ui/page-header";
 import { useDrives } from "@/lib/hooks/drives";
 
@@ -63,6 +64,7 @@ export default function DrivesPage() {
           </li>
         </ul>
       )}
+      <StorageSummary className="mx-gutter mt-8 max-w-xs" />
       {data && shared.length === 0 && !creating && (
         <div className="mt-6">
           <EmptyState title="No shared drives yet">

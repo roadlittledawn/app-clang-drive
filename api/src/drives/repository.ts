@@ -138,6 +138,65 @@ export class DrivesRepository {
     return res.matchedCount === 1;
   }
 
+  /** Deletes a live shared drive (R9): it leaves navigation and waits in its managers' Trash. */
+  async markDeleted(id: ObjectId, by: string): Promise<boolean> {
+    const res = await (await this.collection()).updateOne(liveShared(id), { $set: { deletedAt: this.now(), deletedBy: by } });
+    return res.matchedCount === 1;
+  }
+
+  /** Brings a deleted shared drive back. False when it isn't deleted (or doesn't exist). */
+  async restore(id: ObjectId): Promise<boolean> {
+    const res = await (await this.collection()).updateOne(
+      { _id: id, kind: "shared", deletedAt: { $exists: true } },
+      { $unset: { deletedAt: "", deletedBy: "" } },
+    );
+    return res.matchedCount === 1;
+  }
+
+  /** Shared drives deleted before `before`, oldest first (the janitor purges them, R9). */
+  async deletedBefore(before: Date): Promise<DriveDoc[]> {
+    return (await this.collection()).find({ kind: "shared", deletedAt: { $lt: before } }).sort({ deletedAt: 1 }).toArray();
+  }
+
+  /** Ids of deleted drives (few): what someone's shares must not reach into. */
+  async deletedIds(): Promise<ObjectId[]> {
+    return (await (await this.collection()).find({ deletedAt: { $exists: true } }, { projection: { _id: 1 } }).toArray()).map((d) => d._id);
+  }
+
+  /** bytesUsed across every drive, deleted ones included (they still hold files until purged). */
+  async totalBytes(): Promise<number> {
+    const [row] = await (await this.collection()).aggregate<{ bytes: number }>([{ $group: { _id: null, bytes: { $sum: "$bytesUsed" } } }]).toArray();
+    return row?.bytes ?? 0;
+  }
+
+  /** The database's data size, for admins watching the Atlas free tier's 512 MB. */
+  async databaseBytes(): Promise<number> {
+    const stats = await (await this.db()).stats();
+    return Number(stats.dataSize ?? 0) + Number(stats.indexSize ?? 0);
+  }
+
+  /** Every drive's id and recorded bytesUsed, for the weekly reconcile. */
+  async allBytesUsed(): Promise<{ _id: ObjectId; bytesUsed: number }[]> {
+    return (await this.collection()).find({}, { projection: { bytesUsed: 1 } }).toArray();
+  }
+
+  async setBytes(id: ObjectId, bytes: number): Promise<void> {
+    await (await this.collection()).updateOne({ _id: id }, { $set: { bytesUsed: bytes } });
+  }
+
+  /** Removes a deleted drive's document, once everything in it is gone. */
+  async deletePurged(id: ObjectId): Promise<void> {
+    await (await this.collection()).deleteOne({ _id: id, deletedAt: { $exists: true } });
+  }
+
+  /** Deleted shared drives the user manages, most recently deleted first (their Trash entries). */
+  async listDeletedManagedBy(userId: string): Promise<DriveDoc[]> {
+    return (await this.collection())
+      .find({ kind: "shared", deletedAt: { $exists: true }, members: { $elemMatch: { userId, role: "manager" } } })
+      .sort({ deletedAt: -1, _id: -1 })
+      .toArray();
+  }
+
   /** Adds a user as a member and drops any pending invite for their email. */
   async addMember(id: ObjectId, member: DriveMember, email?: string): Promise<MemberChange> {
     const update: UpdateFilter<DriveDoc> = { $push: { members: member } };

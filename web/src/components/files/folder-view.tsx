@@ -1,10 +1,12 @@
 "use client";
 
-import { FolderPlus, Users } from "lucide-react";
+import { FolderPlus, Share2, Users } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MembersPanel } from "@/components/drives/members-panel";
 import { useMoveItems, useRenameItem } from "@/lib/hooks/items";
+import { useRestoreItems, useTrashItems } from "@/lib/hooks/trash";
+import { useToasts } from "@/components/toast/toast-provider";
 import { driveHref } from "@/components/shell/nav";
 import { DropOverlay, type Dropped } from "@/components/upload/drop-overlay";
 import { UploadButton } from "@/components/upload/upload-button";
@@ -18,6 +20,7 @@ import { useCreateFolder, useFolder } from "@/lib/hooks/folder";
 import { useViewMode } from "@/lib/hooks/view-mode";
 import { Breadcrumbs, type Crumb } from "./breadcrumbs";
 import { DetailsPanel } from "./details-panel";
+import { canShareRole } from "./share-section";
 import { FilePreview } from "./file-preview";
 import { MoveDialog, type MoveSubject } from "./move-dialog";
 import { RenameField } from "./rename-field";
@@ -54,7 +57,11 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const moveItems = useMoveItems();
   const [renamingId, setRenamingId] = useState<string>();
   const [moving, setMoving] = useState<MoveSubject[]>();
-  const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
+  // Successes go to toasts; errors stay here, on the page, until the next action.
+  const [error, setError] = useState<string>();
+  const toasts = useToasts();
+  const trashItems = useTrashItems(driveId);
+  const restoreItems = useRestoreItems(driveId);
 
   const replaceParams = (next: URLSearchParams) => {
     const qs = next.toString();
@@ -72,12 +79,14 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
     replaceParams(next);
     if (!open) requestAnimationFrame(() => membersButton.current?.focus());
   };
-  const showDetails = (id: string | undefined) => {
+  const showDetails = (id: string | undefined, opts: { share?: boolean } = {}) => {
     const next = new URLSearchParams(params);
     next.delete("panel");
     next.delete("preview");
+    next.delete("share");
     if (id) next.set("item", id);
     else next.delete("item");
+    if (id && opts.share) next.set("share", "1");
     replaceParams(next);
   };
   const showPreview = (id: string | undefined) => {
@@ -170,12 +179,14 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   }
 
   const { drive, folder, myRole } = first;
+  // Someone with only a share starts from Shared with me, not the drive (which they can't open).
+  const viaShare = drive.myRole === "NONE";
   const driveTitle = drive.kind === "PERSONAL" ? "My Files" : drive.name;
   const title = folder ? folder.name : driveTitle;
   const editable = canEdit(myRole);
   const crumbs: Crumb[] = folder
     ? [
-        { label: driveTitle, href: driveHref(driveId), folderId: null },
+        viaShare ? { label: "Shared with me", href: "/shared" } : { label: driveTitle, href: driveHref(driveId), folderId: null },
         ...folder.path.map((p) => ({ label: p.name, href: folderHref(driveId, p.id), folderId: p.id })),
         { label: folder.name, href: folderHref(driveId, folder.id) },
       ]
@@ -183,7 +194,9 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const parentHref = folder
     ? folder.path.length
       ? folderHref(driveId, folder.path[folder.path.length - 1]!.id)
-      : driveHref(driveId)
+      : viaShare
+        ? "/shared"
+        : driveHref(driveId)
     : undefined;
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -197,13 +210,45 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
 
   const moveInto = async (draggedId: string, target: { id: string | null; name: string }) => {
     const dragged = items.find((i) => i.id === draggedId);
-    setNotice(undefined);
+    setError(undefined);
     try {
       await moveItems.mutateAsync({ ids: [draggedId], driveId, parentId: target.id });
-      setNotice({ text: `Moved ${dragged ? `“${dragged.name}”` : "it"} into ${target.name}.` });
+      toasts.show({ text: `Moved ${dragged ? `“${dragged.name}”` : "it"} into ${target.name}.` });
     } catch (err) {
-      setNotice({ text: err instanceof Error ? err.message : "Couldn't move it.", error: true });
+      setError(err instanceof Error ? err.message : "Couldn't move it.");
     }
+  };
+  // Moves an item to the trash, with Undo (R24). Trashing the folder on screen goes up a level.
+  const trash = async (item: { id: string; name: string }) => {
+    setError(undefined);
+    try {
+      await trashItems.mutateAsync([item.id]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't move it to the trash.");
+      return;
+    }
+    if (highlightId === item.id) showDetails(undefined);
+    // Keep keyboard focus in the list: on the next item, or the one before when it was last.
+    const at = items.findIndex((i) => i.id === item.id);
+    const neighbor = at === -1 ? undefined : (items[at + 1] ?? items[at - 1]);
+    if (neighbor) setFocusId(neighbor.id);
+    if (folder?.id === item.id) router.push(parentHref ?? driveHref(driveId));
+    const toast = toasts.show({
+      text: `Moved “${item.name}” to the trash.`,
+      action: {
+        label: "Undo",
+        run: () => {
+          setError(undefined);
+          restoreItems.mutateAsync([item.id]).then(
+            () => toasts.update(toast, { text: `Restored “${item.name}”.` }),
+            (err) => {
+              toasts.dismiss(toast);
+              setError(err instanceof Error ? err.message : "Couldn't restore it.");
+            },
+          );
+        },
+      },
+    });
   };
   const startPlace = [
     ...(folder?.path.map((p) => ({ id: p.id, name: p.name })) ?? []),
@@ -241,6 +286,15 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
                   <Users size={17} aria-hidden /> Members
                 </button>
               )}
+              {folder && canShareRole(myRole) && (
+                <button
+                  type="button"
+                  onClick={() => showDetails(folder.id, { share: true })}
+                  className="inline-flex h-10 items-center gap-2 rounded-md border border-rule-strong px-3.5 text-sm font-medium text-ink hover:bg-paper-sunken"
+                >
+                  <Share2 size={17} aria-hidden /> Share
+                </button>
+              )}
               {editable && (
                 <button
                   type="button"
@@ -258,9 +312,11 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
           }
         />
         {!empty && <Toolbar sort={sort} onSort={setSort} layout={layout} onLayout={setLayout} />}
-        <p role={notice?.error ? "alert" : "status"} className={`px-gutter text-sm ${notice ? "pb-3" : ""} ${notice?.error ? "text-signal" : "text-ink-muted"}`}>
-          {notice?.text}
-        </p>
+        {error && (
+          <p role="alert" className="px-gutter pb-3 text-sm text-signal">
+            {error}
+          </p>
+        )}
 
         {empty ? (
           <EmptyState title={folder ? "This folder is empty" : drive.kind === "PERSONAL" ? "Your files live here" : `Nothing in ${drive.name} yet`}>
@@ -293,6 +349,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
             onOpen={(item) => showPreview(item.id)}
             onDetails={(item) => select(item.id)}
             onRename={editable ? (item) => setRenamingId(item.id) : undefined}
+            onTrash={editable ? (item) => void trash(item) : undefined}
             renamingId={renamingId}
             renameField={(item) => (
               <RenameField
@@ -332,6 +389,8 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
           onClose={closeDetails}
           onMove={(item) => setMoving([{ id: item.id, name: item.name, kind: item.kind, parentId: item.parentId ?? null }])}
           onPreview={(item) => showPreview(item.id)}
+          onTrash={(item) => void trash(item)}
+          startSharing={params.get("share") === "1"}
         />
       )}
       {previewItem && (
@@ -354,7 +413,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
           driveName={driveTitle}
           start={startPlace}
           onClose={() => setMoving(undefined)}
-          onMoved={(dest) => setNotice({ text: `Moved ${moving.length === 1 ? `“${moving[0]!.name}”` : `${moving.length} items`} into ${dest.name}.` })}
+          onMoved={(dest) => toasts.show({ text: `Moved ${moving.length === 1 ? `“${moving[0]!.name}”` : `${moving.length} items`} into ${dest.name}.` })}
         />
       )}
     </div>

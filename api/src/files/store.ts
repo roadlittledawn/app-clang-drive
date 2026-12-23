@@ -3,6 +3,7 @@ import {
   CompleteMultipartUploadCommand,
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -108,6 +109,19 @@ export class FileStore {
       await this.s3.send(new AbortMultipartUploadCommand({ Bucket: this.bucket, Key: key, UploadId: uploadId }));
     } catch (err) {
       if (!named(err, "NoSuchUpload")) throw err;
+    }
+  }
+
+  /** Deletes up to 1000 objects. Throws when S3 couldn't delete any of them (deleting a missing key is fine). */
+  async deleteMany(keys: string[]): Promise<void> {
+    if (!keys.length) return;
+    if (keys.length > 1000) throw new Error("deleteMany takes at most 1000 keys");
+    const out = await this.s3.send(
+      new DeleteObjectsCommand({ Bucket: this.bucket, Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true } }),
+    );
+    if (out.Errors?.length) {
+      const first = out.Errors[0]!;
+      throw new Error(`S3 couldn't delete ${out.Errors.length} of ${keys.length} objects (${first.Key}: ${first.Code})`);
     }
   }
 

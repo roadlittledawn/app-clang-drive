@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@/components/toast/toast-provider";
 import { UploadProvider } from "@/components/upload/upload-provider";
 import { UploadManager } from "@/lib/upload/manager";
 import { FolderView } from "./folder-view";
@@ -57,9 +58,11 @@ function renderView() {
   const manager = new RecordingManager();
   render(
     <QueryClientProvider client={client}>
-      <UploadProvider manager={manager}>
-        <FolderView driveId="d1" />
-      </UploadProvider>
+      <ToastProvider>
+        <UploadProvider manager={manager}>
+          <FolderView driveId="d1" />
+        </UploadProvider>
+      </ToastProvider>
     </QueryClientProvider>,
   );
   return manager;
@@ -282,5 +285,57 @@ describe("FolderView details and rename", () => {
     (await screen.findByLabelText("Deed.pdf")).focus();
     await userEvent.keyboard("{F2}");
     expect(screen.queryByLabelText("New name for Deed.pdf")).toBeNull();
+  });
+});
+
+describe("FolderView trash (R24)", () => {
+  beforeEach(() => {
+    nav.search = "";
+    nav.replace.mockReset();
+    api.gql.mockReset();
+  });
+  afterEach(cleanup);
+
+  function respond(role = "OWNER") {
+    api.gql.mockImplementation((doc: unknown) => {
+      const d = String(doc);
+      if (d.includes("mutation TrashItems")) return Promise.resolve({ trashItems: 1 });
+      if (d.includes("mutation RestoreItems")) return Promise.resolve({ restoreItems: 1 });
+      return Promise.resolve(
+        page(
+          [
+            { id: "f1", name: "Deed.pdf", kind: "FILE" },
+            { id: "f2", name: "Will.pdf", kind: "FILE" },
+          ],
+          role,
+        ),
+      );
+    });
+  }
+  const calls = (name: string) => api.gql.mock.calls.filter(([d]) => String(d).includes(`mutation ${name}`)).map(([, v]) => v);
+
+  it("moves the focused item to the trash with Delete, keeps focus in the list, and offers Undo", async () => {
+    respond();
+    renderView();
+    (await screen.findByLabelText("Deed.pdf")).focus();
+    await userEvent.keyboard("{Delete}");
+    expect(calls("TrashItems")).toEqual([{ ids: ["f1"] }]);
+    const toast = (await screen.findByText("Moved “Deed.pdf” to the trash.", { selector: "li p" })).closest("li")!;
+    expect(screen.getByRole("list", { name: "Notifications" }).contains(toast)).toBe(true);
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Will.pdf")));
+
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(calls("RestoreItems")).toEqual([{ ids: ["f1"] }]);
+    // The same toast now says it's back.
+    expect(await screen.findByText("Restored “Deed.pdf”.", { selector: "li p" })).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Notifications" })).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("doesn't let viewers trash things", async () => {
+    respond("VIEWER");
+    renderView();
+    (await screen.findByLabelText("Deed.pdf")).focus();
+    await userEvent.keyboard("{Delete}");
+    expect(calls("TrashItems")).toEqual([]);
   });
 });

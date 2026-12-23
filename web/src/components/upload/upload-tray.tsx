@@ -27,7 +27,7 @@ export function summarize(entries: readonly UploadEntry[]): string {
 }
 
 /**
- * The upload tray: a ledger slip pinned to the bottom right (above the bottom bar on phones), one
+ * The upload tray: a ledger slip in the bottom dock (bottom right; above the bottom bar on phones), one
  * line per file with an ink rule for progress. Screen readers hear files finish and fail, not
  * every percent.
  */
@@ -49,7 +49,7 @@ export function UploadTray({ manager, entries }: { manager: UploadManager; entri
       </div>
       <section
         aria-label="Uploads"
-        className="fixed inset-x-2 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex max-h-[60dvh] flex-col border border-rule-strong bg-paper-raised shadow-[0_1px_0_var(--color-rule),0_18px_40px_-24px_oklch(20%_0.02_65/0.45)] motion-safe:animate-[reveal_240ms_var(--ease-out-quart)] md:inset-x-auto md:bottom-5 md:right-5 md:w-[26rem]"
+        className="flex max-h-[60dvh] flex-col border border-rule-strong bg-paper-raised shadow-[0_1px_0_var(--color-rule),0_18px_40px_-24px_oklch(20%_0.02_65/0.45)] motion-safe:animate-[reveal_240ms_var(--ease-out-quart)]"
       >
         <header className="flex items-center gap-3 border-b border-rule px-4 py-2.5">
           <div className="min-w-0 flex-1">

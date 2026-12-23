@@ -62,6 +62,10 @@ export type Role =
   | 'OWNER'
   | 'VIEWER';
 
+export type ShareRole =
+  | 'EDITOR'
+  | 'VIEWER';
+
 export type SortDirection =
   | 'ASC'
   | 'DESC';
@@ -101,7 +105,7 @@ export type FolderQueryVariables = Exact<{
 }>;
 
 
-export type FolderQuery = { folder: { myRole: Role, nextCursor: string | null, drive: { id: string, name: string, kind: DriveKind }, folder: { id: string, name: string, path: Array<{ id: string, name: string }> } | null, items: Array<{ id: string, kind: ItemKind, name: string, size: number | null, category: string | null, ext: string | null, modifiedAt: string, uploaderName: string }> } };
+export type FolderQuery = { folder: { myRole: Role, nextCursor: string | null, drive: { id: string, name: string, kind: DriveKind, myRole: Role }, folder: { id: string, name: string, path: Array<{ id: string, name: string }> } | null, items: Array<{ id: string, kind: ItemKind, name: string, size: number | null, category: string | null, ext: string | null, modifiedAt: string, uploaderName: string }> } };
 
 export type CreateFolderMutationVariables = Exact<{
   driveId: string | number;
@@ -188,16 +192,51 @@ export type SearchQueryVariables = Exact<{
 }>;
 
 
-export type SearchQuery = { search: { text: string, nextCursor: string | null, applied: { ignored: Array<string> }, hits: Array<{ driveName: string, item: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, category: string | null, size: number | null, modifiedAt: string, uploaderName: string, path: Array<{ id: string, name: string }> }, highlights: Array<{ field: string, parts: Array<{ text: string, hit: boolean }> }> }> } };
+export type SearchQuery = { search: { text: string, nextCursor: string | null, applied: { ignored: Array<string> }, hits: Array<{ driveName: string, item: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, category: string | null, size: number | null, modifiedAt: string, uploaderName: string, path: Array<{ id: string, name: string }>, drive: { myRole: Role } }, highlights: Array<{ field: string, parts: Array<{ text: string, hit: boolean }> }> }> } };
 
-export type ItemDetailsFragment = { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, members: Array<{ person: { id: string } }> } };
+export type ItemDetailsFragment = { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> };
+
+export type LinkEntryFragment = { id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } };
+
+export type CreateLinkMutationVariables = Exact<{
+  itemId: string | number;
+  expiresAt: string;
+}>;
+
+
+export type CreateLinkMutation = { createLink: { token: string, link: { id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } } } };
+
+export type RevokeLinkMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type RevokeLinkMutation = { revokeLink: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> };
+
+export type ShareEntryFragment = { id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null };
+
+export type ShareMutationVariables = Exact<{
+  itemId: string | number;
+  user: PrincipalInput;
+  role?: ShareRole | null | undefined;
+}>;
+
+
+export type ShareMutation = { share: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }> };
+
+export type SharedWithMeQueryVariables = Exact<{
+  after?: string | null | undefined;
+}>;
+
+
+export type SharedWithMeQuery = { sharedWithMe: { nextCursor: string | null, entries: Array<{ role: ShareRole, sharedAt: string, sharedBy: { id: string, name: string | null, email: string }, item: { id: string, kind: ItemKind, name: string, driveId: string, size: number | null, ext: string | null, category: string | null, modifiedAt: string } }> } };
 
 export type ItemQueryVariables = Exact<{
   id: string | number;
 }>;
 
 
-export type ItemQuery = { item: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, members: Array<{ person: { id: string } }> } } };
+export type ItemQuery = { item: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
 
 export type RenameItemMutationVariables = Exact<{
   id: string | number;
@@ -205,7 +244,7 @@ export type RenameItemMutationVariables = Exact<{
 }>;
 
 
-export type RenameItemMutation = { renameItem: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, members: Array<{ person: { id: string } }> } } };
+export type RenameItemMutation = { renameItem: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
 
 export type MoveItemsMutationVariables = Exact<{
   ids: Array<string | number> | string | number;
@@ -214,7 +253,7 @@ export type MoveItemsMutationVariables = Exact<{
 }>;
 
 
-export type MoveItemsMutation = { moveItems: Array<{ id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, members: Array<{ person: { id: string } }> } }> };
+export type MoveItemsMutation = { moveItems: Array<{ id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> }> };
 
 export type UpdateMetadataMutationVariables = Exact<{
   id: string | number;
@@ -222,7 +261,7 @@ export type UpdateMetadataMutationVariables = Exact<{
 }>;
 
 
-export type UpdateMetadataMutation = { updateMetadata: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, members: Array<{ person: { id: string } }> } } };
+export type UpdateMetadataMutation = { updateMetadata: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
 
 export type DownloadUrlQueryVariables = Exact<{
   id: string | number;
@@ -231,6 +270,69 @@ export type DownloadUrlQueryVariables = Exact<{
 
 
 export type DownloadUrlQuery = { downloadUrl: { url: string, expiresAt: string, inline: boolean, contentType: string } };
+
+export type TrashEntryFragment = { id: string, kind: ItemKind, name: string, driveId: string, size: number | null, category: string | null, trashedAt: string | null, purgesAt: string | null, path: Array<{ id: string, name: string }>, trashedBy: { id: string, name: string | null, email: string } | null };
+
+export type TrashQueryVariables = Exact<{
+  driveId: string | number;
+  after?: string | null | undefined;
+}>;
+
+
+export type TrashQuery = { trash: { myRole: Role, nextCursor: string | null, drive: { id: string, name: string, kind: DriveKind }, items: Array<{ id: string, kind: ItemKind, name: string, driveId: string, size: number | null, category: string | null, trashedAt: string | null, purgesAt: string | null, path: Array<{ id: string, name: string }>, trashedBy: { id: string, name: string | null, email: string } | null }> } };
+
+export type DeletedDrivesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type DeletedDrivesQuery = { deletedDrives: Array<{ id: string, name: string, deletedAt: string | null, purgesAt: string | null }> };
+
+export type TrashItemsMutationVariables = Exact<{
+  ids: Array<string | number> | string | number;
+}>;
+
+
+export type TrashItemsMutation = { trashItems: number };
+
+export type RestoreItemsMutationVariables = Exact<{
+  ids: Array<string | number> | string | number;
+}>;
+
+
+export type RestoreItemsMutation = { restoreItems: number };
+
+export type DeleteForeverMutationVariables = Exact<{
+  ids: Array<string | number> | string | number;
+}>;
+
+
+export type DeleteForeverMutation = { deleteForever: number };
+
+export type DeleteDriveMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type DeleteDriveMutation = { deleteDrive: boolean };
+
+export type RestoreDriveMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type RestoreDriveMutation = { restoreDrive: { id: string } };
+
+export type RecentQueryVariables = Exact<{
+  byMe?: boolean | null | undefined;
+  after?: string | null | undefined;
+}>;
+
+
+export type RecentQuery = { recent: { nextCursor: string | null, items: Array<{ id: string, kind: ItemKind, name: string, driveId: string, size: number | null, ext: string | null, category: string | null, modifiedAt: string, uploaderName: string, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, drive: { id: string, name: string, kind: DriveKind, myRole: Role } }> } };
+
+export type StorageQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type StorageQuery = { storage: { total: number, allDrives: number | null, database: number | null, drives: Array<{ id: string, name: string, kind: DriveKind, bytesUsed: number }> } };
 
 export class TypedDocumentString<TResult, TVariables>
   extends String
@@ -272,6 +374,40 @@ export const DriveDetailsFragmentDoc = new TypedDocumentString(`
   }
 }
     `, {"fragmentName":"DriveDetails"}) as unknown as TypedDocumentString<DriveDetailsFragment, unknown>;
+export const ShareEntryFragmentDoc = new TypedDocumentString(`
+    fragment ShareEntry on Share {
+  id
+  person {
+    id
+    name
+    email
+  }
+  email
+  pending
+  role
+  sharedBy {
+    id
+    name
+  }
+  sharedAt
+  via {
+    id
+    name
+  }
+}
+    `, {"fragmentName":"ShareEntry"}) as unknown as TypedDocumentString<ShareEntryFragment, unknown>;
+export const LinkEntryFragmentDoc = new TypedDocumentString(`
+    fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}
+    `, {"fragmentName":"LinkEntry"}) as unknown as TypedDocumentString<LinkEntryFragment, unknown>;
 export const ItemDetailsFragmentDoc = new TypedDocumentString(`
     fragment ItemDetails on Item {
   id
@@ -312,14 +448,71 @@ export const ItemDetailsFragmentDoc = new TypedDocumentString(`
     id
     name
     kind
+    myRole
     members {
       person {
         id
       }
     }
   }
+  shares {
+    ...ShareEntry
+  }
+  links {
+    ...LinkEntry
+  }
 }
-    `, {"fragmentName":"ItemDetails"}) as unknown as TypedDocumentString<ItemDetailsFragment, unknown>;
+    fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}
+fragment ShareEntry on Share {
+  id
+  person {
+    id
+    name
+    email
+  }
+  email
+  pending
+  role
+  sharedBy {
+    id
+    name
+  }
+  sharedAt
+  via {
+    id
+    name
+  }
+}`, {"fragmentName":"ItemDetails"}) as unknown as TypedDocumentString<ItemDetailsFragment, unknown>;
+export const TrashEntryFragmentDoc = new TypedDocumentString(`
+    fragment TrashEntry on Item {
+  id
+  kind
+  name
+  driveId
+  size
+  category
+  path {
+    id
+    name
+  }
+  trashedAt
+  purgesAt
+  trashedBy {
+    id
+    name
+    email
+  }
+}
+    `, {"fragmentName":"TrashEntry"}) as unknown as TypedDocumentString<TrashEntryFragment, unknown>;
 export const DrivesDocument = new TypedDocumentString(`
     query Drives {
   drives {
@@ -355,6 +548,7 @@ export const FolderDocument = new TypedDocumentString(`
       id
       name
       kind
+      myRole
     }
     folder {
       id
@@ -558,6 +752,9 @@ export const SearchDocument = new TypedDocumentString(`
           id
           name
         }
+        drive {
+          myRole
+        }
       }
       highlights {
         field
@@ -571,6 +768,93 @@ export const SearchDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<SearchQuery, SearchQueryVariables>;
+export const CreateLinkDocument = new TypedDocumentString(`
+    mutation CreateLink($itemId: ID!, $expiresAt: DateTime!) {
+  createLink(itemId: $itemId, expiresAt: $expiresAt) {
+    token
+    link {
+      ...LinkEntry
+    }
+  }
+}
+    fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}`) as unknown as TypedDocumentString<CreateLinkMutation, CreateLinkMutationVariables>;
+export const RevokeLinkDocument = new TypedDocumentString(`
+    mutation RevokeLink($id: ID!) {
+  revokeLink(id: $id) {
+    ...LinkEntry
+  }
+}
+    fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}`) as unknown as TypedDocumentString<RevokeLinkMutation, RevokeLinkMutationVariables>;
+export const ShareDocument = new TypedDocumentString(`
+    mutation Share($itemId: ID!, $user: PrincipalInput!, $role: ShareRole) {
+  share(itemId: $itemId, user: $user, role: $role) {
+    ...ShareEntry
+  }
+}
+    fragment ShareEntry on Share {
+  id
+  person {
+    id
+    name
+    email
+  }
+  email
+  pending
+  role
+  sharedBy {
+    id
+    name
+  }
+  sharedAt
+  via {
+    id
+    name
+  }
+}`) as unknown as TypedDocumentString<ShareMutation, ShareMutationVariables>;
+export const SharedWithMeDocument = new TypedDocumentString(`
+    query SharedWithMe($after: String) {
+  sharedWithMe(after: $after) {
+    entries {
+      role
+      sharedAt
+      sharedBy {
+        id
+        name
+        email
+      }
+      item {
+        id
+        kind
+        name
+        driveId
+        size
+        ext
+        category
+        modifiedAt
+      }
+    }
+    nextCursor
+  }
+}
+    `) as unknown as TypedDocumentString<SharedWithMeQuery, SharedWithMeQueryVariables>;
 export const ItemDocument = new TypedDocumentString(`
     query Item($id: ID!) {
   item(id: $id) {
@@ -616,11 +900,48 @@ export const ItemDocument = new TypedDocumentString(`
     id
     name
     kind
+    myRole
     members {
       person {
         id
       }
     }
+  }
+  shares {
+    ...ShareEntry
+  }
+  links {
+    ...LinkEntry
+  }
+}
+fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}
+fragment ShareEntry on Share {
+  id
+  person {
+    id
+    name
+    email
+  }
+  email
+  pending
+  role
+  sharedBy {
+    id
+    name
+  }
+  sharedAt
+  via {
+    id
+    name
   }
 }`) as unknown as TypedDocumentString<ItemQuery, ItemQueryVariables>;
 export const RenameItemDocument = new TypedDocumentString(`
@@ -668,11 +989,48 @@ export const RenameItemDocument = new TypedDocumentString(`
     id
     name
     kind
+    myRole
     members {
       person {
         id
       }
     }
+  }
+  shares {
+    ...ShareEntry
+  }
+  links {
+    ...LinkEntry
+  }
+}
+fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}
+fragment ShareEntry on Share {
+  id
+  person {
+    id
+    name
+    email
+  }
+  email
+  pending
+  role
+  sharedBy {
+    id
+    name
+  }
+  sharedAt
+  via {
+    id
+    name
   }
 }`) as unknown as TypedDocumentString<RenameItemMutation, RenameItemMutationVariables>;
 export const MoveItemsDocument = new TypedDocumentString(`
@@ -720,11 +1078,48 @@ export const MoveItemsDocument = new TypedDocumentString(`
     id
     name
     kind
+    myRole
     members {
       person {
         id
       }
     }
+  }
+  shares {
+    ...ShareEntry
+  }
+  links {
+    ...LinkEntry
+  }
+}
+fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}
+fragment ShareEntry on Share {
+  id
+  person {
+    id
+    name
+    email
+  }
+  email
+  pending
+  role
+  sharedBy {
+    id
+    name
+  }
+  sharedAt
+  via {
+    id
+    name
   }
 }`) as unknown as TypedDocumentString<MoveItemsMutation, MoveItemsMutationVariables>;
 export const UpdateMetadataDocument = new TypedDocumentString(`
@@ -772,11 +1167,48 @@ export const UpdateMetadataDocument = new TypedDocumentString(`
     id
     name
     kind
+    myRole
     members {
       person {
         id
       }
     }
+  }
+  shares {
+    ...ShareEntry
+  }
+  links {
+    ...LinkEntry
+  }
+}
+fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}
+fragment ShareEntry on Share {
+  id
+  person {
+    id
+    name
+    email
+  }
+  email
+  pending
+  role
+  sharedBy {
+    id
+    name
+  }
+  sharedAt
+  via {
+    id
+    name
   }
 }`) as unknown as TypedDocumentString<UpdateMetadataMutation, UpdateMetadataMutationVariables>;
 export const DownloadUrlDocument = new TypedDocumentString(`
@@ -789,3 +1221,122 @@ export const DownloadUrlDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<DownloadUrlQuery, DownloadUrlQueryVariables>;
+export const TrashDocument = new TypedDocumentString(`
+    query Trash($driveId: ID!, $after: String) {
+  trash(driveId: $driveId, after: $after) {
+    myRole
+    drive {
+      id
+      name
+      kind
+    }
+    items {
+      ...TrashEntry
+    }
+    nextCursor
+  }
+}
+    fragment TrashEntry on Item {
+  id
+  kind
+  name
+  driveId
+  size
+  category
+  path {
+    id
+    name
+  }
+  trashedAt
+  purgesAt
+  trashedBy {
+    id
+    name
+    email
+  }
+}`) as unknown as TypedDocumentString<TrashQuery, TrashQueryVariables>;
+export const DeletedDrivesDocument = new TypedDocumentString(`
+    query DeletedDrives {
+  deletedDrives {
+    id
+    name
+    deletedAt
+    purgesAt
+  }
+}
+    `) as unknown as TypedDocumentString<DeletedDrivesQuery, DeletedDrivesQueryVariables>;
+export const TrashItemsDocument = new TypedDocumentString(`
+    mutation TrashItems($ids: [ID!]!) {
+  trashItems(ids: $ids)
+}
+    `) as unknown as TypedDocumentString<TrashItemsMutation, TrashItemsMutationVariables>;
+export const RestoreItemsDocument = new TypedDocumentString(`
+    mutation RestoreItems($ids: [ID!]!) {
+  restoreItems(ids: $ids)
+}
+    `) as unknown as TypedDocumentString<RestoreItemsMutation, RestoreItemsMutationVariables>;
+export const DeleteForeverDocument = new TypedDocumentString(`
+    mutation DeleteForever($ids: [ID!]!) {
+  deleteForever(ids: $ids)
+}
+    `) as unknown as TypedDocumentString<DeleteForeverMutation, DeleteForeverMutationVariables>;
+export const DeleteDriveDocument = new TypedDocumentString(`
+    mutation DeleteDrive($id: ID!) {
+  deleteDrive(id: $id)
+}
+    `) as unknown as TypedDocumentString<DeleteDriveMutation, DeleteDriveMutationVariables>;
+export const RestoreDriveDocument = new TypedDocumentString(`
+    mutation RestoreDrive($id: ID!) {
+  restoreDrive(id: $id) {
+    id
+  }
+}
+    `) as unknown as TypedDocumentString<RestoreDriveMutation, RestoreDriveMutationVariables>;
+export const RecentDocument = new TypedDocumentString(`
+    query Recent($byMe: Boolean, $after: String) {
+  recent(byMe: $byMe, after: $after) {
+    items {
+      id
+      kind
+      name
+      driveId
+      size
+      ext
+      category
+      modifiedAt
+      uploaderName
+      path {
+        id
+        name
+      }
+      lastEditor {
+        id
+        name
+        email
+      }
+      drive {
+        id
+        name
+        kind
+        myRole
+      }
+    }
+    nextCursor
+  }
+}
+    `) as unknown as TypedDocumentString<RecentQuery, RecentQueryVariables>;
+export const StorageDocument = new TypedDocumentString(`
+    query Storage {
+  storage {
+    total
+    allDrives
+    database
+    drives {
+      id
+      name
+      kind
+      bytesUsed
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<StorageQuery, StorageQueryVariables>;

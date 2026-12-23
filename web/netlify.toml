@@ -9,13 +9,8 @@
 [build.environment]
   NODE_VERSION = "24"
 
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    X-Frame-Options = "DENY"
-    Permissions-Policy = "geolocation=(), microphone=(), camera=()"
+# Security headers are set in next.config.ts: [[headers]] rules here don't
+# reach responses the Next.js runtime renders.
 
 # The site was created through the API, which skips framework detection, so
 # the Next.js runtime is declared explicitly.

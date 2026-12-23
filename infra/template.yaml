@@ -2,8 +2,8 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >-
   Clang Drive backend (stack clang-drive, us-west-2): the GraphQL api Lambda
-  behind an HTTP API at api.drive.clintonlangosch.com. Later tasks add the S3
-  bucket, processor, janitor and alarms.
+  behind an HTTP API at api.drive.clintonlangosch.com, the files bucket and the
+  daily janitor. Later tasks add the processor and alarms.
 
 Parameters:
   DomainName:
@@ -198,6 +198,57 @@ Resources:
           Properties:
             ApiId: !Ref HttpApi
 
+  JanitorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/clang-drive-janitor
+      RetentionInDays: 30
+
+  # Daily clean-up (R26, R9): purges trash older than 30 days and deleted drives, removes abandoned
+  # uploads, and on Sundays recomputes each drive's bytesUsed. Its own role: it can delete objects
+  # but not read or write file contents.
+  JanitorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: clang-drive-janitor
+      Description: Clang Drive daily clean-up
+      CodeUri: ../api/dist/janitor
+      Handler: index.handler
+      MemorySize: 512
+      Timeout: 900
+      LoggingConfig:
+        LogGroup: !Ref JanitorLogGroup
+        LogFormat: JSON
+      Environment:
+        Variables:
+          NODE_ENV: production
+          NODE_OPTIONS: --enable-source-maps
+          FILES_BUCKET: !Ref FilesBucket
+          MONGODB_URI_PARAM: !Ref MongoUriParameter
+          MONGODB_DB: !Ref MongoDbName
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: DeleteFiles
+              Effect: Allow
+              Action: [s3:DeleteObject, s3:AbortMultipartUpload]
+              Resource: !Sub ${FilesBucket.Arn}/*
+            - Sid: MongoUri
+              Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${MongoUriParameter}
+      Events:
+        Daily:
+          Type: ScheduleV2
+          Properties:
+            Name: clang-drive-janitor-daily
+            Description: Runs the janitor once a day, at night in Pacific time.
+            ScheduleExpression: cron(0 11 * * ? *)
+            ScheduleExpressionTimezone: UTC
+            Input: "{}"
+            RetryPolicy:
+              MaximumRetryAttempts: 1
+
 Outputs:
   ApiUrl:
     Description: Public base URL of the API
@@ -209,5 +260,7 @@ Outputs:
     Value: !Ref HttpApi
   FunctionName:
     Value: !Ref ApiFunction
+  JanitorFunctionName:
+    Value: !Ref JanitorFunction
   FilesBucketName:
     Value: !Ref FilesBucket

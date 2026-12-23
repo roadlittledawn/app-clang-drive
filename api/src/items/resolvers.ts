@@ -1,5 +1,5 @@
 import type { MercuriusContext } from "mercurius";
-import { roleOn } from "../access/resolve.js";
+import { accessScope, roleOn, visiblePath } from "../access/resolve.js";
 import { can, type Role } from "../access/roles.js";
 import { withRole, type DriveParent } from "../drives/resolvers.js";
 import type { DriveDoc } from "../drives/repository.js";
@@ -133,7 +133,10 @@ export const itemResolvers = {
       }
       const page = await repos(ctx).items.listFolder({ driveId: drive._id, parentId: folder?._id ?? null, sort, cursor, limit: first });
       return {
-        drive: withRole(ctx.auth.userId, drive),
+        drive: (() => {
+          const d = withRole(ctx.auth.userId, drive);
+          return d.myRole === "none" ? { ...d, viaShare: true } : d;
+        })(),
         folder,
         myRole: role,
         items: page.items,
@@ -177,8 +180,11 @@ export const itemResolvers = {
     id: (i: ItemDoc) => i._id.toHexString(),
     kind: (i: ItemDoc) => i.kind.toUpperCase(),
     driveId: (i: ItemDoc) => i.driveId.toHexString(),
-    parentId: (i: ItemDoc) => i.parentId?.toHexString() ?? null,
-    path: (i: ItemDoc) => i.ancestors.map((a) => ({ id: a._id.toHexString(), name: a.name })),
+    // Someone who only has a share sees the path from the shared folder down (R35).
+    parentId: async (i: ItemDoc, _args: unknown, ctx: Ctx) =>
+      visiblePath(await accessScope(ctx), i).atTop ? null : (i.parentId?.toHexString() ?? null),
+    path: async (i: ItemDoc, _args: unknown, ctx: Ctx) =>
+      visiblePath(await accessScope(ctx), i).ancestors.map((a) => ({ id: a._id.toHexString(), name: a.name })),
   },
 
   FolderPage: {

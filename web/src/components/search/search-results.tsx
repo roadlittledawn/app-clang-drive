@@ -7,9 +7,13 @@ import { formatBytes, formatModified } from "@/lib/format";
 
 export type Hit = SearchQuery["search"]["hits"][number];
 
-/** Where a result opens: a folder itself, or a file's folder with the file picked out. */
+/**
+ * Where a result opens: a folder itself, or a file's folder with the file picked out. A file shared
+ * on its own (its folder isn't the user's to open) opens in Shared with me.
+ */
 export function locationHref(item: Hit["item"]): string {
   if (item.kind === "FOLDER") return folderHref(item.driveId, item.id);
+  if (item.drive.myRole === "NONE" && !item.parentId) return `/shared?item=${item.id}`;
   const base = item.parentId ? folderHref(item.driveId, item.parentId) : driveHref(item.driveId);
   return `${base}?item=${item.id}`;
 }

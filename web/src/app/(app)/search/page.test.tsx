@@ -22,7 +22,7 @@ const results = (names: string[], ignored: string[] = []) => ({
     hits: names.map((name, i) => ({
       driveName: "My Files",
       highlights: [],
-      item: { id: `i${i}`, kind: "FILE", name, driveId: "d1", parentId: null, category: "pdf", size: 10, modifiedAt: "2026-01-01T00:00:00Z", uploaderName: "Me", path: [] },
+      item: { id: `i${i}`, kind: "FILE", name, driveId: "d1", parentId: null, category: "pdf", size: 10, modifiedAt: "2026-01-01T00:00:00Z", uploaderName: "Me", path: [], drive: { myRole: "OWNER" } },
     })),
   },
 });

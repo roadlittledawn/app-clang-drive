@@ -26,6 +26,7 @@ function useItemsChanged() {
     const drives = new Set(changed.map((i) => i.driveId));
     for (const d of drives) void client.invalidateQueries({ queryKey: ["folder", d] });
     void client.invalidateQueries({ queryKey: ["search"] });
+    void client.invalidateQueries({ queryKey: ["recent"] });
   };
 }
 

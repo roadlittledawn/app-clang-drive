@@ -76,7 +76,15 @@ describe("Rail", () => {
   });
 
   it("offers a retry when drives fail to load", async () => {
-    api.gql.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ drives: DRIVES });
+    let failed = false;
+    api.gql.mockImplementation((doc: unknown) => {
+      if (String(doc).includes("query Storage")) return new Promise(() => {});
+      if (!failed) {
+        failed = true;
+        return Promise.reject(new Error("offline"));
+      }
+      return Promise.resolve({ drives: DRIVES });
+    });
     renderRail();
     await userEvent.click(await screen.findByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("link", { name: /Family/ })).toBeTruthy();

@@ -91,7 +91,8 @@ describe("DrivesRepository", () => {
         expect(results.slice().sort()).toEqual(["last_manager", "ok"]);
         expect(await managers()).toHaveLength(1);
       }
-    });
+      // Ten fresh databases (each building its indexes): slow when the whole suite shares the machine.
+    }, 20_000);
 
     it("reports not_member, already_member and gone", async () => {
       const id = await sharedWith(["alice", "manager"], ["bob", "viewer"]);

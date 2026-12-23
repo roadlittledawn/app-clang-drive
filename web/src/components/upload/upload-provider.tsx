@@ -6,6 +6,7 @@ import { folderKey } from "@/lib/hooks/folder";
 import { graphqlUploadApi } from "@/lib/upload/api";
 import { isActive, UploadManager, type Destination } from "@/lib/upload/manager";
 import { xhrTransport } from "@/lib/upload/xhr";
+import { BottomDock } from "@/components/shell/bottom-dock";
 import { UploadTray } from "./upload-tray";
 
 const UploadContext = createContext<UploadManager | null>(null);
@@ -27,6 +28,8 @@ export function UploadProvider({ children, manager: given }: { children: ReactNo
         setTimeout(() => {
           timers.delete(id);
           void client.invalidateQueries({ queryKey: key });
+          void client.invalidateQueries({ queryKey: ["recent"] });
+          void client.invalidateQueries({ queryKey: ["storage"] });
         }, 800),
       );
     };
@@ -59,7 +62,7 @@ export function UploadProvider({ children, manager: given }: { children: ReactNo
   return (
     <UploadContext.Provider value={manager}>
       {children}
-      <UploadTray manager={manager} entries={entries} />
+      <BottomDock tray={<UploadTray manager={manager} entries={entries} />} />
     </UploadContext.Provider>
   );
 }

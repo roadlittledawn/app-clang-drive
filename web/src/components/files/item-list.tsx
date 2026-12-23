@@ -34,6 +34,8 @@ interface Props {
   onDetails?: (item: ListItem) => void;
   /** F2 (editors): the parent sets renamingId and renders renameField. */
   onRename?: (item: ListItem) => void;
+  /** Delete (or ⌘⌫) moves it to the trash (editors). */
+  onTrash?: (item: ListItem) => void;
   renamingId?: string;
   renameField?: (item: ListItem) => ReactNode;
   /** Drag an item onto a folder to move it there (editors). */
@@ -76,6 +78,7 @@ export function ItemList({
   onOpen,
   onDetails,
   onRename,
+  onTrash,
   renamingId,
   renameField,
   onDropInto,
@@ -89,13 +92,16 @@ export function ItemList({
   const body = (item: ListItem, index: number, className: string, children: ReactNode) => {
     const href = hrefFor(item);
     const roving = itemProps(index);
-    const shortcuts = [onOpen && !href && "Space", onDetails && "i", onRename && "F2"].filter(Boolean).join(" ");
+    const shortcuts = [onOpen && !href && "Space", onDetails && "i", onRename && "F2", onTrash && "Delete"].filter(Boolean).join(" ");
     const common = {
       ...roving,
       onKeyDown: (e: KeyboardEvent) => {
         if (e.key === "F2" && onRename) {
           e.preventDefault();
           onRename(item);
+        } else if (onTrash && (e.key === "Delete" || (e.key === "Backspace" && e.metaKey))) {
+          e.preventDefault();
+          onTrash(item);
         } else if (e.key === "i" && onDetails && !e.metaKey && !e.ctrlKey && !e.altKey) {
           e.preventDefault();
           onDetails(item);

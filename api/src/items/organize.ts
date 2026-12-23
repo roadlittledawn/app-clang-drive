@@ -261,7 +261,10 @@ export const organizeResolvers = {
     description: (i: ItemDoc) => (i.description ? { value: i.description.value, source: i.description.source.toUpperCase() } : null),
     tags: (i: ItemDoc) => (i.tags ?? []).map((t) => ({ name: t.name, source: t.source.toUpperCase() })),
     people: (i: ItemDoc) => i.people ?? [],
-    drive: async (i: ItemDoc, _args: unknown, ctx: Ctx) => withRole(ctx.auth.userId, await driveOf(ctx, i)),
+    drive: async (i: ItemDoc, _args: unknown, ctx: Ctx) => {
+      const d = withRole(ctx.auth.userId, await driveOf(ctx, i));
+      return d.myRole === "none" ? { ...d, viaShare: true } : d;
+    },
     myRole: async (i: ItemDoc, _args: unknown, ctx: Ctx) => (await roleOn(ctx, await driveOf(ctx, i), i)).toUpperCase(),
     lastEditor: async (i: ItemDoc, _args: unknown, ctx: Ctx) => {
       const p = (await repos(ctx).users.findByIds([i.lastEditorId])).get(i.lastEditorId);

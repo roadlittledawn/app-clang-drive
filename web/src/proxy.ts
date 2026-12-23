@@ -9,7 +9,8 @@ import { publicOrigin, resolveToken } from "@/lib/auth/verify";
  */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (pathname === "/no-access") return NextResponse.next();
+  // Public links work without signing in (R34); the API checks the link.
+  if (pathname === "/no-access" || pathname.startsWith("/s/")) return NextResponse.next();
 
   const base = authBaseUrl();
   const state = await resolveToken(request.cookies.get(ACCESS_COOKIE)?.value, base);

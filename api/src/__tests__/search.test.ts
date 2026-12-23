@@ -178,6 +178,24 @@ describe.skipIf(!hasAtlasLocal)("search (R40–R46) against Atlas Local", () => 
     expect((await search("   ")).hits).toEqual([]);
   });
 
+  it("finds what's shared with you, and nothing beside it (R35, R45)", async () => {
+    const SHARE = `mutation ($id: ID!, $u: PrincipalInput!) { share(itemId: $id, user: $u, role: VIEWER) { role } }`;
+    const bobs = await atlas.db.collection<DriveDoc>("drives").findOne({ kind: "personal", ownerId: "bob" });
+    const base = { driveId: bobs!._id, uploaderId: "bob", uploaderName: "Bob", lastEditorId: "bob", createdAt: new Date(), modifiedAt: new Date(), tags: [], trashed: false };
+    const folder = { ...base, _id: new ObjectId(), kind: "folder" as const, name: "Garage", parentId: null, ancestors: [], pathText: "" };
+    const inside = { ...base, _id: new ObjectId(), kind: "file" as const, name: "Workbench blueprints.pdf", parentId: folder._id, ancestors: [{ _id: folder._id, name: "Garage" }], pathText: "Garage", uploadStatus: "ready" as const };
+    const beside = { ...base, _id: new ObjectId(), kind: "file" as const, name: "Surprise party blueprints.pdf", parentId: null, ancestors: [], pathText: "", uploadStatus: "ready" as const };
+    await atlas.db.collection("items").insertMany([folder, inside, beside]);
+    await waitForSync(atlas.db);
+    expect(await names("blueprints")).toEqual([]);
+
+    await c.ok("bob", SHARE, { id: folder._id.toHexString(), u: { userId: "alice" } });
+    const page = await search("blueprints");
+    expect(page.hits.map((h: { item: { name: string } }) => h.item.name)).toEqual(["Workbench blueprints.pdf"]);
+    expect(page.hits[0]).toMatchObject({ driveName: "Shared with me", item: { path: [{ name: "Garage" }] } });
+    expect(await names("surprise")).toEqual([]);
+  });
+
   it("finds a new file by name within seconds of it appearing (R46)", async () => {
     const before = await names("zeppelin");
     expect(before).toEqual([]);

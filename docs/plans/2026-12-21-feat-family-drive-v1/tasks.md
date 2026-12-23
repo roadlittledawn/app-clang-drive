@@ -247,11 +247,11 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Done: chosen from a preview of seven sans-serif options: Schibsted Grotesk (headings and drive names, bold, tight, true italics) and Atkinson Hyperlegible Next (interface). Both self-hosted with `next/font`; Next has no fallback metrics for Atkinson, so `globals.css` declares a measured "Atkinson Fallback" (Arial with size and line overrides)
   - Verify: tokens and contrast tests still pass. Manual: the wordmark and headings in light and dark, on desktop and phone.
 
-- [ ] **35. fix(web): polish pass**
+- [x] **35. fix(web): polish pass**
   - Covers: N7, N8
   - Change: small UI and UX issues gathered while using the app, fixed together. Add to this list as they come up:
     - ~~create empty subfolders in a folder upload~~ (drag and drop only: browsers' folder picker never reports empty folders; new `createFolderPath` mutation)
-    - drag to move doesn't work in Firefox: dragging a row scrolls the page instead of picking it up (reported with task 19; works in Safari, so Firefox-specific; Move to… works). Reproduce in Firefox first, then check whether the drag starts at all (dragstart on the row's link or div) and whether the folder accepts it (dragover, data types)
+    - ~~drag to move doesn't work in Firefox~~ (works when rechecked on 2026-12-23; no change needed)
     - ~~phone top bar: search only on the search page (the bottom bar has the Search tab), under the bar and focused; the account menu sits flush right on every screen~~ (done early)
     - ~~folder toolbar: sort flush left, list/grid flush right on one line; stacked flush left when narrow~~ (done early)
     - ~~grid view shows image thumbnails instead of the image icon~~

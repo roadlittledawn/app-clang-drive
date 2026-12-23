@@ -50,6 +50,8 @@ type Documents = {
     "\n  mutation DeleteForever($ids: [ID!]!) {\n    deleteForever(ids: $ids)\n  }\n": typeof types.DeleteForeverDocument,
     "\n  mutation DeleteDrive($id: ID!) {\n    deleteDrive(id: $id)\n  }\n": typeof types.DeleteDriveDocument,
     "\n  mutation RestoreDrive($id: ID!) {\n    restoreDrive(id: $id) {\n      id\n    }\n  }\n": typeof types.RestoreDriveDocument,
+    "\n  query Recent($byMe: Boolean, $after: String) {\n    recent(byMe: $byMe, after: $after) {\n      items {\n        id\n        kind\n        name\n        driveId\n        size\n        ext\n        category\n        modifiedAt\n        uploaderName\n        path {\n          id\n          name\n        }\n        lastEditor {\n          id\n          name\n          email\n        }\n        drive {\n          id\n          name\n          kind\n          myRole\n        }\n      }\n      nextCursor\n    }\n  }\n": typeof types.RecentDocument,
+    "\n  query Storage {\n    storage {\n      total\n      allDrives\n      database\n      drives {\n        id\n        name\n        kind\n        bytesUsed\n      }\n    }\n  }\n": typeof types.StorageDocument,
 };
 const documents: Documents = {
     "\n  query Drives {\n    drives {\n      id\n      kind\n      name\n      myRole\n      members {\n        person {\n          id\n          name\n          email\n        }\n      }\n    }\n  }\n": types.DrivesDocument,
@@ -87,6 +89,8 @@ const documents: Documents = {
     "\n  mutation DeleteForever($ids: [ID!]!) {\n    deleteForever(ids: $ids)\n  }\n": types.DeleteForeverDocument,
     "\n  mutation DeleteDrive($id: ID!) {\n    deleteDrive(id: $id)\n  }\n": types.DeleteDriveDocument,
     "\n  mutation RestoreDrive($id: ID!) {\n    restoreDrive(id: $id) {\n      id\n    }\n  }\n": types.RestoreDriveDocument,
+    "\n  query Recent($byMe: Boolean, $after: String) {\n    recent(byMe: $byMe, after: $after) {\n      items {\n        id\n        kind\n        name\n        driveId\n        size\n        ext\n        category\n        modifiedAt\n        uploaderName\n        path {\n          id\n          name\n        }\n        lastEditor {\n          id\n          name\n          email\n        }\n        drive {\n          id\n          name\n          kind\n          myRole\n        }\n      }\n      nextCursor\n    }\n  }\n": types.RecentDocument,
+    "\n  query Storage {\n    storage {\n      total\n      allDrives\n      database\n      drives {\n        id\n        name\n        kind\n        bytesUsed\n      }\n    }\n  }\n": types.StorageDocument,
 };
 
 /**
@@ -229,6 +233,14 @@ export function graphql(source: "\n  mutation DeleteDrive($id: ID!) {\n    delet
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation RestoreDrive($id: ID!) {\n    restoreDrive(id: $id) {\n      id\n    }\n  }\n"): typeof import('./graphql').RestoreDriveDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Recent($byMe: Boolean, $after: String) {\n    recent(byMe: $byMe, after: $after) {\n      items {\n        id\n        kind\n        name\n        driveId\n        size\n        ext\n        category\n        modifiedAt\n        uploaderName\n        path {\n          id\n          name\n        }\n        lastEditor {\n          id\n          name\n          email\n        }\n        drive {\n          id\n          name\n          kind\n          myRole\n        }\n      }\n      nextCursor\n    }\n  }\n"): typeof import('./graphql').RecentDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Storage {\n    storage {\n      total\n      allDrives\n      database\n      drives {\n        id\n        name\n        kind\n        bytesUsed\n      }\n    }\n  }\n"): typeof import('./graphql').StorageDocument;
 
 
 export function graphql(source: string) {

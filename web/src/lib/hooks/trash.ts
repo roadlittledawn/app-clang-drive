@@ -69,7 +69,7 @@ export function useDeleteForever(driveId: string) {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: trashKey(driveId) });
       // Storage totals shrink.
-      void client.invalidateQueries({ queryKey: drivesKey });
+      void client.invalidateQueries({ queryKey: ["storage"] });
     },
   });
 }
@@ -81,6 +81,8 @@ export function useDeleteDrive() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: drivesKey });
       void client.invalidateQueries({ queryKey: deletedDrivesKey });
+      void client.invalidateQueries({ queryKey: ["storage"] });
+      void client.invalidateQueries({ queryKey: ["recent"] });
     },
   });
 }
@@ -92,6 +94,8 @@ export function useRestoreDrive() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: drivesKey });
       void client.invalidateQueries({ queryKey: deletedDrivesKey });
+      void client.invalidateQueries({ queryKey: ["storage"] });
+      void client.invalidateQueries({ queryKey: ["recent"] });
     },
   });
 }

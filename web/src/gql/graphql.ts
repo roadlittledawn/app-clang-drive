@@ -321,6 +321,19 @@ export type RestoreDriveMutationVariables = Exact<{
 
 export type RestoreDriveMutation = { restoreDrive: { id: string } };
 
+export type RecentQueryVariables = Exact<{
+  byMe?: boolean | null | undefined;
+  after?: string | null | undefined;
+}>;
+
+
+export type RecentQuery = { recent: { nextCursor: string | null, items: Array<{ id: string, kind: ItemKind, name: string, driveId: string, size: number | null, ext: string | null, category: string | null, modifiedAt: string, uploaderName: string, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, drive: { id: string, name: string, kind: DriveKind, myRole: Role } }> } };
+
+export type StorageQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type StorageQuery = { storage: { total: number, allDrives: number | null, database: number | null, drives: Array<{ id: string, name: string, kind: DriveKind, bytesUsed: number }> } };
+
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -1279,3 +1292,51 @@ export const RestoreDriveDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<RestoreDriveMutation, RestoreDriveMutationVariables>;
+export const RecentDocument = new TypedDocumentString(`
+    query Recent($byMe: Boolean, $after: String) {
+  recent(byMe: $byMe, after: $after) {
+    items {
+      id
+      kind
+      name
+      driveId
+      size
+      ext
+      category
+      modifiedAt
+      uploaderName
+      path {
+        id
+        name
+      }
+      lastEditor {
+        id
+        name
+        email
+      }
+      drive {
+        id
+        name
+        kind
+        myRole
+      }
+    }
+    nextCursor
+  }
+}
+    `) as unknown as TypedDocumentString<RecentQuery, RecentQueryVariables>;
+export const StorageDocument = new TypedDocumentString(`
+    query Storage {
+  storage {
+    total
+    allDrives
+    database
+    drives {
+      id
+      name
+      kind
+      bytesUsed
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<StorageQuery, StorageQueryVariables>;

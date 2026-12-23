@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import { NewDriveForm } from "@/components/drives/new-drive-form";
 import { initials, useDrives, type DriveSummary } from "@/lib/hooks/drives";
 import { driveHref, isActive, splitDrives } from "./nav";
+import { StorageSummary } from "./storage-summary";
 
 function NavLink({ href, icon, children }: { href: string; icon?: ReactNode; children: ReactNode }) {
   const pathname = usePathname();
@@ -136,10 +137,11 @@ export function Rail() {
         </ul>
       </section>
 
-      <div className="mt-auto flex flex-col gap-0.5">
+      <div className="mt-auto flex flex-col gap-4">
         <NavLink href="/trash" icon={<Trash2 size={17} aria-hidden />}>
           Trash
         </NavLink>
+        <StorageSummary className="px-3" />
       </div>
     </nav>
   );

@@ -176,7 +176,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: janitor Lambda and EventBridge schedule: purge trash older than 30 days and deleted drives, remove `uploading` items older than 24 h, reconcile `bytesUsed` weekly; its own IAM role.
   - Verify: integration tests of the janitor against seeded dates. Manual: invoke it once on prod and check the logged counts.
 
-- [ ] **27. feat: home page with Recent and storage usage**
+- [x] **27. feat: home page with Recent and storage usage**
   - Covers: R36, R37, R39
   - Change: api `recent` (with "by me") and `storage`; web home with a Recent list, a "by me" toggle, storage in the rail, and an admin total.
   - Verify: integration tests for Recent access filtering and ordering. Manual: upload, then see the file at the top of Recent.

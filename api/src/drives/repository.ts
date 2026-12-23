@@ -158,6 +158,23 @@ export class DrivesRepository {
     return (await this.collection()).find({ kind: "shared", deletedAt: { $lt: before } }).sort({ deletedAt: 1 }).toArray();
   }
 
+  /** Ids of deleted drives (few): what someone's shares must not reach into. */
+  async deletedIds(): Promise<ObjectId[]> {
+    return (await (await this.collection()).find({ deletedAt: { $exists: true } }, { projection: { _id: 1 } }).toArray()).map((d) => d._id);
+  }
+
+  /** bytesUsed across every drive, deleted ones included (they still hold files until purged). */
+  async totalBytes(): Promise<number> {
+    const [row] = await (await this.collection()).aggregate<{ bytes: number }>([{ $group: { _id: null, bytes: { $sum: "$bytesUsed" } } }]).toArray();
+    return row?.bytes ?? 0;
+  }
+
+  /** The database's data size, for admins watching the Atlas free tier's 512 MB. */
+  async databaseBytes(): Promise<number> {
+    const stats = await (await this.db()).stats();
+    return Number(stats.dataSize ?? 0) + Number(stats.indexSize ?? 0);
+  }
+
   /** Every drive's id and recorded bytesUsed, for the weekly reconcile. */
   async allBytesUsed(): Promise<{ _id: ObjectId; bytesUsed: number }[]> {
     return (await this.collection()).find({}, { projection: { bytesUsed: 1 } }).toArray();

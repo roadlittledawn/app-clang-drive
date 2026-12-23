@@ -384,6 +384,12 @@ type Query {
   me: User!
 
   """
+  Files most recently uploaded or changed anywhere you can reach (your drives and what's shared
+  with you), newest first (R36). byMe keeps the ones you last uploaded or changed (R37).
+  """
+  recent(after: String, byMe: Boolean = false, first: Int): RecentPage!
+
+  """
   Searches every item you can access by name, folder path, uploader, tags, description and the
   text inside files, ranked by relevance (R40–R45). q also takes filters: type:pdf (or image,
   video, folder…), owner:me or owner:<name>, in:"<drive name>", after:2019 and before:2020-06-01
@@ -398,6 +404,11 @@ type Query {
   sharedWithMe(after: String, first: Int): SharedWithMePage!
 
   """
+  Storage used per drive you're in and in total; app admins also see every drive's total (R39).
+  """
+  storage: StorageSummary!
+
+  """
   A drive's trash (R24): what people put in the trash (not each thing inside a trashed folder),
   most recent first. Members of the drive only.
   """
@@ -407,6 +418,13 @@ type Query {
   People who use Clang Drive, matching name or email (for sharing and membership pickers, R3).
   """
   users(q: String): [Person!]!
+}
+
+type RecentPage {
+  items: [Item!]!
+
+  """Null on the last page."""
+  nextCursor: String
 }
 
 enum Role {
@@ -524,6 +542,22 @@ enum SortField {
 input SortInput {
   direction: SortDirection! = ASC
   field: SortField! = NAME
+}
+
+type StorageSummary {
+  """
+  Admins only: bytes across every drive in Clang Drive, deleted drives awaiting purge included.
+  """
+  allDrives: Float
+
+  """Admins only: the database's data and index size."""
+  database: Float
+
+  """Your drives (My Files first), each with bytesUsed."""
+  drives: [Drive!]!
+
+  """Bytes across your drives."""
+  total: Float!
 }
 
 type Tag {

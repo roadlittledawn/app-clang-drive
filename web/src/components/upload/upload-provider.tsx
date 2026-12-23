@@ -28,6 +28,8 @@ export function UploadProvider({ children, manager: given }: { children: ReactNo
         setTimeout(() => {
           timers.delete(id);
           void client.invalidateQueries({ queryKey: key });
+          void client.invalidateQueries({ queryKey: ["recent"] });
+          void client.invalidateQueries({ queryKey: ["storage"] });
         }, 800),
       );
     };

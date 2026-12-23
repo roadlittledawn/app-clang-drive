@@ -486,3 +486,53 @@ export const RestoreDriveMutation = graphql(`
     }
   }
 `);
+
+export const RecentQuery = graphql(`
+  query Recent($byMe: Boolean, $after: String) {
+    recent(byMe: $byMe, after: $after) {
+      items {
+        id
+        kind
+        name
+        driveId
+        size
+        ext
+        category
+        modifiedAt
+        uploaderName
+        path {
+          id
+          name
+        }
+        lastEditor {
+          id
+          name
+          email
+        }
+        drive {
+          id
+          name
+          kind
+          myRole
+        }
+      }
+      nextCursor
+    }
+  }
+`);
+
+export const StorageQuery = graphql(`
+  query Storage {
+    storage {
+      total
+      allDrives
+      database
+      drives {
+        id
+        name
+        kind
+        bytesUsed
+      }
+    }
+  }
+`);

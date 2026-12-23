@@ -377,6 +377,30 @@ export class ItemsRepository {
     return items.find({ _id: rootId }).toArray();
   }
 
+  /**
+   * Recent (R36): finished files, not in the trash, in the caller's drives or under what's shared
+   * with them, most recently changed first. byUserId keeps only the ones that person last changed (R37).
+   */
+  async listRecent(input: {
+    driveIds: ObjectId[];
+    sharedRootIds: ObjectId[];
+    excludeDriveIds: ObjectId[];
+    byUserId?: string;
+    limit: number;
+    after?: { modifiedAt: Date; id: ObjectId };
+  }): Promise<ItemDoc[]> {
+    const reach: Filter<ItemDoc>[] = [{ driveId: { $in: input.driveIds } }];
+    if (input.sharedRootIds.length) reach.push({ _id: { $in: input.sharedRootIds } }, { "ancestors._id": { $in: input.sharedRootIds } });
+    const and: Filter<ItemDoc>[] = [{ $or: reach }];
+    if (input.after) {
+      and.push({ $or: [{ modifiedAt: { $lt: input.after.modifiedAt } }, { modifiedAt: input.after.modifiedAt, _id: { $lt: input.after.id } }] });
+    }
+    const filter: Filter<ItemDoc> = { kind: "file", trashed: false, uploadStatus: "ready", $and: and };
+    if (input.excludeDriveIds.length) filter.driveId = { $nin: input.excludeDriveIds };
+    if (input.byUserId) filter.lastEditorId = input.byUserId;
+    return (await this.collection()).find(filter).sort({ modifiedAt: -1, _id: -1 }).limit(input.limit).toArray();
+  }
+
   /** Trash entries trashed before `before`, oldest first, after a previous page's last entry (R26). */
   async trashEntriesBefore(before: Date, limit: number, after?: ItemDoc): Promise<ItemDoc[]> {
     const filter: Filter<ItemDoc> = { trashRoot: true, trashedAt: { $lt: before } };

@@ -19,6 +19,17 @@ export interface Config {
   };
   /** Private S3 bucket for file bytes. Unset locally until you point it at a bucket. */
   filesBucket: string | undefined;
+  /** SQS queue the processor reads (task 28). Unset locally: uploads then aren't processed. */
+  processingQueueUrl: string | undefined;
+  /** The processor's AI step (task 29, N6). Off unless AI_ENRICHMENT=on and a key is configured. */
+  ai: {
+    enabled: boolean;
+    /** SSM SecureString holding the Claude API key. */
+    apiKeyParam: string | undefined;
+    model: string;
+    /** Claude calls allowed per calendar month (UTC), across all files. */
+    monthlyCallLimit: number;
+  };
   awsRegion: string;
 }
 
@@ -41,6 +52,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       dbName: env.MONGODB_DB ?? "clang-drive",
     },
     filesBucket: env.FILES_BUCKET || undefined,
+    processingQueueUrl: env.PROCESSING_QUEUE_URL || undefined,
+    ai: {
+      enabled: env.AI_ENRICHMENT === "on",
+      apiKeyParam: env.ANTHROPIC_API_KEY_PARAM || undefined,
+      model: env.AI_MODEL || "claude-haiku-5-5",
+      monthlyCallLimit: Number(env.AI_MONTHLY_CALL_LIMIT) > 0 ? Number(env.AI_MONTHLY_CALL_LIMIT) : 3000,
+    },
     awsRegion: env.AWS_REGION ?? "us-west-2",
   };
 }

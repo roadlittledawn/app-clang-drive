@@ -19,6 +19,7 @@ import { RateLimiter } from "./limits/rate-limit.js";
 import { LinksRepository } from "./links/repository.js";
 import { registerPublicRoutes, type PublicLimits } from "./links/routes.js";
 import { healthReport } from "./health.js";
+import { createSqsQueue, type ProcessingQueue } from "./processor/queue.js";
 import { resolvers, schema, type Repos } from "./schema.js";
 import { ssmSecret } from "./secrets.js";
 import { UsersRepository } from "./users/repository.js";
@@ -34,6 +35,8 @@ export interface AppOptions {
   s3?: S3Client;
   /** Overrides the public-link rate limits (tests). */
   publicLimits?: Partial<PublicLimits>;
+  /** Overrides the processing queue (tests). */
+  queue?: ProcessingQueue;
 }
 
 /** Builds the Fastify app. Shared by the Lambda handler, the local dev server and tests. */
@@ -50,6 +53,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
   const db = rawDb && withIndexes(rawDb);
   const s3 = opts.s3 ?? (config.filesBucket ? createS3Client({ region: config.awsRegion }) : undefined);
   const files = s3 && config.filesBucket ? new FileStore(s3, config.filesBucket) : undefined;
+  const queue = opts.queue ?? (config.processingQueueUrl ? createSqsQueue(config.processingQueueUrl, config.awsRegion) : undefined);
   const repos: Repos | undefined = db
     ? { drives: new DrivesRepository(db), items: new ItemsRepository(db), shares: new SharesRepository(db), links: new LinksRepository(db), users: new UsersRepository(db) }
     : undefined;
@@ -108,7 +112,7 @@ export async function buildApp(opts: AppOptions = {}): Promise<FastifyInstance> 
     resolvers,
     path: "/graphql",
     graphiql: false,
-    context: (request) => ({ auth: request.auth!, repos, files }),
+    context: (request) => ({ auth: request.auth!, repos, files, queue, log: request.log }),
   });
 
   return app;

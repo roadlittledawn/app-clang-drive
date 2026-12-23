@@ -37,6 +37,9 @@ const ITEM: ItemDetails = {
   myRole: "EDITOR",
   shares: [],
   links: [],
+  processing: { status: "SKIPPED", ai: "NONE", error: "Video and audio aren't processed yet.", canRetry: false },
+  hasText: false,
+  thumbnailUrl: null,
   drive: { id: "d2", name: "Family", kind: "SHARED", myRole: "EDITOR", members: [{ person: { id: "a" } }, { person: { id: "b" } }, { person: { id: "c" } }] },
 } as ItemDetails;
 
@@ -45,6 +48,7 @@ function respond(item: ItemDetails, update?: (vars: Record<string, unknown>) => 
     const text = String(doc);
     if (text.includes("query Item")) return Promise.resolve({ item });
     if (text.includes("mutation UpdateMetadata")) return update ? update(vars) : Promise.resolve({ updateMetadata: item });
+    if (text.includes("mutation RetryProcessing")) return Promise.resolve({ retryProcessing: { ...item, processing: { status: "PENDING", error: null, canRetry: false } } });
     if (text.includes("mutation RenameItem")) return Promise.resolve({ renameItem: { ...item, name: vars.name } });
     return Promise.reject(new Error("unexpected"));
   });
@@ -145,5 +149,50 @@ describe("DetailsPanel (R23)", () => {
     api.gql.mockRejectedValue(new ApiError("Not found", "NOT_FOUND"));
     renderPanel();
     expect(await screen.findByText("Not available")).toBeTruthy();
+  });
+
+  describe("processing (R47, R51)", () => {
+    const field = async () => (await screen.findByText("Search")).nextElementSibling as HTMLElement;
+
+    it("says what processing did, and shows an image's thumbnail", async () => {
+      respond(ITEM);
+      renderPanel();
+      expect((await field()).textContent).toBe("Video and audio aren't processed yet.");
+      cleanup();
+
+      const photo = { ...ITEM, name: "Garden.png", category: "image", processing: { status: "DONE", error: null, canRetry: false }, thumbnailUrl: "https://s3.example/thumb.webp" } as ItemDetails;
+      respond(photo);
+      renderPanel();
+      expect((await field()).textContent).toBe("Thumbnail ready");
+      await userEvent.click(screen.getByRole("button", { name: "Preview Garden.png" }));
+      expect(onPreview).toHaveBeenCalled();
+      expect(document.querySelector("img")!.getAttribute("src")).toBe("https://s3.example/thumb.webp");
+      cleanup();
+
+      respond({ ...ITEM, category: "pdf", processing: { status: "DONE", error: null, canRetry: false }, hasText: true } as ItemDetails);
+      renderPanel();
+      expect((await field()).textContent).toBe("Words inside are searchable");
+      cleanup();
+
+      respond({ ...ITEM, category: "pdf", processing: { status: "DONE", ai: "LIMIT", error: null, canRetry: false }, hasText: true } as ItemDetails);
+      renderPanel();
+      expect((await field()).textContent).toBe("Words inside are searchableAI suggestions are paused until next month.");
+    });
+
+    it("lets editors try a failed file again", async () => {
+      const failed = { ...ITEM, category: "pdf", processing: { status: "FAILED", error: "This PDF couldn't be read.", canRetry: true } } as ItemDetails;
+      respond(failed);
+      renderPanel();
+      expect((await field()).textContent).toContain("This PDF couldn't be read.");
+      await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect((await field()).textContent).toBe("Reading the file for search…");
+      expect(api.gql.mock.calls.some(([d, v]) => String(d).includes("mutation RetryProcessing") && v.id === "f1")).toBe(true);
+      cleanup();
+
+      respond({ ...failed, myRole: "VIEWER" } as ItemDetails);
+      renderPanel();
+      await field();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    });
   });
 });

@@ -221,6 +221,14 @@ export const ItemDetailsFragment = graphql(`
     id
     kind
     name
+    processing {
+      status
+      ai
+      error
+      canRetry
+    }
+    hasText
+    thumbnailUrl(size: LARGE)
     driveId
     parentId
     path {
@@ -533,6 +541,14 @@ export const StorageQuery = graphql(`
         kind
         bytesUsed
       }
+    }
+  }
+`);
+
+export const RetryProcessingMutation = graphql(`
+  mutation RetryProcessing($id: ID!) {
+    retryProcessing(id: $id) {
+      ...ItemDetails
     }
   }
 `);

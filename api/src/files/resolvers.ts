@@ -118,6 +118,19 @@ interface Ticket {
   expiresAt: Date;
 }
 
+/**
+ * Queues a file for processing (R47). A lost message isn't an upload failure: the file stays
+ * pending, and the janitor queues pending files again after an hour.
+ */
+export async function enqueue(ctx: Ctx, item: ItemDoc): Promise<void> {
+  if (!ctx.queue) return;
+  try {
+    await ctx.queue.enqueue([item._id.toHexString()]);
+  } catch (err) {
+    ctx.log?.warn({ err, itemId: item._id.toHexString() }, "processing enqueue failed");
+  }
+}
+
 function files(ctx: Ctx): FileStore {
   if (!ctx.files) throw new Error("file storage not configured");
   return ctx.files;
@@ -325,6 +338,7 @@ export const fileResolvers = {
       }
       // Counted once: only the call that moved it to ready adds its bytes.
       await repos(ctx).drives.addBytes(drive._id, ready.size!);
+      await enqueue(ctx, ready);
       return ready;
     },
 

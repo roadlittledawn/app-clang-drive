@@ -201,4 +201,29 @@ describe("janitor (R26, R9)", () => {
     expect(report).toMatchObject({ stoppedEarly: true, trashEntries: 0 });
     expect(await exists(old._id)).toBe(true);
   });
+
+  it("queues files that were never processed, lost their message, or got stuck, and purges what processing made", async () => {
+    const queued: string[] = [];
+    deps.queue = { enqueue: async (ids) => void queued.push(...ids) };
+    const d = await drive();
+    const never = await item(d);
+    const lost = await item(d, { processing: { status: "pending", attempts: 0, updatedAt: ago(2 * 3600_000) } });
+    const stuck = await item(d, { processing: { status: "processing", attempts: 1, updatedAt: ago(DAY), startedAt: ago(DAY) } });
+    await item(d, { processing: { status: "pending", attempts: 0, updatedAt: new Date(NOW.getTime() - 60_000) } });
+    await item(d, { processing: { status: "done", attempts: 1, updatedAt: ago(DAY) } });
+    await item(d, { uploadStatus: "uploading" });
+
+    expect((await runJanitor(deps, { now: NOW, dryRun: true })).requeued).toBe(3);
+    expect(queued).toEqual([]);
+    expect((await runJanitor(deps, { now: NOW })).requeued).toBe(3);
+    expect(queued.sort()).toEqual([never, lost, stuck].map((i) => i._id.toHexString()).sort());
+    expect((await items().findOne({ _id: never._id }))!.processing).toMatchObject({ status: "pending", attempts: 0 });
+    expect((await items().findOne({ _id: stuck._id }))!.processing).toMatchObject({ status: "pending", attempts: 1 });
+
+    // Trash purges take the text and thumbnails with the file.
+    const id = new ObjectId();
+    const purged = await item(d, { _id: id, ...trashedAt(ago(40 * DAY), id, true), textKey: `derived/text/${id}.txt`, thumbs: { small: "s.webp", large: "l.webp" } });
+    await runJanitor(deps, { now: NOW });
+    expect(s3.deletedKeys()).toEqual(expect.arrayContaining([purged.s3Key, `derived/text/${id}.txt`, "s.webp", "l.webp"]));
+  });
 });

@@ -12,17 +12,23 @@
     "search-index": "tsx scripts/apply-search-index.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@aws-sdk/client-s3": "^3.1195.0",
+    "@aws-sdk/client-sqs": "^3.1196.0",
     "@aws-sdk/client-ssm": "^3.1195.0",
     "@aws-sdk/s3-request-presigner": "^3.1195.0",
     "@fastify/aws-lambda": "^6.4.2",
     "@fastify/cookie": "^11.1.6",
     "@fastify/cors": "^11.4.3",
     "fastify": "^5.12.10",
+    "fflate": "^0.8.4",
     "graphql": "^17.1.0",
     "jose": "^6.3.1",
     "mercurius": "^16.14.3",
-    "mongodb": "^7.10.1"
+    "mongodb": "^7.10.1",
+    "pdf-lib": "^1.17.1",
+    "sharp": "^0.35.6",
+    "unpdf": "^3.1.0"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.166",

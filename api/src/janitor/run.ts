@@ -3,6 +3,8 @@ import { purgeDrive, purgeItem, deleteBatch, PURGE_BATCH, TRASH_DAYS, type Purge
 const DAY = 24 * 60 * 60 * 1000;
 /** Uploads still unfinished after this long are abandoned: their presigned URLs expired long ago. */
 export const STALE_UPLOAD_HOURS = 24;
+/** Most files queued for processing per run. */
+export const REQUEUE_PER_RUN = 2000;
 /** Stop starting new work when less than this is left before the Lambda's timeout. */
 const SAFETY_MS = 60_000;
 
@@ -26,6 +28,8 @@ export interface JanitorReport {
   driveItems: number;
   /** Uploads abandoned for more than 24 hours. */
   staleUploads: number;
+  /** Files queued for processing that weren't (never processed, a lost message, or a stuck run). */
+  requeued: number;
   /** Drives whose bytesUsed was wrong, and by how much in total (null when not reconciling). */
   reconciledDrives: number | null;
   bytesDrift: number | null;
@@ -53,6 +57,7 @@ export async function runJanitor(deps: PurgeDeps, opts: JanitorOptions = {}): Pr
     drives: 0,
     driveItems: 0,
     staleUploads: 0,
+    requeued: 0,
     reconciledDrives: null,
     bytesDrift: null,
     errors: [],
@@ -117,7 +122,20 @@ export async function runJanitor(deps: PurgeDeps, opts: JanitorOptions = {}): Pr
     }
   }
 
-  // 4. Weekly: set each drive's bytesUsed to what its files add up to, fixing any drift.
+  // 4. Files that should be processed but aren't in the queue: uploaded before processing existed,
+  // a lost enqueue, or a run that died. Up to 2000 a day, so a backfill drains over a few days.
+  if (deps.queue && !outOfTime()) {
+    await attempt("requeue", async () => {
+      const ids = (await deps.items.filesToQueue(now, REQUEUE_PER_RUN)).map((i) => i._id);
+      if (!dryRun && ids.length) {
+        await deps.items.markPending(ids);
+        await deps.queue!.enqueue(ids.map((id) => id.toHexString()));
+      }
+      report.requeued = ids.length;
+    });
+  }
+
+  // 5. Weekly: set each drive's bytesUsed to what its files add up to, fixing any drift.
   if (reconcile && !outOfTime()) {
     await attempt("reconcile", async () => {
       const actual = await deps.items.bytesByDrive();

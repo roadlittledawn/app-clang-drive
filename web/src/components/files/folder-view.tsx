@@ -16,7 +16,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { LoadMore } from "@/components/ui/load-more";
 import { PageHeader } from "@/components/ui/page-header";
 import { ApiError } from "@/lib/api/graphql";
-import { useCreateFolder, useFolder } from "@/lib/hooks/folder";
+import { useCreateFolder, useCreateFolderPaths, useFolder } from "@/lib/hooks/folder";
 import { useViewMode } from "@/lib/hooks/view-mode";
 import { Breadcrumbs, type Crumb } from "./breadcrumbs";
 import { DetailsPanel } from "./details-panel";
@@ -51,6 +51,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const [focusId, setFocusId] = useState<string>();
   const query = useFolder(driveId, folderId, sort);
   const create = useCreateFolder(driveId, folderId);
+  const createPaths = useCreateFolderPaths(driveId, folderId);
   const listRef = useRef<HTMLDivElement>(null);
   const uploads = useUploads();
   const renameItem = useRenameItem();
@@ -258,9 +259,14 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const shared = drive.kind === "SHARED";
   const destination = { driveId, parentId: folder?.id ?? null, folderName: title };
   const upload = (files: (File | PathedFile)[]) => uploads.add(files, destination);
-  const onDrop = ({ files, unreadable }: Dropped) => {
+  const onDrop = ({ files, emptyFolders = [], unreadable }: Dropped) => {
     for (const path of unreadable) uploads.reject(path, "Couldn't be read from your computer.", destination);
     if (files.length) upload(files);
+    if (emptyFolders.length) {
+      createPaths.mutateAsync(emptyFolders).catch((err) =>
+        setError(err instanceof Error ? `Couldn't create the empty folders: ${err.message}` : "Couldn't create the empty folders."),
+      );
+    }
   };
 
   return (

@@ -32,6 +32,19 @@ describe("collectFiles", () => {
     expect(names(files).at(-1)).toBe("loose.txt");
   });
 
+  it("keeps folders with nothing to upload, the deepest only", async () => {
+    const tree = dirEntry("Trip", [
+      fileEntry("a.jpg"),
+      dirEntry("Empty", []),
+      dirEntry("Only junk", [fileEntry(".DS_Store")]),
+      dirEntry("Outer", [dirEntry("Inner", [])]),
+      dirEntry("Full", [fileEntry("b.jpg"), dirEntry("Nested empty", [])]),
+    ]);
+    const { files, emptyFolders } = await collectFiles([tree as never, dirEntry("Blank", []) as never]);
+    expect(names(files)).toEqual(["Trip/a.jpg", "Trip/Full/b.jpg"]);
+    expect(emptyFolders).toEqual(["Trip/Empty", "Trip/Only junk", "Trip/Outer/Inner", "Trip/Full/Nested empty", "Blank"]);
+  });
+
   it("skips system junk and reports what can't be read", async () => {
     const locked = { isFile: false, isDirectory: true, name: "Locked", createReader: () => ({ readEntries: (_ok: unknown, fail: (e: unknown) => void) => fail(new Error("denied")) }) };
     const tree = dirEntry("Trip", [fileEntry(".DS_Store"), fileEntry("._a.jpg"), fileEntry("Thumbs.db"), fileEntry("a.jpg"), locked]);

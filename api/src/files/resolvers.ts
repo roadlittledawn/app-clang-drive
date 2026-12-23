@@ -6,7 +6,8 @@ import type { DriveDoc } from "../drives/repository.js";
 import { repos } from "../graphql/context.js";
 import { gqlError } from "../graphql/errors.js";
 import { cleanItemName } from "../graphql/validate.js";
-import { FileInTheWayError, MAX_DEPTH, NameTakenError, type ItemDoc } from "../items/repository.js";
+import { NameTakenError, type ItemDoc } from "../items/repository.js";
+import { ensureFolderPath } from "../items/folder-path.js";
 import { categoryOf, cleanMimeType } from "./naming.js";
 import { itemFor } from "../items/organize.js";
 import { deliveryFor } from "./disposition.js";
@@ -18,8 +19,6 @@ export const MAX_FILE_SIZE = 5 * 1024 ** 3;
 /** Larger files go multipart (design: Uploads). */
 export const SINGLE_PUT_MAX = 64 * 1024 ** 2;
 export const PART_SIZE = 16 * 1024 ** 2;
-/** Folders in one relativePath. */
-export const MAX_FOLDERS_IN_PATH = 50;
 /** Part URLs per signParts call: the client asks in batches as it goes. */
 export const MAX_PARTS_PER_CALL = 100;
 
@@ -242,32 +241,7 @@ export const fileResolvers = {
       const mimeType = cleanMimeType(input.mimeType);
 
       // Folder upload: walk (and create) the folders under the parent.
-      const segments = (input.relativePath ?? "").split("/").filter((p) => p !== "");
-      if (segments.length > MAX_FOLDERS_IN_PATH) {
-        throw gqlError("BAD_USER_INPUT", `A folder upload can be at most ${MAX_FOLDERS_IN_PATH} folders deep.`);
-      }
-      const folderNames = segments.map((p) => cleanItemName(p, "Folder name"));
-      if ((parent?.ancestors.length ?? -1) + 1 + folderNames.length >= MAX_DEPTH) {
-        throw gqlError("BAD_USER_INPUT", `Folders can be nested at most ${MAX_DEPTH} levels deep.`);
-      }
-      for (const folderName of folderNames) {
-        try {
-          parent = await items.ensureFolder({
-            driveId: drive._id,
-            parent,
-            name: folderName,
-            userId: ctx.auth.userId,
-            userName: ctx.auth.name ?? ctx.auth.email,
-          });
-        } catch (err) {
-          if (err instanceof FileInTheWayError) {
-            throw gqlError("CONFLICT", `A file named "${folderName}" is where the folder "${err.path}" would go. Rename it, then try again.`, {
-              reason: "FILE_IN_THE_WAY",
-            });
-          }
-          throw err;
-        }
-      }
+      parent = await ensureFolderPath(ctx, drive, parent, input.relativePath);
 
       let item: ItemDoc;
       try {

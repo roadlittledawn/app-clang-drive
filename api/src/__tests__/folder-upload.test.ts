@@ -107,4 +107,32 @@ describe("folder upload (R16)", () => {
     expect(errorCode(await begin({ driveId: d, name: "a", size: 1, relativePath: deep }))).toBe("BAD_USER_INPUT");
     expect(await folders()).toHaveLength(0);
   });
+
+  describe("empty folders (createFolderPath)", () => {
+    const PATH = `mutation ($d: ID!, $p: ID, $path: String!) { createFolderPath(driveId: $d, parentId: $p, path: $path) { id name path { name } } }`;
+    const mkpath = (vars: Record<string, unknown>, who = "alice") => c.as(who, PATH, vars);
+
+    it("creates the folders along the path and returns the deepest, merging with ones already there", async () => {
+      const d = await personal();
+      await begin({ driveId: d, name: "img.jpg", size: 1, relativePath: "Trip/Day 1" });
+      const r = await mkpath({ d, path: "trip/Day 2/Evening" });
+      expect(r.errors).toBeUndefined();
+      const deepest = (r.data as { createFolderPath: { name: string; path: { name: string }[] } }).createFolderPath;
+      expect(deepest.name).toBe("Evening");
+      expect(deepest.path.map((p) => p.name)).toEqual(["Trip", "Day 2"]);
+      expect((await folders()).map((f) => f.name)).toEqual(["Day 1", "Day 2", "Evening", "Trip"]);
+      // Again: nothing new.
+      await mkpath({ d, path: "Trip/Day 2/Evening" });
+      expect(await folders()).toHaveLength(4);
+    });
+
+    it("refuses an empty path, a file in the way, and people who can't add to the folder", async () => {
+      const d = await personal();
+      expect(errorCode(await mkpath({ d, path: "/" }))).toBe("BAD_USER_INPUT");
+      await begin({ driveId: d, name: "Notes", size: 1 });
+      expect(errorCode(await mkpath({ d, path: "Notes/Inside" }))).toBe("CONFLICT");
+      expect(errorCode(await mkpath({ d, path: "Elsewhere" }, "bob"))).toBe("NOT_FOUND");
+      expect(await folders()).toHaveLength(0);
+    });
+  });
 });

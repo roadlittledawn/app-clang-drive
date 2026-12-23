@@ -132,6 +132,15 @@ export type FolderQueryVariables = Exact<{
 
 export type FolderQuery = { folder: { myRole: Role, nextCursor: string | null, drive: { id: string, name: string, kind: DriveKind, myRole: Role }, folder: { id: string, name: string, path: Array<{ id: string, name: string }> } | null, items: Array<{ id: string, kind: ItemKind, name: string, size: number | null, category: string | null, ext: string | null, modifiedAt: string, uploaderName: string, skipContents: boolean }> } };
 
+export type CreateFolderPathMutationVariables = Exact<{
+  driveId: string | number;
+  parentId?: string | number | null | undefined;
+  path: string;
+}>;
+
+
+export type CreateFolderPathMutation = { createFolderPath: { id: string } };
+
 export type CreateFolderMutationVariables = Exact<{
   driveId: string | number;
   parentId?: string | number | null | undefined;
@@ -639,6 +648,13 @@ export const FolderDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<FolderQuery, FolderQueryVariables>;
+export const CreateFolderPathDocument = new TypedDocumentString(`
+    mutation CreateFolderPath($driveId: ID!, $parentId: ID, $path: String!) {
+  createFolderPath(driveId: $driveId, parentId: $parentId, path: $path) {
+    id
+  }
+}
+    `) as unknown as TypedDocumentString<CreateFolderPathMutation, CreateFolderPathMutationVariables>;
 export const CreateFolderDocument = new TypedDocumentString(`
     mutation CreateFolder($driveId: ID!, $parentId: ID, $name: String!) {
   createFolder(driveId: $driveId, parentId: $parentId, name: $name) {

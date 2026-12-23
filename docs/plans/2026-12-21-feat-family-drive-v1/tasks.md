@@ -250,7 +250,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 - [ ] **35. fix(web): polish pass**
   - Covers: N7, N8
   - Change: small UI and UX issues gathered while using the app, fixed together. Add to this list as they come up:
-    - create empty subfolders in a folder upload (today only folders that hold files are created)
+    - ~~create empty subfolders in a folder upload~~ (drag and drop only: browsers' folder picker never reports empty folders; new `createFolderPath` mutation)
     - drag to move doesn't work in Firefox: dragging a row scrolls the page instead of picking it up (reported with task 19; works in Safari, so Firefox-specific; Move to… works). Reproduce in Firefox first, then check whether the drag starts at all (dragstart on the row's link or div) and whether the folder accepts it (dragover, data types)
     - ~~phone top bar: search only on the search page (the bottom bar has the Search tab), under the bar and focused; the account menu sits flush right on every screen~~ (done early)
     - ~~folder toolbar: sort flush left, list/grid flush right on one line; stacked flush left when narrow~~ (done early)

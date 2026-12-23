@@ -3,9 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { PathedFile } from "@/lib/upload/manager";
 
-/** What a drop or the folder picker yields: files with their folders, and what couldn't be read. */
+/**
+ * What a drop or the folder picker yields: files with their folders, folders with nothing to upload
+ * in them (drops only: the folder picker never reports them), and what couldn't be read.
+ */
 export interface Dropped {
   files: (File | PathedFile)[];
+  emptyFolders?: string[];
   unreadable: string[];
 }
 
@@ -39,26 +43,38 @@ export function takeEntries(data: DataTransfer): Entry[] | File[] {
 
 /** Walks dropped folders (to any depth) into files with their relative folder paths. */
 export async function collectFiles(taken: Entry[] | File[]): Promise<Dropped> {
-  const out: Dropped = { files: [], unreadable: [] };
-  const walk = async (entry: Entry, folders: string) => {
+  const out: Required<Dropped> = { files: [], emptyFolders: [], unreadable: [] };
+  /** Walks one entry; returns how many files, empty folders and unreadable paths it recorded. */
+  const walk = async (entry: Entry, folders: string): Promise<number> => {
     const path = folders ? `${folders}/${entry.name}` : entry.name;
     try {
       if (entry.isFile) {
-        if (isJunk(entry.name)) return;
+        if (isJunk(entry.name)) return 0;
         const file = await new Promise<File>((ok, fail) => (entry as FileEntry).file(ok, fail));
         out.files.push(folders ? { file, relativePath: folders } : file);
-      } else if (entry.isDirectory) {
+        return 1;
+      }
+      if (entry.isDirectory) {
+        let found = 0;
         const reader = (entry as DirectoryEntry).createReader();
         // readEntries returns a batch at a time (about 100 in Chrome) until an empty one.
         for (;;) {
           const batch = await new Promise<Entry[]>((ok, fail) => reader.readEntries(ok, fail));
           if (batch.length === 0) break;
-          for (const child of batch) await walk(child, path);
+          for (const child of batch) found += await walk(child, path);
         }
+        // Nothing to upload anywhere below: keep the folder itself. (Its parents come with it.)
+        if (found === 0) {
+          out.emptyFolders.push(path);
+          return 1;
+        }
+        return found;
       }
     } catch {
       out.unreadable.push(path);
+      return 1; // reported, so its parent isn't mistaken for empty
     }
+    return 0;
   };
   for (const t of taken) {
     if (t instanceof File) {

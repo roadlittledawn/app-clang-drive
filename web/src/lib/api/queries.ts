@@ -63,6 +63,14 @@ export const FolderQuery = graphql(`
   }
 `);
 
+export const CreateFolderPathMutation = graphql(`
+  mutation CreateFolderPath($driveId: ID!, $parentId: ID, $path: String!) {
+    createFolderPath(driveId: $driveId, parentId: $parentId, path: $path) {
+      id
+    }
+  }
+`);
+
 export const CreateFolderMutation = graphql(`
   mutation CreateFolder($driveId: ID!, $parentId: ID, $name: String!) {
     createFolder(driveId: $driveId, parentId: $parentId, name: $name) {

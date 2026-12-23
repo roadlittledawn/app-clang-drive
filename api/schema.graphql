@@ -294,6 +294,13 @@ type Mutation {
   createFolder(driveId: ID!, name: String!, parentId: ID): Item!
 
   """
+  Makes sure the folders along path ("Trip/Day 1") exist under parentId, creating the missing
+  ones (editors), and returns the deepest. For a folder upload's empty folders; folders that
+  hold files are created by beginUpload's relativePath.
+  """
+  createFolderPath(driveId: ID!, parentId: ID, path: String!): Item!
+
+  """
   Makes a view-only public link to a file or folder: anyone with it can view and download,
   without signing in, until it expires or is revoked (R32). For the same people who can share.
   expiresAt is required, at most a year away. The token is in the answer only: it isn't stored,

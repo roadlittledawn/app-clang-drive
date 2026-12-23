@@ -18,6 +18,7 @@ type Documents = {
     "\n  query Drives {\n    drives {\n      id\n      kind\n      name\n      myRole\n      members {\n        person {\n          id\n          name\n          email\n        }\n      }\n    }\n  }\n": typeof types.DrivesDocument,
     "\n  query Me {\n    me {\n      id\n      email\n      name\n      isAdmin\n    }\n  }\n": typeof types.MeDocument,
     "\n  query Folder($driveId: ID!, $id: ID, $sort: SortInput, $after: String) {\n    folder(driveId: $driveId, id: $id, sort: $sort, after: $after) {\n      myRole\n      drive {\n        id\n        name\n        kind\n        myRole\n      }\n      folder {\n        id\n        name\n        path {\n          id\n          name\n        }\n      }\n      items {\n        id\n        kind\n        name\n        size\n        category\n        ext\n        modifiedAt\n        uploaderName\n        skipContents\n      }\n      nextCursor\n    }\n  }\n": typeof types.FolderDocument,
+    "\n  mutation CreateFolderPath($driveId: ID!, $parentId: ID, $path: String!) {\n    createFolderPath(driveId: $driveId, parentId: $parentId, path: $path) {\n      id\n    }\n  }\n": typeof types.CreateFolderPathDocument,
     "\n  mutation CreateFolder($driveId: ID!, $parentId: ID, $name: String!) {\n    createFolder(driveId: $driveId, parentId: $parentId, name: $name) {\n      id\n      name\n    }\n  }\n": typeof types.CreateFolderDocument,
     "\n  query DriveDetails($id: ID!) {\n    drive(id: $id) {\n      ...DriveDetails\n    }\n  }\n": typeof types.DriveDetailsDocument,
     "\n  fragment DriveDetails on Drive {\n    id\n    kind\n    name\n    myRole\n    members {\n      person {\n        id\n        name\n        email\n      }\n      role\n      addedAt\n    }\n    pendingMembers {\n      email\n      role\n      addedAt\n    }\n  }\n": typeof types.DriveDetailsFragmentDoc,
@@ -60,6 +61,7 @@ const documents: Documents = {
     "\n  query Drives {\n    drives {\n      id\n      kind\n      name\n      myRole\n      members {\n        person {\n          id\n          name\n          email\n        }\n      }\n    }\n  }\n": types.DrivesDocument,
     "\n  query Me {\n    me {\n      id\n      email\n      name\n      isAdmin\n    }\n  }\n": types.MeDocument,
     "\n  query Folder($driveId: ID!, $id: ID, $sort: SortInput, $after: String) {\n    folder(driveId: $driveId, id: $id, sort: $sort, after: $after) {\n      myRole\n      drive {\n        id\n        name\n        kind\n        myRole\n      }\n      folder {\n        id\n        name\n        path {\n          id\n          name\n        }\n      }\n      items {\n        id\n        kind\n        name\n        size\n        category\n        ext\n        modifiedAt\n        uploaderName\n        skipContents\n      }\n      nextCursor\n    }\n  }\n": types.FolderDocument,
+    "\n  mutation CreateFolderPath($driveId: ID!, $parentId: ID, $path: String!) {\n    createFolderPath(driveId: $driveId, parentId: $parentId, path: $path) {\n      id\n    }\n  }\n": types.CreateFolderPathDocument,
     "\n  mutation CreateFolder($driveId: ID!, $parentId: ID, $name: String!) {\n    createFolder(driveId: $driveId, parentId: $parentId, name: $name) {\n      id\n      name\n    }\n  }\n": types.CreateFolderDocument,
     "\n  query DriveDetails($id: ID!) {\n    drive(id: $id) {\n      ...DriveDetails\n    }\n  }\n": types.DriveDetailsDocument,
     "\n  fragment DriveDetails on Drive {\n    id\n    kind\n    name\n    myRole\n    members {\n      person {\n        id\n        name\n        email\n      }\n      role\n      addedAt\n    }\n    pendingMembers {\n      email\n      role\n      addedAt\n    }\n  }\n": types.DriveDetailsFragmentDoc,
@@ -111,6 +113,10 @@ export function graphql(source: "\n  query Me {\n    me {\n      id\n      email
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query Folder($driveId: ID!, $id: ID, $sort: SortInput, $after: String) {\n    folder(driveId: $driveId, id: $id, sort: $sort, after: $after) {\n      myRole\n      drive {\n        id\n        name\n        kind\n        myRole\n      }\n      folder {\n        id\n        name\n        path {\n          id\n          name\n        }\n      }\n      items {\n        id\n        kind\n        name\n        size\n        category\n        ext\n        modifiedAt\n        uploaderName\n        skipContents\n      }\n      nextCursor\n    }\n  }\n"): typeof import('./graphql').FolderDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateFolderPath($driveId: ID!, $parentId: ID, $path: String!) {\n    createFolderPath(driveId: $driveId, parentId: $parentId, path: $path) {\n      id\n    }\n  }\n"): typeof import('./graphql').CreateFolderPathDocument;
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

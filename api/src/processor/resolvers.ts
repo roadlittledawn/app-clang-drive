@@ -77,6 +77,8 @@ type Ctx = MercuriusContext;
 const canRetry = (i: ItemDoc, now = Date.now()) =>
   !!i.processing &&
   (i.processing.status === "failed" ||
+    // Read, but the AI step failed: worth another go (a passing error, or a since-fixed bug).
+    (i.processing.status === "done" && i.processing.ai === "failed") ||
     (i.processing.status === "processing" && (i.processing.startedAt?.getTime() ?? 0) < now - STUCK_PROCESSING_MS) ||
     (i.processing.status === "pending" && i.processing.updatedAt.getTime() < now - 60 * 60 * 1000));
 

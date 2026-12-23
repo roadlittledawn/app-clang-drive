@@ -14,6 +14,7 @@ import { downloadFile, FileSourceProvider, useFileSource } from "@/lib/hooks/dow
 import { typeLabel } from "@/lib/items/labels";
 import { previewKind } from "@/lib/items/preview";
 import { zipPublicFolder } from "@/lib/zip/start";
+import { Wordmark } from "@/components/brand/wordmark";
 
 const noRetry = (count: number, err: unknown) =>
   !(err instanceof LinkUnavailableError || err instanceof NotInLinkError || err instanceof RateLimitedError) && count < 2;
@@ -46,7 +47,7 @@ export function PublicView() {
     <FileSourceProvider value={source}>
       <div className="min-h-screen">
         <header className="flex items-center justify-between border-b border-rule px-gutter py-4">
-          <span className="font-display text-2xl italic leading-none tracking-tight">Clang Drive</span>
+          <Wordmark className="text-[1.75rem]" />
         </header>
         <main className="mx-auto max-w-4xl px-gutter py-8">{body}</main>
       </div>

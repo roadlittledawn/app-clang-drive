@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Hanken_Grotesk, Newsreader } from "next/font/google";
+import { Hanken_Grotesk, Monoton, Newsreader } from "next/font/google";
 import "./globals.css";
 
 const newsreader = Newsreader({
@@ -7,6 +7,12 @@ const newsreader = Newsreader({
   subsets: ["latin"],
   style: ["normal", "italic"],
   axes: ["opsz"],
+});
+
+const monoton = Monoton({
+  variable: "--font-monoton",
+  subsets: ["latin"],
+  weight: "400",
 });
 
 const hanken = Hanken_Grotesk({
@@ -28,7 +34,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${newsreader.variable} ${hanken.variable} h-full antialiased`}>
+    <html lang="en" className={`${newsreader.variable} ${hanken.variable} ${monoton.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

@@ -143,6 +143,58 @@ body {
   }
 }
 
+/*
+ * The wordmark: '80s neon colors clipped to Monoton's letters, traveling left forever. One repeat
+ * of the spectrum is about one word wide (7.8em); moving by exactly one repeat loops seamlessly.
+ * Light paper gets deeper versions of the same colors. Reduce motion holds it still (the global
+ * rule above); forced-colors mode shows plain text.
+ */
+.wordmark {
+  font-family: var(--font-monoton), var(--font-display);
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    light-dark(#d0108c, #ff2bd6),
+    light-dark(#6b2bd9, #9b5cff),
+    light-dark(#0a72c9, #2de2ff),
+    light-dark(#0a8f5a, #b6ff3b),
+    light-dark(#c25700, #ffb02e),
+    light-dark(#d0108c, #ff2bd6)
+  );
+  background-size: 7.8em 100%;
+  background-repeat: repeat-x;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: wordmark-sheen 6s linear infinite;
+}
+
+@keyframes wordmark-sheen {
+  from {
+    background-position: 0 50%;
+  }
+  to {
+    background-position: -7.8em 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wordmark {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .wordmark {
+    color: CanvasText;
+    background: none;
+  }
+}
+
 /* Rendered markdown in file previews: the archive's type, quietly. */
 .markdown {
   font-size: var(--text-base);

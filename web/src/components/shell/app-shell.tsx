@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { BottomNav } from "./bottom-nav";
 import { Rail } from "./rail";
 import { TopBar } from "./top-bar";
+import { Wordmark } from "@/components/brand/wordmark";
 
 /**
  * Desktop: rail | (top bar / page). Phone: top bar / page / bottom bar. The page scrolls on its own
@@ -35,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 function RailFallback() {
   return (
     <div className="px-6 py-5">
-      <span className="font-display text-2xl italic leading-none tracking-tight">Clang Drive</span>
+      <Wordmark className="text-[1.75rem]" />
     </div>
   );
 }

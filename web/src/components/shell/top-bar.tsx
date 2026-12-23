@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { searchHref } from "@/lib/search/syntax";
 import { AccountMenu } from "./account-menu";
+import { Wordmark } from "@/components/brand/wordmark";
 
 const isTyping = (el: Element | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
@@ -63,8 +64,8 @@ export function TopBar() {
 
   return (
     <header className="flex h-16 items-center gap-3 border-b border-rule px-gutter">
-      <Link href="/" className="font-display text-xl italic leading-none md:hidden">
-        Clang Drive
+      <Link href="/" className="shrink-0 text-2xl md:hidden">
+        <Wordmark />
       </Link>
       <form
         role="search"

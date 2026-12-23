@@ -243,7 +243,8 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - Monoton is a single-weight display face, readable only large: wordmark only, never below about 24px, never for headings or running text
     - the heading and UI typefaces you choose replace Newsreader and Hanken Grotesk in `--font-display` and `--font-sans`; re-check the type scale, line heights and the italic used in headings (the replacement may have no italic)
     - fonts self-hosted with `next/font` (no request to Google at runtime), with fallback metrics so nothing jumps while they load
-  - Blocked on: your heading and UI font choices (the Monoton wordmark can go first on its own)
+  - Done first (own commit): the wordmark, chosen from a preview: '80s neon (pink, violet, electric blue, lime, orange; deeper on light paper), the full spectrum traveling across the word every 6 s, no glow; holds still with Reduce motion (your choice), plain text in forced-colors mode
+  - Blocked on: your heading and UI font choices
   - Verify: tokens and contrast tests still pass. Manual: the wordmark and headings in light and dark, on desktop and phone.
 
 - [ ] **35. fix(web): polish pass**

@@ -108,6 +108,13 @@ body {
   }
 }
 
+/* A toast's time left (components/toast). */
+@keyframes toast-timer {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @utility animate-reveal {
   animation: reveal 320ms var(--ease-out-quart) both;
   animation-delay: calc(var(--i, 0) * 22ms);

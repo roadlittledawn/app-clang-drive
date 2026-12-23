@@ -4,6 +4,8 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { daysLeftLabel } from "@/lib/hooks/trash";
+import { ToastProvider } from "@/components/toast/toast-provider";
+import { ToastStack } from "@/components/toast/toast-stack";
 import { TrashView } from "./trash-view";
 
 const nav = vi.hoisted(() => ({ replace: vi.fn(), search: "" }));
@@ -63,7 +65,10 @@ function setup(opts: { role?: string; items?: ReturnType<typeof entry>[]; delete
   };
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <TrashView />
+      <ToastProvider>
+        <TrashView />
+        <ToastStack />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }
@@ -99,7 +104,8 @@ describe("TrashView (R9, R24–R27)", () => {
     setup({ items: [entry("a", "Trip", { kind: "FOLDER" })] });
     await user.click(await screen.findByRole("button", { name: "Restore Trip" }));
     expect(api.calls).toContainEqual(["RestoreItems", { ids: ["a"] }]);
-    expect((await screen.findByRole("status")).textContent).toContain("Restored “Trip”. Open My Files");
+    expect(await screen.findByText("Restored “Trip”.", { selector: "li p" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open My Files" }).getAttribute("href")).toBe("/drive/p1");
 
     await user.click(screen.getByRole("button", { name: "Delete Trip forever" }));
     const confirm = screen.getByRole("group", { name: "Delete Trip for good" });
@@ -107,7 +113,7 @@ describe("TrashView (R9, R24–R27)", () => {
     expect(api.calls.some(([n]) => n === "DeleteForever")).toBe(false);
     await user.click(within(confirm).getByRole("button", { name: "Delete forever" }));
     expect(api.calls).toContainEqual(["DeleteForever", { ids: ["a"] }]);
-    expect((await screen.findByRole("status")).textContent).toContain("Deleted “Trip” for good.");
+    expect(await screen.findByText("Deleted “Trip” for good.", { selector: "li p" })).toBeTruthy();
   });
 
   it("offers editors restore but not delete forever, and viewers neither", async () => {

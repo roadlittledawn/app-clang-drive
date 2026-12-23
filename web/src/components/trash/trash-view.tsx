@@ -1,9 +1,9 @@
 "use client";
 
 import { HardDrive } from "lucide-react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { useToasts } from "@/components/toast/toast-provider";
 import { ItemIcon } from "@/components/files/item-icon";
 import { driveHref } from "@/components/shell/nav";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -27,7 +27,8 @@ const driveLabel = (d: { kind: string; name: string }) => (d.kind === "PERSONAL"
 /** Under this many days left, the label turns the signal color. */
 const SOON = 3;
 
-type Notice = { text: string; error?: boolean; href?: string; linkText?: string };
+/** Errors stay on the page; successes go to toasts. */
+type OnError = (message: string | undefined) => void;
 
 const button = "inline-flex h-8 items-center rounded-md border border-rule-strong px-3 text-sm font-medium text-ink hover:bg-paper-sunken disabled:opacity-60";
 const dangerButton = "inline-flex h-8 items-center rounded-md bg-signal px-3 text-sm font-semibold text-paper hover:opacity-90 disabled:opacity-60";
@@ -44,10 +45,10 @@ export function TrashView() {
   const drives = useDrives();
   const list = drives.data ?? [];
   const driveId = params.get("drive") ?? list[0]?.id;
-  const [notice, setNotice] = useState<Notice>();
+  const [error, setError] = useState<string>();
 
   const pick = (id: string) => {
-    setNotice(undefined);
+    setError(undefined);
     router.replace(`${pathname}?drive=${id}`, { scroll: false });
   };
 
@@ -75,25 +76,19 @@ export function TrashView() {
         </nav>
       )}
 
-      <p role={notice?.error ? "alert" : "status"} className={`px-gutter text-sm ${notice ? "pb-4" : ""} ${notice?.error ? "text-signal" : "text-ink-muted"}`}>
-        {notice?.text}
-        {notice?.href && (
-          <>
-            {" "}
-            <Link href={notice.href} className="text-accent underline underline-offset-2">
-              {notice.linkText}
-            </Link>
-          </>
-        )}
-      </p>
+      {error && (
+        <p role="alert" className="px-gutter pb-4 text-sm text-signal">
+          {error}
+        </p>
+      )}
 
-      <DeletedDrives onNotice={setNotice} />
+      <DeletedDrives onError={setError} />
       {drives.isError ? (
         <EmptyState title="Couldn't load your drives">
           <p>{drives.error.message}</p>
         </EmptyState>
       ) : driveId ? (
-        <DriveTrash key={driveId} driveId={driveId} onNotice={setNotice} />
+        <DriveTrash key={driveId} driveId={driveId} onError={setError} />
       ) : (
         <p className="px-gutter text-ink-muted">Loading…</p>
       )}
@@ -102,8 +97,9 @@ export function TrashView() {
 }
 
 /** Deleted shared drives, as "Drive: <name>" entries with Restore (R9). Hidden when there are none. */
-function DeletedDrives({ onNotice }: { onNotice: (n: Notice) => void }) {
+function DeletedDrives({ onError }: { onError: OnError }) {
   const { data } = useDeletedDrives();
+  const toasts = useToasts();
   const restore = useRestoreDrive();
   if (!data?.length) return null;
   return (
@@ -126,12 +122,13 @@ function DeletedDrives({ onNotice }: { onNotice: (n: Notice) => void }) {
               type="button"
               disabled={restore.isPending}
               aria-label={`Restore drive ${d.name}`}
-              onClick={() =>
+              onClick={() => {
+                onError(undefined);
                 restore.mutateAsync(d.id).then(
-                  () => onNotice({ text: `Restored ${d.name}.`, href: driveHref(d.id), linkText: "Open it" }),
-                  (err) => onNotice({ text: messageOf(err), error: true }),
-                )
-              }
+                  () => toasts.show({ text: `Restored ${d.name}.`, action: { label: "Open it", href: driveHref(d.id) } }),
+                  (err) => onError(messageOf(err)),
+                );
+              }}
               className={button}
             >
               Restore
@@ -152,7 +149,8 @@ function DaysLeft({ purgesAt }: { purgesAt: string }) {
   );
 }
 
-function DriveTrash({ driveId, onNotice }: { driveId: string; onNotice: (n: Notice) => void }) {
+function DriveTrash({ driveId, onError }: { driveId: string; onError: OnError }) {
+  const toasts = useToasts();
   const query = useTrash(driveId);
   const restore = useRestoreItems(driveId);
   const purge = useDeleteForever(driveId);
@@ -187,19 +185,23 @@ function DriveTrash({ driveId, onNotice }: { driveId: string; onNotice: (n: Noti
     );
   }
 
-  const doRestore = (item: TrashEntry) =>
-    restore.mutateAsync([item.id]).then(
-      () => onNotice({ text: `Restored “${item.name}”.`, href: driveHref(driveId), linkText: `Open ${name}` }),
-      (err) => onNotice({ text: messageOf(err), error: true }),
+  const doRestore = (item: TrashEntry) => {
+    onError(undefined);
+    return restore.mutateAsync([item.id]).then(
+      () => toasts.show({ text: `Restored “${item.name}”.`, action: { label: `Open ${name}`, href: driveHref(driveId) } }),
+      (err) => onError(messageOf(err)),
     );
-  const doPurge = (item: TrashEntry) =>
-    purge.mutateAsync([item.id]).then(
+  };
+  const doPurge = (item: TrashEntry) => {
+    onError(undefined);
+    return purge.mutateAsync([item.id]).then(
       () => {
         setConfirming(undefined);
-        onNotice({ text: `Deleted “${item.name}” for good.` });
+        toasts.show({ text: `Deleted “${item.name}” for good.` });
       },
-      (err) => onNotice({ text: messageOf(err), error: true }),
+      (err) => onError(messageOf(err)),
     );
+  };
 
   return (
     <div>

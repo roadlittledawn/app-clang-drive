@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@/components/toast/toast-provider";
 import { UploadProvider } from "@/components/upload/upload-provider";
 import { UploadManager } from "@/lib/upload/manager";
 import { FolderView } from "./folder-view";
@@ -57,9 +58,11 @@ function renderView() {
   const manager = new RecordingManager();
   render(
     <QueryClientProvider client={client}>
-      <UploadProvider manager={manager}>
-        <FolderView driveId="d1" />
-      </UploadProvider>
+      <ToastProvider>
+        <UploadProvider manager={manager}>
+          <FolderView driveId="d1" />
+        </UploadProvider>
+      </ToastProvider>
     </QueryClientProvider>,
   );
   return manager;
@@ -317,12 +320,15 @@ describe("FolderView trash (R24)", () => {
     (await screen.findByLabelText("Deed.pdf")).focus();
     await userEvent.keyboard("{Delete}");
     expect(calls("TrashItems")).toEqual([{ ids: ["f1"] }]);
-    expect((await screen.findByRole("status")).textContent).toContain("Moved “Deed.pdf” to the trash.");
+    const toast = (await screen.findByText("Moved “Deed.pdf” to the trash.", { selector: "li p" })).closest("li")!;
+    expect(screen.getByRole("list", { name: "Notifications" }).contains(toast)).toBe(true);
     await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Will.pdf")));
 
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(calls("RestoreItems")).toEqual([{ ids: ["f1"] }]);
-    expect((await screen.findByText("Restored “Deed.pdf”.")).getAttribute("role")).toBe("status");
+    // The same toast now says it's back.
+    expect(await screen.findByText("Restored “Deed.pdf”.", { selector: "li p" })).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Notifications" })).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("doesn't let viewers trash things", async () => {

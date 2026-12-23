@@ -19,6 +19,8 @@ export interface Config {
   };
   /** Private S3 bucket for file bytes. Unset locally until you point it at a bucket. */
   filesBucket: string | undefined;
+  /** SQS queue the processor reads (task 28). Unset locally: uploads then aren't processed. */
+  processingQueueUrl: string | undefined;
   awsRegion: string;
 }
 
@@ -41,6 +43,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       dbName: env.MONGODB_DB ?? "clang-drive",
     },
     filesBucket: env.FILES_BUCKET || undefined,
+    processingQueueUrl: env.PROCESSING_QUEUE_URL || undefined,
     awsRegion: env.AWS_REGION ?? "us-west-2",
   };
 }

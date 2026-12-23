@@ -78,7 +78,7 @@ Revert the bad commit on `main` and let the workflow redeploy. For a faster fix,
 
 ## Janitor
 
-`clang-drive-janitor` runs daily at 11:00 UTC (EventBridge Scheduler `clang-drive-janitor-daily`). It purges trash older than 30 days and shared drives deleted more than 30 days ago, removes uploads unfinished after 24 hours, and on Sundays recomputes each drive's `bytesUsed`. It logs one `janitor finished` line with the counts, and fails the invocation when any piece failed (the next run retries it).
+`clang-drive-janitor` runs daily at 11:00 UTC (EventBridge Scheduler `clang-drive-janitor-daily`). It purges trash older than 30 days and shared drives deleted more than 30 days ago, removes uploads unfinished after 24 hours, queues up to 2,000 files a day that missed processing (see below), and on Sundays recomputes each drive's `bytesUsed`. It logs one `janitor finished` line with the counts, and fails the invocation when any piece failed (the next run retries it).
 
 Invoke it by hand with a dry run first, which only counts:
 
@@ -89,3 +89,11 @@ aws lambda invoke --region us-west-2 --profile admin --function-name clang-drive
 
 Leave out `dryRun` to do the work; `reconcile` forces the bytesUsed recompute on any day.
 
+
+## Processing
+
+Each finished upload sends `{ itemId }` to the `clang-drive-processing` SQS queue. `clang-drive-processor` (3 GB, 15 minutes, two at a time) pulls the text out of plain-text files, PDFs with a text layer, and Word, PowerPoint, Excel and OpenDocument files for search (the first 100 KB on the item, the full text at `derived/text/<id>.txt`), and makes two webp thumbnails of images (`derived/thumbs/`). Video, audio, HEIC and archives are skipped. It logs one `processed` line per file.
+
+- A passing error puts the file back in the queue. On the third delivery, or when the file can't be read, the file is marked failed with a reason, and an editor can choose **Try again** in the details panel.
+- Messages that still fail land in `clang-drive-processing-dlq` (kept 14 days). The janitor queues files that are stuck or were never processed, including those uploaded before processing existed.
+- The processor bundle includes `sharp`'s Linux arm64 binaries, installed by `npm run build -w api` whatever machine builds it.

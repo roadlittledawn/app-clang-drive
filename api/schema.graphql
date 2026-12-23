@@ -130,6 +130,9 @@ type Item {
   drive: Drive!
   driveId: ID!
   ext: String
+
+  """Whether text was found in the file for search."""
+  hasText: Boolean!
   id: ID!
   kind: ItemKind!
 
@@ -155,6 +158,11 @@ type Item {
   people: [String!]!
   place: String
 
+  """
+  Files only; null for files uploaded before processing existed, until the janitor queues them.
+  """
+  processing: Processing
+
   """When the trash deletes it for good."""
   purgesAt: DateTime
 
@@ -164,6 +172,11 @@ type Item {
   """Files only."""
   size: Float
   tags: [Tag!]!
+
+  """
+  A webp thumbnail (images only): a link that stays the same for 10 minutes, so it caches.
+  """
+  thumbnailUrl(size: ThumbnailSize = SMALL): String
 
   """When it went to the trash; null when it isn't there."""
   trashedAt: DateTime
@@ -276,6 +289,9 @@ type Mutation {
   """
   restoreItems(ids: [ID!]!): Int!
 
+  """Processes a file again (editors), after it failed or got stuck (R51)."""
+  retryProcessing(id: ID!): Item!
+
   """
   Stops a public link working (R33). Returns the item's links that still work.
   """
@@ -341,6 +357,32 @@ type Person {
 input PrincipalInput {
   email: String
   userId: ID
+}
+
+type Processing {
+  """Whether retryProcessing would do anything now."""
+  canRetry: Boolean!
+
+  """Why it failed or was skipped."""
+  error: String
+  status: ProcessingStatus!
+  updatedAt: DateTime!
+}
+
+enum ProcessingStatus {
+  DONE
+
+  """Couldn't be processed; error says why. retryProcessing tries again."""
+  FAILED
+
+  """Waiting in the queue."""
+  PENDING
+
+  """Being read now."""
+  PROCESSING
+
+  """Not a type that's processed; error says why."""
+  SKIPPED
 }
 
 type Query {
@@ -563,6 +605,14 @@ type StorageSummary {
 type Tag {
   name: String!
   source: MetadataSource!
+}
+
+enum ThumbnailSize {
+  """1280 px on the long edge."""
+  LARGE
+
+  """320 px on the long edge."""
+  SMALL
 }
 
 type TrashPage {

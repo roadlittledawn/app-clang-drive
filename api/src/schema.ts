@@ -5,6 +5,7 @@ import { driveResolvers, driveSchema } from "./drives/resolvers.js";
 import { repos, type Repos } from "./graphql/context.js";
 import { fileResolvers, fileSchema } from "./files/resolvers.js";
 import type { FileStore } from "./files/store.js";
+import type { ProcessingQueue } from "./processor/queue.js";
 import { organizeResolvers, organizeSchema } from "./items/organize.js";
 import { itemResolvers, itemSchema } from "./items/resolvers.js";
 import { searchResolvers, searchSchema } from "./search/resolvers.js";
@@ -13,6 +14,7 @@ import { shareResolvers, shareSchema } from "./shares/resolvers.js";
 import { gqlError } from "./graphql/errors.js";
 import { trashResolvers, trashSchema } from "./trash/resolvers.js";
 import { homeResolvers, homeSchema } from "./home/resolvers.js";
+import { processingResolvers, processingSchema } from "./processor/resolvers.js";
 
 // The GraphQL schema: base types here, one module per area (SDL + resolvers) merged below.
 const baseSchema = /* GraphQL */ `
@@ -39,7 +41,7 @@ const baseSchema = /* GraphQL */ `
   }
 `;
 
-export const schema = [baseSchema, driveSchema, itemSchema, organizeSchema, fileSchema, searchSchema, shareSchema, linkSchema, trashSchema, homeSchema].join("\n");
+export const schema = [baseSchema, driveSchema, itemSchema, organizeSchema, fileSchema, searchSchema, shareSchema, linkSchema, trashSchema, homeSchema, processingSchema].join("\n");
 
 export type { Repos };
 
@@ -50,6 +52,9 @@ declare module "mercurius" {
     repos?: Repos;
     /** Undefined when no files bucket is configured. */
     files?: FileStore;
+    /** Undefined when no processing queue is configured (local dev, most tests). */
+    queue?: ProcessingQueue;
+    log?: { warn: (obj: object, msg: string) => void };
   }
 }
 
@@ -101,9 +106,10 @@ export const resolvers = {
     ...linkResolvers.Mutation,
     ...fileResolvers.Mutation,
     ...trashResolvers.Mutation,
+    ...processingResolvers.Mutation,
   },
   Drive: driveResolvers.Drive,
-  Item: { ...itemResolvers.Item, ...organizeResolvers.Item, ...shareResolvers.Item, ...linkResolvers.Item, ...trashResolvers.Item },
+  Item: { ...itemResolvers.Item, ...organizeResolvers.Item, ...shareResolvers.Item, ...linkResolvers.Item, ...trashResolvers.Item, ...processingResolvers.Item },
   TrashPage: trashResolvers.TrashPage,
   StorageSummary: homeResolvers.StorageSummary,
   Link: linkResolvers.Link,

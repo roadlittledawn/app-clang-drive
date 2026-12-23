@@ -8,6 +8,7 @@ import { ItemsRepository } from "../items/repository.js";
 import { LinksRepository } from "../links/repository.js";
 import { ssmSecret } from "../secrets.js";
 import { SharesRepository } from "../shares/repository.js";
+import { createSqsQueue } from "../processor/queue.js";
 import { runJanitor } from "./run.js";
 
 const config = loadConfig();
@@ -21,6 +22,7 @@ const deps = {
   shares: new SharesRepository(db),
   links: new LinksRepository(db),
   files: new FileStore(createS3Client({ region: config.awsRegion }), config.filesBucket),
+  queue: config.processingQueueUrl ? createSqsQueue(config.processingQueueUrl, config.awsRegion) : undefined,
 };
 
 /** What a manual invocation may ask for; the daily schedule sends {}. */

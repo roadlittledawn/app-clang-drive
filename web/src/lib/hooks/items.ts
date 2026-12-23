@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ItemDetailsFragment, MetadataInput } from "@/gql/graphql";
 import { gql } from "@/lib/api/graphql";
-import { ItemQuery, MoveItemsMutation, RenameItemMutation, UpdateMetadataMutation } from "@/lib/api/queries";
+import { ItemQuery, MoveItemsMutation, RenameItemMutation, UpdateMetadataMutation, RetryProcessingMutation } from "@/lib/api/queries";
 
 export type ItemDetails = ItemDetailsFragment;
 
@@ -15,6 +15,19 @@ export function useItem(id: string | undefined) {
     queryKey: itemKey(id ?? ""),
     queryFn: () => gql(ItemQuery, { id: id! }).then((d) => d.item as ItemDetails),
     enabled: !!id,
+    // While the processor has it, check back so text and thumbnails show up when they're ready.
+    refetchInterval: (query) => (inProgress(query.state.data) && query.state.dataUpdateCount < 60 ? 4000 : false),
+  });
+}
+
+const inProgress = (item: ItemDetails | undefined) => item?.processing?.status === "PENDING" || item?.processing?.status === "PROCESSING";
+
+/** Processes a file again after it failed or got stuck (R51). */
+export function useRetryProcessing() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => gql(RetryProcessingMutation, { id }).then((d) => d.retryProcessing as ItemDetails),
+    onSuccess: (item) => client.setQueryData(itemKey(item.id), item),
   });
 }
 

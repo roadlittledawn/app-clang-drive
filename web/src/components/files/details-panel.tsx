@@ -9,7 +9,7 @@ import type { MetadataInput } from "@/gql/graphql";
 import { ApiError } from "@/lib/api/graphql";
 import { formatBytes } from "@/lib/format";
 import { downloadFile } from "@/lib/hooks/download";
-import { useItem, useRenameItem, useUpdateMetadata, type ItemDetails } from "@/lib/hooks/items";
+import { useItem, useRenameItem, useRetryProcessing, useUpdateMetadata, type ItemDetails } from "@/lib/hooks/items";
 import { formatDateTime, typeLabel } from "@/lib/items/labels";
 import { formatDateValue, searchHref } from "@/lib/search/syntax";
 import { ItemIcon } from "./item-icon";
@@ -144,6 +144,17 @@ export function DetailsPanel({
   return shell(
     title,
     <>
+      {item.thumbnailUrl && !editing && (
+        <button
+          type="button"
+          onClick={() => onPreview(item)}
+          aria-label={`Preview ${item.name}`}
+          className="block overflow-hidden rounded-md border border-rule bg-paper-sunken"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- a private, signed S3 link: next/image can't optimize it */}
+          <img src={item.thumbnailUrl} alt="" className="mx-auto max-h-64 w-auto object-contain" />
+        </button>
+      )}
       {item.kind === "FILE" && !editing && (
         <div className="flex flex-wrap gap-2">
           <button
@@ -270,11 +281,59 @@ export function DetailsPanel({
             <span className="tabular">{formatDateTime(item.modifiedAt)}</span>
           </Field>
           <Field label="Last edited by">{item.lastEditor.name ?? item.lastEditor.email ?? <Empty />}</Field>
+          {item.processing && (
+            <Field label="Search">
+              <ProcessingStatus item={item} canRetry={editable} />
+            </Field>
+          )}
         </dl>
       </section>
 
       <ShareSection item={item} inputRef={shareInput} />
     </>,
+  );
+}
+
+/** What the processor did with a file (R47), with Try again when it failed or got stuck (R51). */
+function ProcessingStatus({ item, canRetry }: { item: ItemDetails; canRetry: boolean }) {
+  const retry = useRetryProcessing();
+  const p = item.processing!;
+  const isImage = item.category === "image";
+  let text: ReactNode;
+  switch (p.status) {
+    case "PENDING":
+    case "PROCESSING":
+      text = <span className="text-ink-muted">{isImage ? "Making a thumbnail…" : "Reading the file for search…"}</span>;
+      break;
+    case "DONE":
+      text = isImage ? "Thumbnail ready" : item.hasText ? "Words inside are searchable" : <Empty>No text found inside</Empty>;
+      break;
+    case "SKIPPED":
+      text = <Empty>{p.error ?? "Not read"}</Empty>;
+      break;
+    case "FAILED":
+      text = <span className="text-signal">{p.error ?? "Couldn't be read."}</span>;
+      break;
+  }
+  return (
+    <span className="flex flex-col items-start gap-1.5">
+      {text}
+      {canRetry && p.canRetry && (
+        <button
+          type="button"
+          disabled={retry.isPending}
+          onClick={() => retry.mutate(item.id)}
+          className="text-sm text-accent underline underline-offset-2 disabled:opacity-60"
+        >
+          {retry.isPending ? "Trying again…" : "Try again"}
+        </button>
+      )}
+      {retry.isError && (
+        <span role="alert" className="text-sm text-signal">
+          {messageOf(retry.error)}
+        </span>
+      )}
+    </span>
   );
 }
 

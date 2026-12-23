@@ -169,11 +169,16 @@ Resources:
           NODE_OPTIONS: --enable-source-maps
           CORS_ORIGINS: !Ref CorsOrigins
           FILES_BUCKET: !Ref FilesBucket
+          PROCESSING_QUEUE_URL: !Ref ProcessingQueue
           MONGODB_URI_PARAM: !Ref MongoUriParameter
           MONGODB_DB: !Ref MongoDbName
       Policies:
         - Version: "2012-10-17"
           Statement:
+            - Sid: QueueFiles
+              Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt ProcessingQueue.Arn
             - Sid: FilesObjects
               Effect: Allow
               Action:
@@ -224,11 +229,16 @@ Resources:
           NODE_ENV: production
           NODE_OPTIONS: --enable-source-maps
           FILES_BUCKET: !Ref FilesBucket
+          PROCESSING_QUEUE_URL: !Ref ProcessingQueue
           MONGODB_URI_PARAM: !Ref MongoUriParameter
           MONGODB_DB: !Ref MongoDbName
       Policies:
         - Version: "2012-10-17"
           Statement:
+            - Sid: RequeueFiles
+              Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt ProcessingQueue.Arn
             - Sid: DeleteFiles
               Effect: Allow
               Action: [s3:DeleteObject, s3:AbortMultipartUpload]
@@ -249,6 +259,80 @@ Resources:
             RetryPolicy:
               MaximumRetryAttempts: 1
 
+  # Processing (R47, R51): finished uploads wait here for the processor, one message per file.
+  ProcessingDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: clang-drive-processing-dlq
+      MessageRetentionPeriod: 1209600 # 14 days
+      SqsManagedSseEnabled: true
+
+  ProcessingQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: clang-drive-processing
+      # AWS's advice for a Lambda event source: at least six times the function's timeout.
+      VisibilityTimeout: 5400
+      MessageRetentionPeriod: 345600 # 4 days
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ProcessingDeadLetterQueue.Arn
+        maxReceiveCount: 3
+
+  ProcessorLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/clang-drive-processor
+      RetentionInDays: 30
+
+  # Pulls text out of documents for search and makes image thumbnails. Its own role: it reads files
+  # and writes only under derived/. Two at a time, so a bulk upload drains slowly instead of fanning out.
+  ProcessorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: clang-drive-processor
+      Description: Clang Drive file processing (text and thumbnails)
+      CodeUri: ../api/dist/processor
+      Handler: index.handler
+      MemorySize: 3008
+      Timeout: 900
+      ReservedConcurrentExecutions: 2
+      LoggingConfig:
+        LogGroup: !Ref ProcessorLogGroup
+        LogFormat: JSON
+      Environment:
+        Variables:
+          NODE_ENV: production
+          NODE_OPTIONS: --enable-source-maps
+          FILES_BUCKET: !Ref FilesBucket
+          MONGODB_URI_PARAM: !Ref MongoUriParameter
+          MONGODB_DB: !Ref MongoDbName
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: ReadFiles
+              Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub ${FilesBucket.Arn}/drives/*
+            - Sid: WriteDerived
+              Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub ${FilesBucket.Arn}/derived/*
+            - Sid: MongoUri
+              Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${MongoUriParameter}
+      Events:
+        Queue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ProcessingQueue.Arn
+            BatchSize: 1
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            # Matches the reserved concurrency, so SQS doesn't hand messages to throttled invokes.
+            ScalingConfig:
+              MaximumConcurrency: 2
+
 Outputs:
   ApiUrl:
     Description: Public base URL of the API
@@ -264,3 +348,7 @@ Outputs:
     Value: !Ref JanitorFunction
   FilesBucketName:
     Value: !Ref FilesBucket
+  ProcessorFunctionName:
+    Value: !Ref ProcessorFunction
+  ProcessingDeadLetterQueueUrl:
+    Value: !Ref ProcessingDeadLetterQueue

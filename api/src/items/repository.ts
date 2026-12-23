@@ -44,6 +44,13 @@ export interface ItemDoc {
   place?: string;
   /** When it's from, as YYYY, YYYY-MM or YYYY-MM-DD (not when it was uploaded). */
   date?: string;
+  // Processing (task 28): text for search and thumbnails, done by the processor Lambda.
+  processing?: Processing;
+  /** Text pulled out of the file, cut to 100 KB for search; the full text is at textKey. */
+  extractedText?: string;
+  textKey?: string;
+  /** Thumbnail objects (webp), when the file is an image the processor could read. */
+  thumbs?: { small: string; large: string };
   // Trash.
   trashed: boolean;
   trashedAt?: Date;
@@ -55,6 +62,22 @@ export interface ItemDoc {
 }
 
 export type MetadataSource = "user" | "ai";
+
+export type ProcessingStatus = "pending" | "processing" | "done" | "failed" | "skipped";
+
+export interface Processing {
+  status: ProcessingStatus;
+  /** Why it failed, or why it was skipped (a person-readable sentence). */
+  error?: string;
+  /** Runs started so far, retries included. */
+  attempts: number;
+  updatedAt: Date;
+  /** When the current run started (status "processing"). */
+  startedAt?: Date;
+}
+
+/** A run still "processing" after this long has died (the Lambda's limit is 15 minutes). */
+export const STUCK_PROCESSING_MS = 20 * 60 * 1000;
 
 /** A user's edit: fields given are set (null or empty clears them); fields left out don't change. */
 export interface MetadataChange {
@@ -127,6 +150,8 @@ export class ItemsRepository {
       { key: { createdAt: 1 }, name: "stale_uploads", partialFilterExpression: { uploadStatus: "uploading" } },
       // Purging a deleted drive, and recomputing each drive's bytesUsed.
       { key: { driveId: 1, kind: 1, uploadStatus: 1 }, name: "drive_files" },
+      // The janitor's sweep for files that need (re)queueing for processing.
+      { key: { "processing.status": 1, "processing.updatedAt": 1 }, name: "processing_status" },
       // The Trash view (R24): what each drive's users trashed, newest first.
       {
         key: { driveId: 1, trashedAt: -1, _id: -1 },
@@ -564,9 +589,111 @@ export class ItemsRepository {
   async markReady(id: ObjectId): Promise<ItemDoc | null> {
     return (await this.collection()).findOneAndUpdate(
       { _id: id, uploadStatus: "uploading" },
-      { $set: { uploadStatus: "ready", modifiedAt: this.now() }, $unset: { upload: "" } },
+      { $set: { uploadStatus: "ready", modifiedAt: this.now(), processing: { status: "pending", attempts: 0, updatedAt: this.now() } }, $unset: { upload: "" } },
       { returnDocument: "after" },
     );
+  }
+
+  /**
+   * Claims a file for a processing run: pending (or, for a retry, failed or stuck) → processing.
+   * Returns the file, or null when there's nothing to do (already done, or another run has it).
+   */
+  async startProcessing(id: ObjectId, opts: { force?: boolean } = {}): Promise<ItemDoc | null> {
+    const now = this.now();
+    const claimable: Filter<ItemDoc>[] = [
+      { "processing.status": "pending" },
+      { processing: { $exists: false } },
+      { "processing.status": "processing", "processing.startedAt": { $lt: new Date(now.getTime() - STUCK_PROCESSING_MS) } },
+    ];
+    if (opts.force) claimable.push({ "processing.status": { $in: ["failed", "done", "skipped"] } });
+    return (await this.collection()).findOneAndUpdate(
+      { _id: id, kind: "file", uploadStatus: "ready", $or: claimable },
+      [
+        {
+          $set: {
+            processing: {
+              status: "processing",
+              attempts: { $add: [{ $ifNull: ["$processing.attempts", 0] }, 1] },
+              updatedAt: now,
+              startedAt: now,
+            },
+          },
+        },
+      ],
+      { returnDocument: "after" },
+    );
+  }
+
+  /** Ends a processing run. Text and thumbnails are set only when given. */
+  async finishProcessing(
+    id: ObjectId,
+    result: { status: "done" | "failed" | "skipped" | "pending"; error?: string; extractedText?: string; textKey?: string; thumbs?: { small: string; large: string } },
+  ): Promise<void> {
+    const $set: Record<string, unknown> = {
+      "processing.status": result.status,
+      "processing.updatedAt": this.now(),
+    };
+    const $unset: Record<string, ""> = { "processing.startedAt": "" };
+    if (result.error) $set["processing.error"] = result.error;
+    else $unset["processing.error"] = "";
+    if (result.extractedText !== undefined) $set.extractedText = result.extractedText;
+    if (result.textKey) $set.textKey = result.textKey;
+    if (result.thumbs) $set.thumbs = result.thumbs;
+    await (await this.collection()).updateOne({ _id: id }, { $set, $unset });
+  }
+
+  /** Marks a file to be processed again (retryProcessing). False when it's mid-run. */
+  async requeueProcessing(id: ObjectId): Promise<boolean> {
+    const now = this.now();
+    const res = await (await this.collection()).updateOne(
+      {
+        _id: id,
+        kind: "file",
+        uploadStatus: "ready",
+        $or: [
+          { "processing.status": { $ne: "processing" } },
+          { "processing.startedAt": { $lt: new Date(now.getTime() - STUCK_PROCESSING_MS) } },
+        ],
+      },
+      { $set: { "processing.status": "pending", "processing.updatedAt": now }, $unset: { "processing.error": "", "processing.startedAt": "" } },
+    );
+    return res.matchedCount === 1;
+  }
+
+  /**
+   * Finished files that should be in the queue but may not be: never processed (uploaded before
+   * processing existed), pending for over an hour (the enqueue was lost), or stuck mid-run.
+   */
+  async filesToQueue(now: Date, limit: number): Promise<ItemDoc[]> {
+    const hourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+    return (await this.collection())
+      .find(
+        {
+          kind: "file",
+          uploadStatus: "ready",
+          $or: [
+            { processing: { $exists: false } },
+            { "processing.status": "pending", "processing.updatedAt": { $lt: hourAgo } },
+            { "processing.status": "processing", "processing.startedAt": { $lt: new Date(now.getTime() - STUCK_PROCESSING_MS) } },
+          ],
+        },
+        { projection: { _id: 1 } },
+      )
+      .limit(limit)
+      .toArray();
+  }
+
+  /** Marks files as waiting in the queue (the janitor's requeue). */
+  async markPending(ids: ObjectId[]): Promise<void> {
+    if (!ids.length) return;
+    const now = this.now();
+    await (await this.collection()).updateMany({ _id: { $in: ids } }, [
+      {
+        $set: {
+          processing: { status: "pending", attempts: { $ifNull: ["$processing.attempts", 0] }, updatedAt: now },
+        },
+      },
+    ]);
   }
 
   /** Removes an item that never finished uploading. False when it isn't (or is no longer) uploading. */

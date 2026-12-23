@@ -4,6 +4,7 @@ import type { Db } from "mongodb";
 import { buildApp } from "../app.js";
 import { loadConfig } from "../config.js";
 import type { PublicLimits } from "../links/routes.js";
+import type { ProcessingQueue } from "../processor/queue.js";
 import { createTestAuth, TEST_ISSUER } from "./tokens.js";
 
 const ORIGIN = "https://drive.clintonlangosch.com";
@@ -13,7 +14,7 @@ const ORIGIN = "https://drive.clintonlangosch.com";
 export type GqlResult = { data?: Record<string, any> | null; errors?: { message: string; extensions?: Record<string, string> }[] };
 
 /** The app on a test database, plus `as(user, query, vars)` to call GraphQL as a signed-in user. */
-export async function testClient(db: Db, storage?: { s3: S3Client; bucket: string }, opts: { publicLimits?: Partial<PublicLimits> } = {}) {
+export async function testClient(db: Db, storage?: { s3: S3Client; bucket: string }, opts: { publicLimits?: Partial<PublicLimits>; queue?: ProcessingQueue } = {}) {
   const auth = await createTestAuth();
   const app: FastifyInstance = await buildApp({
     config: loadConfig({ CORS_ORIGINS: ORIGIN, AUTH_ISSUER: TEST_ISSUER, FILES_BUCKET: storage?.bucket }),
@@ -21,6 +22,7 @@ export async function testClient(db: Db, storage?: { s3: S3Client; bucket: strin
     db: async () => db,
     s3: storage?.s3,
     publicLimits: opts.publicLimits,
+    queue: opts.queue,
   });
 
   async function as(

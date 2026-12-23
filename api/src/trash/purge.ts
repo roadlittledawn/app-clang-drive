@@ -1,6 +1,7 @@
 import type { ObjectId } from "mongodb";
 import type { DrivesRepository } from "../drives/repository.js";
 import type { FileStore } from "../files/store.js";
+import type { ProcessingQueue } from "../processor/queue.js";
 import type { ItemsRepository, ItemDoc } from "../items/repository.js";
 import type { LinksRepository } from "../links/repository.js";
 import type { SharesRepository } from "../shares/repository.js";
@@ -10,6 +11,8 @@ export const TRASH_DAYS = 30;
 export const PURGE_BATCH = 500;
 
 export interface PurgeDeps {
+  /** For the janitor's requeue sweep. */
+  queue?: ProcessingQueue;
   items: ItemsRepository;
   drives: DrivesRepository;
   shares: SharesRepository;
@@ -66,7 +69,9 @@ export async function deleteBatch(deps: PurgeDeps, batch: ItemDoc[]): Promise<vo
   if (stored.length) {
     if (!deps.files) throw new Error("file storage not configured");
     for (const f of stored) if (f.upload) await deps.files.abortMultipart(f.s3Key!, f.upload.uploadId);
-    await deps.files.deleteMany(stored.map((f) => f.s3Key!));
+    // The file, and what the processor made from it (full text, thumbnails).
+    const keys = stored.flatMap((f) => [f.s3Key!, ...(f.textKey ? [f.textKey] : []), ...(f.thumbs ? [f.thumbs.small, f.thumbs.large] : [])]);
+    for (let i = 0; i < keys.length; i += 1000) await deps.files.deleteMany(keys.slice(i, i + 1000));
   }
   const ids = batch.map((i) => i._id);
   await deps.shares.deleteForItems(ids);

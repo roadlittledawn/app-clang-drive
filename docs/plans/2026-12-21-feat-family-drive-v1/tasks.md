@@ -183,7 +183,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 ## Milestone E: Processing, AI, zip, MCP
 
-- [ ] **28. feat(processor): SQS-driven processing with text extraction and thumbnails** 🧑
+- [x] **28. feat(processor): SQS-driven processing with text extraction and thumbnails** 🧑
   - Covers: R47, R51
   - Change:
     - SQS queue and DLQ; processor Lambda (arm64, 3 GB, 15 min, `/tmp` 4 GB, reserved concurrency 2)

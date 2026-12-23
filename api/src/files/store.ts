@@ -61,6 +61,35 @@ export class FileStore {
     );
   }
 
+  /**
+   * A GET URL for a thumbnail that stays the same for 10 minutes, so the browser can cache the image
+   * across listings: it's signed as of the start of the current 10-minute window and lasts 25
+   * minutes, so it's always good for at least 15.
+   */
+  presignThumbnail(key: string, now = new Date()): Promise<string> {
+    const window = 10 * 60 * 1000;
+    const signingDate = new Date(Math.floor(now.getTime() / window) * window);
+    return getSignedUrl(
+      this.s3,
+      new GetObjectCommand({ Bucket: this.bucket, Key: key, ResponseCacheControl: "private, max-age=600" }),
+      { expiresIn: 25 * 60, signingDate },
+    );
+  }
+
+  /** An object's bytes, or its first `maxBytes` (a ranged GET). */
+  async getBytes(key: string, maxBytes?: number): Promise<Uint8Array> {
+    const out = await this.s3.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: key, ...(maxBytes ? { Range: `bytes=0-${maxBytes - 1}` } : {}) }),
+    );
+    if (!out.Body) throw new Error(`S3 returned no body for ${key}`);
+    return out.Body.transformToByteArray();
+  }
+
+  /** Writes a derived object (text, thumbnails). */
+  async put(key: string, body: Uint8Array | string, contentType: string): Promise<void> {
+    await this.s3.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: body, ContentType: contentType }));
+  }
+
   async createMultipart(key: string, contentType: string): Promise<string> {
     const out = await this.s3.send(new CreateMultipartUploadCommand({ Bucket: this.bucket, Key: key, ContentType: contentType }));
     if (!out.UploadId) throw new Error("S3 returned no UploadId");

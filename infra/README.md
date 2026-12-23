@@ -4,7 +4,7 @@ AWS SAM templates for Clang Drive. Everything runs in **us-west-2**.
 
 | File | What |
 |---|---|
-| `template.yaml` | The `clang-drive` stack: the api Lambda (arm64, Node 24) behind an HTTP API at `api.drive.clintonlangosch.com` with its ACM certificate, the files bucket, and the daily janitor Lambda. Later tasks add the processor and alarms. |
+| `template.yaml` | The `clang-drive` stack: the api Lambda (arm64, Node 24) behind an HTTP API at `api.drive.clintonlangosch.com` with its ACM certificate, the files bucket, the processing queue and processor Lambda, the daily janitor Lambda, and the alarms and budget. |
 | `github-deploy.yaml` | One-time `clang-drive-github-deploy` stack: the OIDC role GitHub Actions assumes, and the CloudFormation execution role that changes the stack. |
 
 ## One-time setup
@@ -60,9 +60,8 @@ After that, every push to `main` that touches `api/` or `infra/` deploys (`.gith
 - Network access `0.0.0.0/0`: Lambda has no fixed egress IP and the free tier has no private
   endpoints. Access is gated by the user's password and TLS.
 - The connection string lives in SSM as a SecureString, `/clang-drive/mongodb-uri` (us-west-2).
-  The API reads it once per cold start; the stack never sees it. To rotate the password, change it
-  in Atlas, then `aws ssm put-parameter --name /clang-drive/mongodb-uri --type SecureString
-  --overwrite --value file://<file>` and redeploy (or wait for new containers).
+  The API reads it once per cold start; the stack never sees it. To rotate it, see
+  [operations.md](../docs/operations.md#secrets-and-keys).
 
 `GET /health` pings the database and does a HEAD on the files bucket; it returns 503 if either fails.
 
@@ -74,21 +73,13 @@ Intelligent-Tiering for `drives/`, CORS for the web origin only.
 
 ## Rollback
 
-Revert the bad commit on `main` and let the workflow redeploy. For a faster fix, point the `live` alias of `clang-drive-api` at the previous version.
+See [operations.md](../docs/operations.md#rollback).
 
 ## Janitor
 
 `clang-drive-janitor` runs daily at 11:00 UTC (EventBridge Scheduler `clang-drive-janitor-daily`). It purges trash older than 30 days and shared drives deleted more than 30 days ago, removes uploads unfinished after 24 hours, queues up to 2,000 files a day that missed processing (see below), and on Sundays recomputes each drive's `bytesUsed`. It logs one `janitor finished` line with the counts, and fails the invocation when any piece failed (the next run retries it).
 
-Invoke it by hand with a dry run first, which only counts:
-
-```sh
-aws lambda invoke --region us-west-2 --profile admin --function-name clang-drive-janitor \
-  --cli-binary-format raw-in-base64-out --payload '{"dryRun":true,"reconcile":true}' /dev/stdout
-```
-
-Leave out `dryRun` to do the work; `reconcile` forces the bytesUsed recompute on any day.
-
+To run it by hand (dry run first): [operations.md](../docs/operations.md#janitor).
 
 ## Processing
 
@@ -102,16 +93,8 @@ Each finished upload sends `{ itemId }` to the `clang-drive-processing` SQS queu
 
 With the AI step on, the processor sends each file to Claude Haiku 5.5. Images and scanned PDFs are read for their text (OCR, in runs of up to 20 pages, at most 200 pages), and every file with text gets a suggested description and tags, marked as AI. Descriptions and tags you set yourself are never replaced.
 
-- **Turn it on:** store the key once. Nothing else is needed: the processor picks it up within 10 minutes.
-
-  ```sh
-  # Paste the key at the prompt (it isn't shown, and stays out of shell history and the process list).
-  read -rs ANTHROPIC_KEY && printf %s "$ANTHROPIC_KEY" | aws ssm put-parameter --region us-west-2 --profile admin \
-    --name /clang-drive/anthropic-api-key --type SecureString --value file:///dev/stdin; unset ANTHROPIC_KEY
-  ```
-
+- **Turn it on or off, or rotate the key:** [operations.md](../docs/operations.md#processing-and-the-ai-step).
 - **Limits:** at most 10 Claude calls a file, and `AiMonthlyCallLimit` calls a month in all (default 3,000; counted in the `counters` collection as `ai-calls-YYYY-MM`). At Haiku 5.5's published prices a call costs well under a cent; a 20-page scan is the most expensive.
-- **Turn it off:** deploy with `AiEnrichment=off`, or delete the key parameter (takes effect within 10 minutes for new files). Text extraction and thumbnails keep running.
 - Each file's `processing.ai` records what happened: `done`, `off`, `limit`, `failed` or `none`.
 - The live test calls Claude for real: `CLAUDE_LIVE_TEST=1 npx vitest run src/processor/ai.live.test.ts` in `api/`, signed in with `ant auth login` or with `ANTHROPIC_API_KEY` set.
 

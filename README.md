@@ -15,4 +15,13 @@ npm run dev                  # web on http://localhost:3000
 
 Checks: `npm run typecheck && npm run lint && npm test && npm run build`.
 
-See [AGENTS.md](AGENTS.md) for the repo layout.
+## Docs
+
+- [Architecture](docs/architecture.md): how it's built, the data and access model, search ranking
+- [Development](docs/development.md): local setup, tests, schema and codegen, conventions
+- [Operations](docs/operations.md): deploys, rollback, secrets, processing, alarms
+- [Security](docs/security.md): sign-in, roles, privacy, what goes to Anthropic
+- [MCP server](mcp-server/README.md) and [infrastructure](infra/README.md)
+- [Decisions to revisit](docs/decisions-to-revisit.md)
+
+[AGENTS.md](AGENTS.md) has the repo layout and the rules for coding agents.

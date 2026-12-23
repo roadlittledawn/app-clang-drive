@@ -267,7 +267,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Verify: automated axe checks on the main pages. Manual: a keyboard-only session and a phone session.
   - Done: axe-core (WCAG 2.2 A/AA + best practice) in the tests of 15 views, all clean; skip link; focus returns to the row after closing details in Recent and Shared with me; zero animation delay under reduced motion; 24px targets for tag remove and sort headers. Keyboard and phone sessions passed (user, 2026-12-23).
 
-- [ ] **36a. docs: technical documentation for running and changing the project**
+- [x] **36a. docs: technical documentation for running and changing the project**
   - Covers: N5, N6 (operability)
   - Change: a `docs/` set someone (or a future session) can work from without the plan:
     - `docs/architecture.md`: components and how a request, an upload and a processing run flow; data model; access model (drives, roles, shares, links, API keys); search ranking; processing, AI, privacy and masking.
@@ -276,6 +276,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - `docs/security.md`: auth with clang-auth, what API keys can't do, "Don't read contents", masking and its limits, what goes to Anthropic.
     - `README.md` links into these; `AGENTS.md` points sessions to them.
   - Verify: each runbook step was run once, or is marked untried; links resolve.
+  - Done: architecture, operations, development and security docs; README and AGENTS.md link them; infra/README's runbook steps moved to operations.md. Steps never run (CI deploy, rollbacks, DLQ redrive, Mongo and MCP key rotation, Flex move, local sign-in) are marked untried; the janitor dry run was rerun 2026-12-23. Open: whether service-mongo-backups covers this database.
 
 - [ ] **37. docs: close out family-drive-v1 plan**
   - Change: check nothing durable is left only in the plan (36a wrote the docs); offer ADRs for Lambda-in-this-repo and the search ranking; delete `docs/plans/2026-12-21-feat-family-drive-v1/`; open the PR into `develop`.

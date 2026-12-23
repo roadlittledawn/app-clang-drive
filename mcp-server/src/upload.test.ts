@@ -6,7 +6,7 @@ import nodePath from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Gql } from "./api.js";
 import { registerTools, SERVER_INSTRUCTIONS } from "./tools.js";
-import { mimeOf, PlanStore } from "./upload.js";
+import { cleanFolder, mimeOf, PlanStore } from "./upload.js";
 
 let dir: string;
 beforeEach(async () => {
@@ -74,18 +74,18 @@ describe("upload_files (R55)", () => {
   it("plans first and uploads nothing, then uploads exactly the plan once it's confirmed", async () => {
     const b = backend();
     const { upload } = await connect(b);
-    const paths = [nodePath.join(dir, "note.txt"), nodePath.join(dir, "Trip")];
+    const items = [{ path: nodePath.join(dir, "note.txt") }, { path: nodePath.join(dir, "Trip") }];
 
-    const plan = (await upload({ paths, drive_id: "d1", parent_id: "f9" })).json();
+    const plan = (await upload({ items, drive_id: "d1", parent_id: "f9" })).json();
     expect(b.calls.map((c) => c.op)).toEqual(["folder"]);
     expect(plan).toMatchObject({ uploads_nothing_yet: true, destination: "Family / Scans / Inbox", file_count: 3, total_bytes: 22, left_out_count: 2 });
     expect(plan.files).toEqual([
-      { path: nodePath.join(dir, "note.txt"), size_bytes: 5, into: null },
-      { path: nodePath.join(dir, "Trip", "Day 1", "beach.jpg"), size_bytes: 4, into: "Trip/Day 1" },
-      { path: nodePath.join(dir, "Trip", "map.pdf"), size_bytes: 13, into: "Trip" },
+      { path: nodePath.join(dir, "note.txt"), size_bytes: 5, goes_to: "Family / Scans / Inbox" },
+      { path: nodePath.join(dir, "Trip", "Day 1", "beach.jpg"), size_bytes: 4, goes_to: "Family / Scans / Inbox / Trip / Day 1" },
+      { path: nodePath.join(dir, "Trip", "map.pdf"), size_bytes: 13, goes_to: "Family / Scans / Inbox / Trip" },
     ]);
 
-    const done = (await upload({ paths, drive_id: "d1", parent_id: "f9", confirm_plan_id: plan.plan_id })).json();
+    const done = (await upload({ items, drive_id: "d1", parent_id: "f9", confirm_plan_id: plan.plan_id })).json();
     expect(done).toMatchObject({ uploaded: 3, failed: 0 });
     const begins = b.calls.filter((c) => c.op === "beginUpload").map((c) => c.vars.i);
     expect(begins).toEqual([
@@ -100,23 +100,61 @@ describe("upload_files (R55)", () => {
     expect(complete.vars.p).toEqual([1, 2, 3].map((n) => ({ partNumber: n, etag: `"e-${n}"` })));
 
     // A plan runs once.
-    const again = await upload({ paths, drive_id: "d1", parent_id: "f9", confirm_plan_id: plan.plan_id });
+    const again = await upload({ items, drive_id: "d1", parent_id: "f9", confirm_plan_id: plan.plan_id });
     expect(again).toMatchObject({ error: true, text: expect.stringContaining("doesn't exist or was already used") });
+  });
+
+  it("organizes as it uploads: each file into its own folder, made only once the plan is confirmed", async () => {
+    await mkdir(nodePath.join(dir, "Taxes"));
+    for (const name of ["W2-2019.pdf", "1099-2019.pdf", "W2-2020.pdf"]) await writeFile(nodePath.join(dir, "Taxes", name), "tax");
+    const b = backend();
+    const { upload } = await connect(b);
+    const t = (name: string) => nodePath.join(dir, "Taxes", name);
+    const items = [
+      { path: t("W2-2019.pdf"), folder: "Taxes/2019" },
+      { path: t("1099-2019.pdf"), folder: " Taxes / 2019 /" },
+      { path: t("W2-2020.pdf"), folder: "Taxes/2020" },
+    ];
+
+    const plan = (await upload({ items, drive_id: "d1" })).json();
+    // Planning reads the drive and changes nothing: no folders made, nothing begun.
+    expect(b.calls.map((c) => c.op)).toEqual(["folder"]);
+    expect(plan.folders).toEqual([
+      { folder: "Family / Taxes / 2019", files: 2, note: "created if it doesn't exist" },
+      { folder: "Family / Taxes / 2020", files: 1, note: "created if it doesn't exist" },
+    ]);
+    expect(plan.files.map((f: { goes_to: string }) => f.goes_to)).toEqual(["Family / Taxes / 2019", "Family / Taxes / 2019", "Family / Taxes / 2020"]);
+
+    // Confirming needs only the plan id; the API makes the folders from each file's relativePath.
+    expect((await upload({ drive_id: "d1", confirm_plan_id: plan.plan_id })).json()).toMatchObject({ uploaded: 3 });
+    expect(b.calls.filter((c) => c.op === "beginUpload").map((c) => (c.vars.i as { relativePath: string }).relativePath)).toEqual(["Taxes/2019", "Taxes/2019", "Taxes/2020"]);
+
+    // A folder keeps its name inside the folder it's given.
+    const nested = (await upload({ items: [{ path: nodePath.join(dir, "Trip"), folder: "Travel" }], drive_id: "d1" })).json();
+    expect(nested.files.map((f: { goes_to: string }) => f.goes_to)).toEqual(["Family / Travel / Trip / Day 1", "Family / Travel / Trip"]);
+  });
+
+  it("refuses folder names that climb out, and a planning call with nothing to plan", async () => {
+    expect(cleanFolder(" 2019 / W2s/ ")).toBe("2019/W2s");
+    expect(cleanFolder("")).toBeNull();
+    expect(() => cleanFolder("../Secrets")).toThrow(/without \. or \.\./);
+    const { upload } = await connect(backend());
+    expect(await upload({ drive_id: "d1" })).toMatchObject({ error: true, text: expect.stringContaining("Give items") });
   });
 
   it("refuses an unknown or expired plan, or one sent somewhere else, without uploading", async () => {
     let now = 0;
     const b = backend();
     const { upload } = await connect(b, new PlanStore(() => now));
-    const paths = [nodePath.join(dir, "note.txt")];
-    expect((await upload({ paths, drive_id: "d1", confirm_plan_id: "made-up" })).error).toBe(true);
+    const items = [{ path: nodePath.join(dir, "note.txt") }];
+    expect((await upload({ items, drive_id: "d1", confirm_plan_id: "made-up" })).error).toBe(true);
 
-    const plan = (await upload({ paths, drive_id: "d1" })).json();
-    expect(await upload({ paths, drive_id: "d2", confirm_plan_id: plan.plan_id })).toMatchObject({ error: true, text: expect.stringContaining("destination differs") });
+    const plan = (await upload({ items, drive_id: "d1" })).json();
+    expect(await upload({ items, drive_id: "d2", confirm_plan_id: plan.plan_id })).toMatchObject({ error: true, text: expect.stringContaining("destination differs") });
 
-    const late = (await upload({ paths, drive_id: "d1" })).json();
+    const late = (await upload({ items, drive_id: "d1" })).json();
     now = 11 * 60_000;
-    expect(await upload({ paths, drive_id: "d1", confirm_plan_id: late.plan_id })).toMatchObject({ error: true, text: expect.stringContaining("expired") });
+    expect(await upload({ items, drive_id: "d1", confirm_plan_id: late.plan_id })).toMatchObject({ error: true, text: expect.stringContaining("expired") });
     expect(b.calls.filter((c) => c.op === "beginUpload")).toEqual([]);
   });
 
@@ -124,11 +162,12 @@ describe("upload_files (R55)", () => {
     const b = backend({ failPuts: 4 });
     const { upload } = await connect(b);
     const paths = [nodePath.join(dir, "note.txt"), nodePath.join(dir, "Trip", "Day 1", "beach.jpg")];
-    const plan = (await upload({ paths, drive_id: "d1" })).json();
+    const items = paths.map((path) => ({ path }));
+    const plan = (await upload({ items, drive_id: "d1" })).json();
     await writeFile(paths[1]!, "more sand");
     await utimes(paths[1]!, new Date(), new Date(Date.now() + 5000));
 
-    const done = (await upload({ paths, drive_id: "d1", confirm_plan_id: plan.plan_id })).json();
+    const done = (await upload({ items, drive_id: "d1", confirm_plan_id: plan.plan_id })).json();
     expect(done).toMatchObject({ uploaded: 0, failed: 2 });
     expect(done.results[0].error).toBe("Storage refused the upload (503).");
     expect(done.results[1].error).toContain("changed after the plan");
@@ -138,9 +177,9 @@ describe("upload_files (R55)", () => {
 
   it("won't plan an upload into a drive the user can only view, or from a path that isn't there", async () => {
     const { upload } = await connect(backend({ role: "VIEWER" }));
-    expect(await upload({ paths: [nodePath.join(dir, "note.txt")], drive_id: "d1" })).toMatchObject({ error: true, text: expect.stringContaining("FORBIDDEN") });
+    expect(await upload({ items: [{ path: nodePath.join(dir, "note.txt") }], drive_id: "d1" })).toMatchObject({ error: true, text: expect.stringContaining("FORBIDDEN") });
     const { upload: up2 } = await connect(backend());
-    expect(await up2({ paths: [nodePath.join(dir, "nope.txt")], drive_id: "d1" })).toMatchObject({ error: true, text: expect.stringContaining("Couldn't find") });
+    expect(await up2({ items: [{ path: nodePath.join(dir, "nope.txt") }], drive_id: "d1" })).toMatchObject({ error: true, text: expect.stringContaining("Couldn't find") });
   });
 
   it("tells the client to upload only what the user asked for, after confirming", async () => {
@@ -148,6 +187,7 @@ describe("upload_files (R55)", () => {
     const instructions = client.getInstructions() ?? "";
     expect(instructions).toContain("Upload only files or folders the user asked you to upload");
     expect(instructions).toContain("Always confirm first");
+    expect(instructions).toContain("don't create folders, rename or move anything first");
   });
 
   it("guesses MIME types from extensions", () => {

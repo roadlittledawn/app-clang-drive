@@ -17,7 +17,9 @@ A local [MCP](https://modelcontextprotocol.io) server that lets Claude (Claude C
 
 ### Uploads always ask first
 
-`upload_files` works in two steps. The first call only makes a plan: every file it would send, their sizes, and the destination drive and folder. Claude shows it to you and asks. Only a second call with that plan's id uploads, and it sends exactly the planned files, once, within 10 minutes, to the same place. A file that changed in between is skipped.
+`upload_files` works in two steps. The first call only makes a plan: every file it would send, their sizes, the destination drive and folder, and which folder each file goes into. Claude shows it to you and asks. Only a second call with that plan's id uploads, and it sends exactly the planned files, once, within 10 minutes, to the same place. A file that changed in between is skipped.
+
+Uploading can organize too. Each file or folder in a plan can name the folder it goes into under the destination (`2019`, `2019/W2s`), so "upload my Taxes folder, one folder per year" is a single plan. Those folders are created only as the files upload, after you say yes. Claude is told not to create folders or move anything before the plan is confirmed.
 
 - Folders upload with their subfolders. Hidden files and folders (`.git`, `.env`, `.ssh`…), system clutter and links are left out. Up to 1,000 files, 5 GB each.
 - Names already taken get " (1)", " (2)"…, as in the web app. A file that fails is cleaned up so it doesn't hold its name.

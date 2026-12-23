@@ -49,11 +49,33 @@ export interface UploadResult {
 const expand = (p: string) => (p === "~" ? os.homedir() : p.startsWith("~/") ? nodePath.join(os.homedir(), p.slice(2)) : p);
 const hidden = (name: string) => name.startsWith(".") || SKIP.has(name);
 
+/** One thing to upload: a file or folder on this computer, and optionally the folder it goes into. */
+export interface PlanItem {
+  path: string;
+  /**
+   * Under the destination, the folder to put it in, such as "2019" or "2019/W2s". Folders that
+   * don't exist yet are created when the files upload, never before. Omit for the destination itself.
+   */
+  folder?: string | null;
+}
+
+/** "2019 / W2s/" → "2019/W2s"; null for none. Throws on "..", "." or backslashes. */
+export function cleanFolder(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const parts = raw.split("/").map((p) => p.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  for (const p of parts) {
+    if (p === "." || p === ".." || p.includes("\\")) throw new Error(`"${raw}" isn't a folder name Clang Drive takes: use names separated by /, without . or ..`);
+  }
+  if (parts.length > 20) throw new Error(`"${raw}" is nested too deep.`);
+  return parts.join("/");
+}
+
 /**
- * Works out what uploading `paths` would send, without sending anything: every file, folders
- * walked with their subfolders. Throws when a path is missing, unreadable, too big or too many.
+ * Works out what uploading `items` would send, without sending anything: every file, folders
+ * walked with their subfolders, and the folder each file lands in. Throws when a path is missing, unreadable, too big or too many.
  */
-export async function planUpload(paths: string[], dest: { driveId: string; parentId?: string | null }): Promise<UploadPlan> {
+export async function planUpload(items: PlanItem[], dest: { driveId: string; parentId?: string | null }): Promise<UploadPlan> {
   const files: PlannedFile[] = [];
   const skipped: string[] = [];
   const add = (f: PlannedFile) => {
@@ -81,16 +103,18 @@ export async function planUpload(paths: string[], dest: { driveId: string; paren
     }
   }
 
-  for (const raw of paths) {
+  for (const { path: raw, folder: rawFolder } of items) {
     const path = nodePath.resolve(expand(raw.trim()));
+    const folder = cleanFolder(rawFolder);
     let s;
     try {
       s = await stat(path);
     } catch {
       throw new Error(`Couldn't find ${path}.`);
     }
-    if (s.isDirectory()) await walk(path, nodePath.basename(path));
-    else if (s.isFile()) add({ path, name: nodePath.basename(path), size: s.size, mtimeMs: s.mtimeMs, relativePath: null });
+    // A folder keeps its name and goes inside `folder`; so does a file.
+    if (s.isDirectory()) await walk(path, folder ? `${folder}/${nodePath.basename(path)}` : nodePath.basename(path));
+    else if (s.isFile()) add({ path, name: nodePath.basename(path), size: s.size, mtimeMs: s.mtimeMs, relativePath: folder });
     else throw new Error(`${path} isn't a file or a folder.`);
   }
   if (!files.length) throw new Error("There's nothing to upload there (folders are walked for files; hidden files are left out).");

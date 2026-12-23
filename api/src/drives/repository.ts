@@ -138,6 +138,29 @@ export class DrivesRepository {
     return res.matchedCount === 1;
   }
 
+  /** Deletes a live shared drive (R9): it leaves navigation and waits in its managers' Trash. */
+  async markDeleted(id: ObjectId, by: string): Promise<boolean> {
+    const res = await (await this.collection()).updateOne(liveShared(id), { $set: { deletedAt: this.now(), deletedBy: by } });
+    return res.matchedCount === 1;
+  }
+
+  /** Brings a deleted shared drive back. False when it isn't deleted (or doesn't exist). */
+  async restore(id: ObjectId): Promise<boolean> {
+    const res = await (await this.collection()).updateOne(
+      { _id: id, kind: "shared", deletedAt: { $exists: true } },
+      { $unset: { deletedAt: "", deletedBy: "" } },
+    );
+    return res.matchedCount === 1;
+  }
+
+  /** Deleted shared drives the user manages, most recently deleted first (their Trash entries). */
+  async listDeletedManagedBy(userId: string): Promise<DriveDoc[]> {
+    return (await this.collection())
+      .find({ kind: "shared", deletedAt: { $exists: true }, members: { $elemMatch: { userId, role: "manager" } } })
+      .sort({ deletedAt: -1, _id: -1 })
+      .toArray();
+  }
+
   /** Adds a user as a member and drops any pending invite for their email. */
   async addMember(id: ObjectId, member: DriveMember, email?: string): Promise<MemberChange> {
     const update: UpdateFilter<DriveDoc> = { $push: { members: member } };

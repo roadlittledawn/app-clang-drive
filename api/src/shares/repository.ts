@@ -56,6 +56,11 @@ export class SharesRepository {
     return docs.map((d) => d.itemId);
   }
 
+  /** Removes every share on these items (they're being deleted for good). */
+  async deleteForItems(itemIds: ObjectId[]): Promise<void> {
+    if (itemIds.length) await (await this.collection()).deleteMany({ itemId: { $in: itemIds } });
+  }
+
   /** Shares on these items (an item and its ancestors, for "who has access"), oldest first. */
   async forItems(itemIds: ObjectId[]): Promise<ShareDoc[]> {
     if (!itemIds.length) return [];

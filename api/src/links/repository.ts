@@ -68,6 +68,11 @@ export class LinksRepository {
   }
 
   /** Stops a link working. False when it was already revoked. */
+  /** Removes every link to these items (they're being deleted for good). */
+  async deleteForItems(itemIds: ObjectId[]): Promise<void> {
+    if (itemIds.length) await (await this.collection()).deleteMany({ itemId: { $in: itemIds } });
+  }
+
   async revoke(id: ObjectId, by: string): Promise<boolean> {
     const r = await (await this.collection()).updateOne({ _id: id, revokedAt: { $exists: false } }, { $set: { revokedAt: this.now(), revokedBy: by } });
     return r.modifiedCount === 1;

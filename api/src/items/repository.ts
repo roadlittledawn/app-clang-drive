@@ -48,7 +48,10 @@ export interface ItemDoc {
   trashed: boolean;
   trashedAt?: Date;
   trashedBy?: string;
+  /** The item the user trashed (itself, or the folder it was in when that was trashed). */
   trashRootId?: ObjectId;
+  /** Set only on the item the user trashed: what the Trash view lists. */
+  trashRoot?: true;
 }
 
 export type MetadataSource = "user" | "ai";
@@ -86,6 +89,13 @@ export class FileInTheWayError extends Error {
 /** How many " (n)" names to try before giving up on an upload's name. */
 const MAX_COPY_NUMBER = 1000;
 
+/** "photo.jpg", 1 → "photo (restored).jpg"; 2 → "photo (restored 2).jpg". Folders keep any dot in their name. */
+export function restoredName(name: string, kind: ItemDoc["kind"], n: number): string {
+  const suffix = n === 1 ? " (restored)" : ` (restored ${n})`;
+  const ext = kind === "file" ? extensionOf(name) : "";
+  return ext ? `${name.slice(0, -(ext.length + 1))}${suffix}${name.slice(-(ext.length + 1))}` : `${name}${suffix}`;
+}
+
 export class ItemsRepository {
   constructor(
     private readonly db: () => Promise<Db>,
@@ -113,6 +123,14 @@ export class ItemsRepository {
       // Recent (R36) and the janitor (trash older than 30 days).
       { key: { driveId: 1, trashed: 1, modifiedAt: -1 }, name: "recent" },
       { key: { trashed: 1, trashedAt: 1 }, name: "trash_age" },
+      // The Trash view (R24): what each drive's users trashed, newest first.
+      {
+        key: { driveId: 1, trashedAt: -1, _id: -1 },
+        name: "trash_roots",
+        partialFilterExpression: { trashRoot: true },
+      },
+      // Restoring: everything that went to the trash with an item.
+      { key: { trashRootId: 1 }, name: "trash_root_id", partialFilterExpression: { trashed: true } },
     ]);
   }
 
@@ -219,23 +237,7 @@ export class ItemsRepository {
       if (err instanceof MongoServerError && err.code === 11000) throw new NameTakenError(item.name);
       throw err;
     }
-    if (item.kind === "folder") {
-      // Each descendant's path is [..., item, ...below]: replace everything up to the item.
-      const prefix = [...ancestors, { _id: item._id, name: item.name }];
-      await items.updateMany({ "ancestors._id": item._id }, [
-        {
-          $set: {
-            ancestors: {
-              $concatArrays: [
-                { $literal: prefix },
-                { $slice: ["$ancestors", { $add: [{ $indexOfArray: ["$ancestors._id", item._id] }, 1] }, MAX_DEPTH + 1] },
-              ],
-            },
-          },
-        },
-        { $set: { pathText: PATH_TEXT } },
-      ]);
-    }
+    if (item.kind === "folder" && updated) await this.rewritePaths(items, updated);
     return updated ?? item;
   }
 
@@ -283,6 +285,96 @@ export class ItemsRepository {
       { returnDocument: "after" },
     );
     return updated ?? item;
+  }
+
+  /**
+   * Moves an item and everything in it to the trash (R24). Things inside that were already in the
+   * trash keep their own entry. The item goes first, so a concurrent trash of it does nothing; false
+   * when it was already in the trash.
+   */
+  async trash(item: ItemDoc, userId: string): Promise<boolean> {
+    const items = await this.collection();
+    const set = { trashed: true, trashedAt: this.now(), trashedBy: userId, trashRootId: item._id };
+    const res = await items.updateOne({ _id: item._id, trashed: false }, { $set: { ...set, trashRoot: true as const } });
+    if (res.modifiedCount === 0) return false;
+    if (item.kind === "folder") await items.updateMany({ "ancestors._id": item._id, trashed: false }, { $set: set });
+    return true;
+  }
+
+  /**
+   * Brings a trashed item and what went to the trash with it back (R25), into `parent` (its original
+   * folder, or null for the drive's root when that folder is gone). A name that's taken there gets
+   * " (restored)", then " (restored 2)" and so on. What was inside comes back first: if this stops
+   * partway, the item is still in the trash and restoring it again finishes the job. Returns null
+   * when the item isn't in the trash any more.
+   */
+  async restore(root: ItemDoc, parent: ItemDoc | null): Promise<ItemDoc | null> {
+    const items = await this.collection();
+    const untrash = { $unset: { trashedAt: "", trashedBy: "", trashRootId: "", trashRoot: "" } } as const;
+    await items.updateMany({ trashRootId: root._id, trashed: true, _id: { $ne: root._id } }, { $set: { trashed: false }, ...untrash });
+
+    const ancestors: FolderRef[] = parent ? [...parent.ancestors, { _id: parent._id, name: parent.name }] : [];
+    const parentId = parent?._id ?? null;
+    const moved = !(parentId && root.parentId ? parentId.equals(root.parentId) : parentId === root.parentId);
+    let restored: ItemDoc | null = null;
+    for (let n = 0; n <= MAX_COPY_NUMBER && !restored; n++) {
+      const name = n === 0 ? root.name : restoredName(root.name, root.kind, n);
+      try {
+        restored = await items.findOneAndUpdate(
+          { _id: root._id, trashRoot: true },
+          { $set: { trashed: false, name, parentId, ancestors, pathText: pathTextOf(ancestors) }, ...untrash },
+          { returnDocument: "after" },
+        );
+        if (!restored) return null;
+      } catch (err) {
+        if (!(err instanceof MongoServerError && err.code === 11000)) throw err;
+      }
+    }
+    if (!restored) throw new NameTakenError(root.name);
+    if (root.kind === "folder" && (moved || restored.name !== root.name)) await this.rewritePaths(items, restored);
+    return restored;
+  }
+
+  /** Rewrites the paths below a folder after the folder moved or was renamed. */
+  private async rewritePaths(items: Collection<ItemDoc>, folder: ItemDoc): Promise<void> {
+    const prefix = [...folder.ancestors, { _id: folder._id, name: folder.name }];
+    await items.updateMany({ "ancestors._id": folder._id }, [
+      {
+        $set: {
+          ancestors: {
+            $concatArrays: [
+              { $literal: prefix },
+              { $slice: ["$ancestors", { $add: [{ $indexOfArray: ["$ancestors._id", folder._id] }, 1] }, MAX_DEPTH + 1] },
+            ],
+          },
+        },
+      },
+      { $set: { pathText: PATH_TEXT } },
+    ]);
+  }
+
+  /** One page of a drive's trash: what people trashed (not what was inside), newest first. */
+  async listTrash(driveId: ObjectId, limit: number, after?: { trashedAt: Date; id: ObjectId }): Promise<ItemDoc[]> {
+    const filter: Filter<ItemDoc> = { driveId, trashRoot: true };
+    if (after) {
+      filter.$or = [{ trashedAt: { $lt: after.trashedAt } }, { trashedAt: after.trashedAt, _id: { $lt: after.id } }];
+    }
+    return (await this.collection()).find(filter).sort({ trashedAt: -1, _id: -1 }).limit(limit).toArray();
+  }
+
+  /**
+   * Up to `limit` items of a subtree to purge. Everything below the root comes first and the root
+   * last, so its Trash entry stays until the very end and a purge that stops partway can be rerun.
+   */
+  async purgeBatch(rootId: ObjectId, limit: number): Promise<ItemDoc[]> {
+    const items = await this.collection();
+    const below = await items.find({ "ancestors._id": rootId }).limit(limit).toArray();
+    if (below.length) return below;
+    return items.find({ _id: rootId }).toArray();
+  }
+
+  async deleteByIds(ids: ObjectId[]): Promise<void> {
+    if (ids.length) await (await this.collection()).deleteMany({ _id: { $in: ids } });
   }
 
   /** Runs an Atlas Search pipeline over items (search/query.ts builds it). */

@@ -51,6 +51,9 @@ type Drive {
   """Bytes of all files in the drive, trash included."""
   bytesUsed: Float!
   createdAt: DateTime!
+
+  """Deleted drives only (see deletedDrives)."""
+  deletedAt: DateTime
   id: ID!
   kind: DriveKind!
 
@@ -63,6 +66,9 @@ type Drive {
 
   """Invites waiting for a first sign-in. Only managers see them."""
   pendingMembers: [PendingMember!]!
+
+  """When a deleted drive is deleted for good."""
+  purgesAt: DateTime
 }
 
 enum DriveKind {
@@ -149,12 +155,19 @@ type Item {
   people: [String!]!
   place: String
 
+  """When the trash deletes it for good."""
+  purgesAt: DateTime
+
   """Who it's shared with, on it or on a folder above it (R23)."""
   shares: [Share!]!
 
   """Files only."""
   size: Float
   tags: [Tag!]!
+
+  """When it went to the trash; null when it isn't there."""
+  trashedAt: DateTime
+  trashedBy: Person
 
   """Who created or uploaded it."""
   uploaderId: ID!
@@ -227,6 +240,18 @@ type Mutation {
   createSharedDrive(name: String!): Drive!
 
   """
+  Deletes a shared drive (managers, R9). It leaves everyone's drive list and waits in its managers'
+  trash for 30 days, then is deleted for good with everything in it. Not available to API keys.
+  """
+  deleteDrive(id: ID!): Boolean!
+
+  """
+  Deletes items in the trash for good, with their stored bytes (R27): the owner of My Files or a
+  manager of a shared drive. Returns how many were deleted. Not available to API keys.
+  """
+  deleteForever(ids: [ID!]!): Int!
+
+  """
   Moves items into a folder (parentId) or the root of driveId (editors, on the items and the
   destination). Moves stay within a drive for now. Nothing moves if any name is already taken
   there (CONFLICT, NAME_TAKEN) or a folder would go inside itself (MOVE_CYCLE).
@@ -240,6 +265,16 @@ type Mutation {
   Renames a file or folder (editors). A file's type follows its new extension.
   """
   renameItem(id: ID!, name: String!): Item!
+
+  """Brings back a deleted shared drive (its managers)."""
+  restoreDrive(id: ID!): Drive!
+
+  """
+  Restores items from the trash (editors), with what was trashed along with them (R25). Each goes
+  back to its folder, or to the drive's top level when that folder is gone or in the trash. A name
+  that's taken there gets " (restored)". Returns how many came back.
+  """
+  restoreItems(ids: [ID!]!): Int!
 
   """
   Stops a public link working (R33). Returns the item's links that still work.
@@ -266,6 +301,12 @@ type Mutation {
   Presigned URLs for parts of a multipart upload (at most 100 per call). Each expires in 15 minutes.
   """
   signParts(itemId: ID!, partNumbers: [Int!]!): [PartUrl!]!
+
+  """
+  Moves files and folders to their drive's trash (editors), with everything inside them (R24).
+  Returns how many went. Not available to API keys.
+  """
+  trashItems(ids: [ID!]!): Int!
 
   """
   Edits a file or folder's description, tags, people, place and date (editors). Fields left out don't change.
@@ -303,6 +344,11 @@ input PrincipalInput {
 }
 
 type Query {
+  """
+  Shared drives you manage that were deleted and can still be restored (R9), most recent first.
+  """
+  deletedDrives: [Drive!]!
+
   """
   A short-lived link to a file's bytes (R20, R22): 15 minutes, straight from storage. inline asks
   for a preview; it's honored only for types that can't run script (images, PDF, video, audio,
@@ -350,6 +396,12 @@ type Query {
   Files and folders shared with you, newest first, with who shared them and when (R31).
   """
   sharedWithMe(after: String, first: Int): SharedWithMePage!
+
+  """
+  A drive's trash (R24): what people put in the trash (not each thing inside a trashed folder),
+  most recent first. Members of the drive only.
+  """
+  trash(after: String, driveId: ID!, first: Int): TrashPage!
 
   """
   People who use Clang Drive, matching name or email (for sharing and membership pickers, R3).
@@ -477,6 +529,19 @@ input SortInput {
 type Tag {
   name: String!
   source: MetadataSource!
+}
+
+type TrashPage {
+  drive: Drive!
+  items: [Item!]!
+
+  """
+  Your role on the drive: editors can restore, owners and managers can also delete forever.
+  """
+  myRole: Role!
+
+  """Null on the last page."""
+  nextCursor: String
 }
 
 enum UploadMethod {

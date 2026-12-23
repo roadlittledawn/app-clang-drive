@@ -161,7 +161,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: api `createLink` and `revokeLink` (256-bit token, stored as a hash, expiry required); `/public/:token/*` routes with subtree and trash checks and per-IP rate limiting; web `/s/:token` page; link management in the share panel.
   - Verify: integration tests for expired, revoked, out-of-subtree, trashed and rate-limited links. Manual: open a link in a private window.
 
-- [ ] **24. feat(api): trash, restore, permanent delete, and drive delete/restore**
+- [x] **24. feat(api): trash, restore, permanent delete, and drive delete/restore**
   - Covers: R9, R24, R25, R27
   - Change: `trashItems`, `restoreItems` (missing parent → root; name conflicts), `deleteForever` (S3 first, then documents, then `bytesUsed`), `deleteDrive` and `restoreDrive`, `trash` query.
   - Verify: integration tests for subtree trash and restore, restore to root, ordering when a delete fails partway, and permissions.

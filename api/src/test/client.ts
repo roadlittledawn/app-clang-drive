@@ -27,10 +27,15 @@ export async function testClient(db: Db, storage?: { s3: S3Client; bucket: strin
     user: string,
     query: string,
     variables?: Record<string, unknown>,
-    opts: { admin?: boolean } = {},
+    opts: { admin?: boolean; apiKey?: boolean } = {},
   ): Promise<GqlResult> {
     const token = await auth.sign(
-      { email: `${user}@example.com`, name: user[0]!.toUpperCase() + user.slice(1), apps: { drive: opts.admin ? ["admin"] : ["user"] } },
+      {
+        email: `${user}@example.com`,
+        name: user[0]!.toUpperCase() + user.slice(1),
+        apps: { drive: opts.admin ? ["admin"] : ["user"] },
+        ...(opts.apiKey ? { amr: ["api_key"] } : {}),
+      },
       { sub: user },
     );
     const res = await app.inject({

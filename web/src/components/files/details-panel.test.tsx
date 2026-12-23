@@ -37,7 +37,7 @@ const ITEM: ItemDetails = {
   myRole: "EDITOR",
   shares: [],
   links: [],
-  processing: { status: "SKIPPED", error: "Video and audio aren't processed yet.", canRetry: false },
+  processing: { status: "SKIPPED", ai: "NONE", error: "Video and audio aren't processed yet.", canRetry: false },
   hasText: false,
   thumbnailUrl: null,
   drive: { id: "d2", name: "Family", kind: "SHARED", myRole: "EDITOR", members: [{ person: { id: "a" } }, { person: { id: "b" } }, { person: { id: "c" } }] },
@@ -172,6 +172,11 @@ describe("DetailsPanel (R23)", () => {
       respond({ ...ITEM, category: "pdf", processing: { status: "DONE", error: null, canRetry: false }, hasText: true } as ItemDetails);
       renderPanel();
       expect((await field()).textContent).toBe("Words inside are searchable");
+      cleanup();
+
+      respond({ ...ITEM, category: "pdf", processing: { status: "DONE", ai: "LIMIT", error: null, canRetry: false }, hasText: true } as ItemDetails);
+      renderPanel();
+      expect((await field()).textContent).toBe("Words inside are searchableAI suggestions are paused until next month.");
     });
 
     it("lets editors try a failed file again", async () => {

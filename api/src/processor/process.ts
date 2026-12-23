@@ -1,11 +1,15 @@
 import { ObjectId } from "mongodb";
 import type { FileStore } from "../files/store.js";
-import type { ItemDoc, ItemsRepository, ProcessingStatus } from "../items/repository.js";
+import type { AiStatus, ItemDoc, ItemsRepository, ProcessingStatus } from "../items/repository.js";
+import { AiUnusableError, isTransientAiError, MAX_CALLS_PER_FILE, MAX_OCR_PAGES, PDF_CHUNK_PAGES, type AiClient, type AiInput, type AiResult } from "./ai.js";
 import { officeText, pdfText, routeFor, TEXT_READ_BYTES, textFrom, truncateUtf8, type Route } from "./extract.js";
-import { makeThumbnails } from "./thumbnails.js";
+import { pdfChunks } from "./pdf-chunks.js";
+import { imageForClaude, makeThumbnails } from "./thumbnails.js";
 
 /** SQS delivers a message this many times before it goes to the dead-letter queue. */
 export const MAX_ATTEMPTS = 3;
+/** A PDF with less text than this per page, on average, is treated as scanned and OCR'd (R48). */
+export const SCANNED_CHARS_PER_PAGE = 100;
 
 /** Derived objects live under derived/, which stays in S3 Standard (see the bucket's lifecycle rules). */
 export const textKeyFor = (id: ObjectId | string) => `derived/text/${String(id)}.txt`;
@@ -17,6 +21,11 @@ export const thumbKeysFor = (id: ObjectId | string) => ({
 export interface ProcessorDeps {
   items: ItemsRepository;
   files: FileStore;
+  /** Undefined when the AI step is switched off (N6). */
+  ai?: AiClient;
+  /** The monthly call cap; required with `ai`. */
+  budget?: { reserve(): Promise<boolean> };
+  log?: (obj: Record<string, unknown>) => void;
 }
 
 /** The file itself can't be read (damaged, or not what its name says): retrying won't help. */
@@ -25,11 +34,13 @@ export class UnreadableFileError extends Error {}
 export type Outcome = ProcessingStatus | "ignored";
 
 /**
- * Processes one file (R47): plain text, PDF text layers and Office text for search, thumbnails for
- * images. Idempotent: it claims the file first, so a duplicate message, or one for a file that's
- * already done, does nothing ("ignored"). A transient failure puts the file back to pending and
- * throws, so SQS redelivers it; on the last delivery, or when the file can't be read, it's marked
- * failed with a reason (R51).
+ * Processes one file: text for search from plain text, PDF text layers and Office files (R47);
+ * thumbnails for images; and, when switched on, Claude's description and tags for both, with OCR
+ * of images and scanned PDFs (R48, R49). Idempotent: it claims the file first, so a duplicate
+ * message, or one for a file that's already done, does nothing ("ignored"). A passing failure puts
+ * the file back to pending and throws, so SQS redelivers it; on the last delivery, or when the file
+ * can't be read, it's marked failed with a reason (R51). A Claude failure on the last delivery
+ * doesn't fail the file: it's done without AI.
  */
 export async function processItem(deps: ProcessorDeps, itemId: string, opts: { receiveCount?: number } = {}): Promise<Outcome> {
   if (!ObjectId.isValid(itemId)) return "ignored";
@@ -38,16 +49,19 @@ export async function processItem(deps: ProcessorDeps, itemId: string, opts: { r
 
   const route = routeFor(item);
   if (route.kind === "skip") {
-    await deps.items.finishProcessing(item._id, { status: "skipped", error: route.reason });
+    await deps.items.finishProcessing(item._id, { status: "skipped", error: route.reason, ai: "none" });
     return "skipped";
   }
+  const lastAttempt = (opts.receiveCount ?? 1) >= MAX_ATTEMPTS;
   try {
-    const result = await run(deps, item, route);
-    await deps.items.finishProcessing(item._id, { status: "done", ...result });
+    const ai = new AiSession(deps, item.name, lastAttempt);
+    const result = await run(deps, item, route, ai);
+    if (ai.meta) await deps.items.applyAiMetadata(item._id, ai.meta);
+    await deps.items.finishProcessing(item._id, { status: "done", ...result, ai: ai.status });
     return "done";
   } catch (err) {
     const unreadable = err instanceof UnreadableFileError;
-    if (unreadable || (opts.receiveCount ?? 1) >= MAX_ATTEMPTS) {
+    if (unreadable || lastAttempt) {
       await deps.items.finishProcessing(item._id, {
         status: "failed",
         error: unreadable ? err.message : "Processing kept failing. Try again later.",
@@ -59,7 +73,62 @@ export async function processItem(deps: ProcessorDeps, itemId: string, opts: { r
   }
 }
 
-async function run(deps: ProcessorDeps, item: ItemDoc, route: Exclude<Route, { kind: "skip" }>) {
+/**
+ * One file's Claude calls: at most MAX_CALLS_PER_FILE, each reserved against the monthly cap. Keeps
+ * the first description and tags it gets, and what happened (the file's processing.ai).
+ */
+class AiSession {
+  status: AiStatus = "none";
+  meta?: { description?: string; tags?: string[] };
+  private calls = 0;
+  private stopped = false;
+
+  constructor(
+    private readonly deps: ProcessorDeps,
+    readonly name: string,
+    private readonly lastAttempt: boolean,
+  ) {
+    if (!deps.ai || !deps.budget) {
+      this.status = "off";
+      this.stopped = true;
+    }
+  }
+
+  /** Whether another call could be made (so callers can skip preparing input for nothing). */
+  get available() {
+    return !this.stopped && this.calls < MAX_CALLS_PER_FILE;
+  }
+
+  async call(input: AiInput): Promise<AiResult | undefined> {
+    if (!this.available) return undefined;
+    if (this.calls === 0 && this.deps.ai!.ready && !(await this.deps.ai!.ready())) {
+      this.status = "off";
+      this.stopped = true;
+      return undefined;
+    }
+    if (!(await this.deps.budget!.reserve())) {
+      this.status = "limit";
+      this.stopped = true;
+      return undefined;
+    }
+    this.calls++;
+    try {
+      const result = await this.deps.ai!.describe(input);
+      if (this.status !== "failed") this.status = "done";
+      if (!this.meta && (result.description || result.tags.length)) this.meta = { description: result.description || undefined, tags: result.tags };
+      return result;
+    } catch (err) {
+      // Rate limits, overload and network errors retry the whole file later, unless this is its last try.
+      if (isTransientAiError(err) && !this.lastAttempt) throw err;
+      this.deps.log?.({ msg: "ai step failed", name: this.name, error: err instanceof Error ? err.message : String(err), unusable: err instanceof AiUnusableError });
+      this.status = "failed";
+      this.stopped = true;
+      return undefined;
+    }
+  }
+}
+
+async function run(deps: ProcessorDeps, item: ItemDoc, route: Exclude<Route, { kind: "skip" }>, ai: AiSession) {
   const key = item.s3Key!;
   if (route.kind === "image") {
     const bytes = await deps.files.getBytes(key);
@@ -67,7 +136,9 @@ async function run(deps: ProcessorDeps, item: ItemDoc, route: Exclude<Route, { k
     const keys = thumbKeysFor(item._id);
     await deps.files.put(keys.small, thumbs.small, "image/webp");
     await deps.files.put(keys.large, thumbs.large, "image/webp");
-    return { thumbs: keys };
+    let ocr = "";
+    if (ai.available) ocr = (await ai.call({ kind: "image", name: item.name, jpeg: await imageForClaude(bytes) }))?.text ?? "";
+    return { thumbs: keys, ...(await saveText(deps, item, ocr)) };
   }
 
   let text: string;
@@ -75,11 +146,41 @@ async function run(deps: ProcessorDeps, item: ItemDoc, route: Exclude<Route, { k
     text = textFrom(await deps.files.getBytes(key, TEXT_READ_BYTES));
   } else if (route.kind === "pdf") {
     const bytes = await deps.files.getBytes(key);
-    text = (await readable("This PDF couldn't be read. It may be damaged or password-protected.", () => pdfText(bytes))).text;
+    const layer = await readable("This PDF couldn't be read. It may be damaged or password-protected.", () => pdfText(bytes));
+    text = layer.text;
+    if (layer.pages > 0 && text.length / layer.pages < SCANNED_CHARS_PER_PAGE && ai.available) {
+      const ocr = await ocrPdf(bytes, item.name, ai);
+      if (ocr) text = [text, ocr].filter(Boolean).join("\n\n");
+      return saveText(deps, item, text);
+    }
   } else {
     const bytes = await deps.files.getBytes(key);
     text = await readable("This document couldn't be read. It may be damaged.", async () => officeText(bytes, route.format));
   }
+  if (text && ai.available) await ai.call({ kind: "text", name: item.name, text });
+  return saveText(deps, item, text);
+}
+
+/** A scanned PDF's text, read by Claude in runs of up to 20 pages, at most 200 pages (R48). */
+async function ocrPdf(bytes: Uint8Array, name: string, ai: AiSession): Promise<string> {
+  let chunks;
+  try {
+    ({ chunks } = await pdfChunks(bytes, PDF_CHUNK_PAGES, MAX_OCR_PAGES));
+  } catch {
+    // pdf.js read it but pdf-lib can't split it: keep what the text layer had.
+    return "";
+  }
+  const texts: string[] = [];
+  for (const chunk of chunks) {
+    if (!ai.available) break;
+    const result = await ai.call({ kind: "pdf", name, ...chunk });
+    if (result?.text) texts.push(result.text);
+  }
+  return texts.join("\n\n");
+}
+
+/** Stores the full text in S3 and the first 100 KB on the item, for search. */
+async function saveText(deps: ProcessorDeps, item: ItemDoc, text: string) {
   if (!text) return { extractedText: "" };
   const textKey = textKeyFor(item._id);
   await deps.files.put(textKey, text, "text/plain; charset=utf-8");

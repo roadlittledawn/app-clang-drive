@@ -193,7 +193,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Verify: unit tests for the router and extractors with fixture files; an integration test from enqueue to done. Manual: upload a PDF, then find it by a word that only appears inside it.
   - Note: task 13's completeUpload doesn't set `processing` or enqueue yet; add both here, and backfill files uploaded before this task.
 
-- [ ] **29. feat(processor): AI OCR, descriptions and tags with cost controls**
+- [x] **29. feat(processor): AI OCR, descriptions and tags with cost controls**
   - Covers: R48, R49, R50, N6
   - Change:
     - Haiku 5.5 calls with a structured-output schema (prompt-cached system prompt; model ID in config)

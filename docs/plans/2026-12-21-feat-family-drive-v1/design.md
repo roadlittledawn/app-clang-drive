@@ -300,7 +300,7 @@ Video thumbnails and transcripts are left for later. The Lambda limits wouldn't 
 
 **Results:**
 - `extractedText` (truncated to 100 KB) goes on the item. The full text goes to S3 at `textKey`.
-- `description`, `tags`, `people`, `place` and `date` are written **only where the user hasn't set them** (`source: 'user'` always wins, R50).
+- `description` and `tags` are written **only where the user hasn't set them** (`source: 'user'` always wins, R50): a user's description is kept, and once the user has set any tags, AI adds none. `people`, `place` and `date` aren't filled by AI, since they carry no source marker to show a value is a guess (changed during task 29).
 - `processing.status` ends as `done`, `failed` (with `error`) or `skipped`.
 
 **Cost controls (N6):**

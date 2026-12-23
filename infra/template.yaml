@@ -32,6 +32,25 @@ Parameters:
     Type: String
     Default: clang-drive
 
+  # The processor's AI step (task 29, N6). It runs only once the key parameter exists.
+  AiEnrichment:
+    Type: String
+    Default: "on"
+    AllowedValues: ["on", "off"]
+    Description: Switches Claude descriptions, tags and OCR on or off. Text extraction and thumbnails run either way.
+  AnthropicKeyParameter:
+    Type: String
+    Default: /clang-drive/anthropic-api-key
+    Description: SSM SecureString holding the Claude API key. Until it exists, files are processed without AI.
+  AiModel:
+    Type: String
+    Default: claude-haiku-5-5
+  AiMonthlyCallLimit:
+    Type: Number
+    Default: 3000
+    MinValue: 1
+    Description: Most Claude calls per calendar month (UTC), across all files. About $0.0005 a call at Haiku 5.5's prices.
+
 Conditions:
   UseRoute53: !Not [!Equals [!Ref HostedZoneId, ""]]
 
@@ -285,7 +304,8 @@ Resources:
       LogGroupName: /aws/lambda/clang-drive-processor
       RetentionInDays: 30
 
-  # Pulls text out of documents for search and makes image thumbnails. Its own role: it reads files
+  # Pulls text out of documents for search and makes image thumbnails; with AI on, Claude reads images
+  # and scans and suggests descriptions and tags. Its own role: it reads files
   # and writes only under derived/. Two at a time, so a bulk upload drains slowly instead of fanning out.
   ProcessorFunction:
     Type: AWS::Serverless::Function
@@ -307,9 +327,17 @@ Resources:
           FILES_BUCKET: !Ref FilesBucket
           MONGODB_URI_PARAM: !Ref MongoUriParameter
           MONGODB_DB: !Ref MongoDbName
+          AI_ENRICHMENT: !Ref AiEnrichment
+          ANTHROPIC_API_KEY_PARAM: !Ref AnthropicKeyParameter
+          AI_MODEL: !Ref AiModel
+          AI_MONTHLY_CALL_LIMIT: !Ref AiMonthlyCallLimit
       Policies:
         - Version: "2012-10-17"
           Statement:
+            - Sid: ClaudeKey
+              Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${AnthropicKeyParameter}
             - Sid: ReadFiles
               Effect: Allow
               Action: s3:GetObject

@@ -1,4 +1,5 @@
 import { strToU8, zipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
 
 /** A one-page PDF whose text layer says each line given (Helvetica, real xref offsets). */
 export function pdfWithText(lines: string[]): Uint8Array {
@@ -54,4 +55,11 @@ export function odtWith(paragraphs: string[]): Uint8Array {
     mimetype: "application/vnd.oasis.opendocument.text",
     "content.xml": `<office:document-content xmlns:text="t"><office:body><office:text>${paragraphs.map((p) => `<text:p>${p}</text:p>`).join("")}</office:text></office:body></office:document-content>`,
   });
+}
+
+/** A PDF of blank pages with no text layer: what a scan looks like to the text extractor. */
+export async function scannedPdf(pages: number): Promise<Uint8Array> {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < pages; i++) doc.addPage([612, 792]);
+  return doc.save();
 }

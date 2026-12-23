@@ -306,7 +306,7 @@ function ProcessingStatus({ item, canRetry }: { item: ItemDetails; canRetry: boo
       text = <span className="text-ink-muted">{isImage ? "Making a thumbnail…" : "Reading the file for search…"}</span>;
       break;
     case "DONE":
-      text = isImage ? "Thumbnail ready" : item.hasText ? "Words inside are searchable" : <Empty>No text found inside</Empty>;
+      text = item.hasText ? "Words inside are searchable" : isImage ? "Thumbnail ready" : <Empty>No text found inside</Empty>;
       break;
     case "SKIPPED":
       text = <Empty>{p.error ?? "Not read"}</Empty>;
@@ -315,9 +315,16 @@ function ProcessingStatus({ item, canRetry }: { item: ItemDetails; canRetry: boo
       text = <span className="text-signal">{p.error ?? "Couldn't be read."}</span>;
       break;
   }
+  const aiNote =
+    p.status === "DONE" && p.ai === "LIMIT"
+      ? "AI suggestions are paused until next month."
+      : p.status === "DONE" && p.ai === "FAILED"
+        ? "AI couldn't describe this file."
+        : undefined;
   return (
     <span className="flex flex-col items-start gap-1.5">
       {text}
+      {aiNote && <span className="text-xs text-ink-muted">{aiNote}</span>}
       {canRetry && p.canRetry && (
         <button
           type="button"

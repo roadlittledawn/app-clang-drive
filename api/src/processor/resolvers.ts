@@ -24,8 +24,23 @@ export const processingSchema = /* GraphQL */ `
     SKIPPED
   }
 
+  enum AiStatus {
+    "Described (and read, for images and scans) by AI."
+    DONE
+    "The AI step is switched off."
+    OFF
+    "This month's AI limit was reached."
+    LIMIT
+    "AI couldn't describe it."
+    FAILED
+    "Nothing to send to AI (no text, or a type that isn't processed)."
+    NONE
+  }
+
   type Processing {
     status: ProcessingStatus!
+    "What the AI step did (R48, R49); null before it has run."
+    ai: AiStatus
     "Why it failed or was skipped."
     error: String
     updatedAt: DateTime!
@@ -74,7 +89,7 @@ export const processingResolvers = {
   Item: {
     processing: (i: ItemDoc) =>
       i.kind === "file" && i.processing
-        ? { status: i.processing.status.toUpperCase(), error: i.processing.error ?? null, updatedAt: i.processing.updatedAt, canRetry: canRetry(i) }
+        ? { status: i.processing.status.toUpperCase(), ai: i.processing.ai?.toUpperCase() ?? null, error: i.processing.error ?? null, updatedAt: i.processing.updatedAt, canRetry: canRetry(i) }
         : null,
     thumbnailUrl: (i: ItemDoc, args: { size?: "SMALL" | "LARGE" }, ctx: Ctx) => {
       if (!i.thumbs || !ctx.files) return null;

@@ -74,7 +74,15 @@ export interface Processing {
   updatedAt: Date;
   /** When the current run started (status "processing"). */
   startedAt?: Date;
+  /** What the AI step did on the last run (R48, R49; N6). */
+  ai?: AiStatus;
 }
+
+/**
+ * done: described (and OCR'd); off: switched off or not set up; limit: this month's cap was reached;
+ * failed: Claude errored or declined; none: nothing to send (no text, or a skipped type).
+ */
+export type AiStatus = "done" | "off" | "limit" | "failed" | "none";
 
 /** A run still "processing" after this long has died (the Lambda's limit is 15 minutes). */
 export const STUCK_PROCESSING_MS = 20 * 60 * 1000;
@@ -627,12 +635,20 @@ export class ItemsRepository {
   /** Ends a processing run. Text and thumbnails are set only when given. */
   async finishProcessing(
     id: ObjectId,
-    result: { status: "done" | "failed" | "skipped" | "pending"; error?: string; extractedText?: string; textKey?: string; thumbs?: { small: string; large: string } },
+    result: {
+      status: "done" | "failed" | "skipped" | "pending";
+      error?: string;
+      extractedText?: string;
+      textKey?: string;
+      thumbs?: { small: string; large: string };
+      ai?: AiStatus;
+    },
   ): Promise<void> {
     const $set: Record<string, unknown> = {
       "processing.status": result.status,
       "processing.updatedAt": this.now(),
     };
+    if (result.ai) $set["processing.ai"] = result.ai;
     const $unset: Record<string, ""> = { "processing.startedAt": "" };
     if (result.error) $set["processing.error"] = result.error;
     else $unset["processing.error"] = "";
@@ -681,6 +697,27 @@ export class ItemsRepository {
       )
       .limit(limit)
       .toArray();
+  }
+
+  /**
+   * Writes an AI description and tags, marked as AI (R49, R50), only where the user hasn't set them:
+   * a description the user wrote is kept, and once the user has set any tags, AI adds none. Each
+   * check is part of its update, so a user's edit made meanwhile always wins.
+   */
+  async applyAiMetadata(id: ObjectId, ai: { description?: string; tags?: string[] }): Promise<void> {
+    const items = await this.collection();
+    if (ai.description) {
+      await items.updateOne(
+        { _id: id, "description.source": { $ne: "user" } },
+        { $set: { description: { value: ai.description, source: "ai" } } },
+      );
+    }
+    if (ai.tags?.length) {
+      await items.updateOne(
+        { _id: id, tags: { $not: { $elemMatch: { source: "user" } } } },
+        { $set: { tags: ai.tags.map((name) => ({ name, source: "ai" as const })) } },
+      );
+    }
   }
 
   /** Marks files as waiting in the queue (the janitor's requeue). */

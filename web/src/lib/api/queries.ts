@@ -223,6 +223,7 @@ export const ItemDetailsFragment = graphql(`
     name
     processing {
       status
+      ai
       error
       canRetry
     }

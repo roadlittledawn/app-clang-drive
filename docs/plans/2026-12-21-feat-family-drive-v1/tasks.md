@@ -207,7 +207,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: api `zipManifest` (and the public equivalent); browser streaming zip using the File System Access API with an in-memory fallback; caps (5,000 files, 4 GB streaming / 1 GB buffered) with a message when exceeded.
   - Verify: unit tests for manifest paging and cap logic. Manual: zip a 500 MB folder in Chrome and Safari.
 
-- [ ] **31. feat(mcp): local MCP server for searching and organizing** 🧑
+- [x] **31. feat(mcp): local MCP server for searching and organizing** 🧑
   - Covers: R52, R53, R54
   - Change: `mcp-server/` with `auth.ts` ported (API key exchange), zod tools (list_drives, list_folder, search_files, get_file, recent_files, get_download_url, create_folder, rename_item, move_items, update_metadata); README with `claude mcp add`. The api blocks destructive, share and link mutations for API-key tokens.
   - Verify: tests for the auth exchange and the tools against a mocked API; an api test that API-key tokens are forbidden from blocked mutations. Manual: create a key, then ask Claude Code to find and reorganize a folder.
@@ -240,6 +240,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - create empty subfolders in a folder upload (today only folders that hold files are created)
     - drag to move doesn't work in Firefox: dragging a row scrolls the page instead of picking it up (reported with task 19; works in Safari, so Firefox-specific; Move to… works). Reproduce in Firefox first, then check whether the drag starts at all (dragstart on the row's link or div) and whether the folder accepts it (dragover, data types)
     - ~~folder size and file count in the details panel~~ (done early, in its own commit; the list column stays "—" for folders)
+    - an abandoned upload (tab closed mid-upload; seen with `TheHighlightFilm.mp4` from the wifi-off test) hides but keeps its name for 24 h, until the janitor removes it, so renaming another file to that name says it "already exists". Record each upload's last activity (beginUpload, signParts); when a rename or upload collides with an upload idle for over an hour, discard it (abort the multipart, delete the record) and go ahead; when it's still active, say the name is held by an upload in progress instead of "already exists"
     - AI step on text-layer PDFs can hit `max_tokens` (4,000): `Clinton-Amazon-Offer-11-7.pdf` failed this way in the backfill, probably because Claude copied the document into the `text` field. For text inputs, tell it to leave `text` empty (the text is already extracted) and give a bit more room; then retry that file
   - Verify: each item's own manual check.
 

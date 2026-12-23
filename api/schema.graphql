@@ -202,6 +202,12 @@ type Item {
   tags: [Tag!]!
 
   """
+  A link (15 minutes) to all the text found in the file, as UTF-8 plain text: what search reads,
+  without the 100 KB cut. Null when no text was found.
+  """
+  textUrl: String
+
+  """
   A webp thumbnail (images only): a link that stays the same for 10 minutes, so it caches.
   """
   thumbnailUrl(size: ThumbnailSize = SMALL): String

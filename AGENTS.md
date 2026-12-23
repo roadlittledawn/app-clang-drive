@@ -9,8 +9,8 @@ npm workspaces:
 | Workspace | What | Runs on |
 |---|---|---|
 | `web/` | Next.js App Router + Tailwind UI. No server-side data access; talks to the API. | Netlify, `drive.clintonlangosch.com` |
-| `api/` | Fastify + Mercurius GraphQL API, plus the processor and janitor Lambdas (later). | AWS Lambda (arm64, Node 24), `api.drive.clintonlangosch.com` |
-| `mcp-server/` | Local stdio MCP server that wraps the API (stub until later). | Your machine |
+| `api/` | Fastify + Mercurius GraphQL API, plus the processor and janitor Lambdas. | AWS Lambda (arm64, Node 24), `api.drive.clintonlangosch.com` |
+| `mcp-server/` | Local stdio MCP server that wraps the API with a clang-auth API key (see its README). | Your machine |
 | `infra/` | AWS SAM template for the `clang-drive` stack (us-west-2). | GitHub Actions deploy |
 
 `web/AGENTS.md` holds Next.js's own agent rules. This Next.js version is newer than most training data, so read `node_modules/next/dist/docs/` before writing web code.

@@ -128,9 +128,9 @@ class AiSession {
       const result = await this.deps.ai!.describe(input);
       if (this.status !== "failed") this.status = "done";
       if (!this.meta && (result.description || result.tags.length)) {
-        this.meta = { description: result.description ? redactText(result.description) : undefined, tags: result.tags.map(redactText) };
+        this.meta = { description: result.description ? await redactText(result.description) : undefined, tags: await Promise.all(result.tags.map(redactText)) };
       }
-      return { ...result, text: result.text ? redactText(result.text) : result.text };
+      return { ...result, text: result.text ? await redactText(result.text) : result.text };
     } catch (err) {
       // Rate limits, overload and network errors retry the whole file later, unless this is its last try.
       if (isTransientAiError(err) && !this.lastAttempt) throw err;
@@ -169,7 +169,7 @@ async function run(deps: ProcessorDeps, item: ItemDoc, route: Exclude<Route, { k
   } else if (route.kind === "pdf") {
     const bytes = await deps.files.getBytes(key);
     const layer = await readable("This PDF couldn't be read. It may be damaged or password-protected.", () => pdfText(bytes));
-    text = redactText(layer.text);
+    text = await redactText(layer.text);
     if (layer.pages > 0 && text.length / layer.pages < SCANNED_CHARS_PER_PAGE && ai.available) {
       const ocr = await ocrPdf(bytes, item.name, ai);
       if (ocr) text = [text, ocr].filter(Boolean).join("\n\n");
@@ -180,7 +180,7 @@ async function run(deps: ProcessorDeps, item: ItemDoc, route: Exclude<Route, { k
     text = await readable("This document couldn't be read. It may be damaged.", async () => officeText(bytes, route.format));
   }
   // Masked before it's stored or sent (R57).
-  text = redactText(text);
+  text = await redactText(text);
   if (text && ai.available) await ai.call({ kind: "text", name: item.name, text });
   return { text };
 }

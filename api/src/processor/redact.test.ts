@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { luhn, redact } from "./redact.js";
+import { luhn, redact, redactAll } from "./redact.js";
 
 // Each case: the text in, the text out. Add one here with every new pattern.
 const cases: [string, string, string][] = [
@@ -25,6 +25,7 @@ const untouched: [string, string][] = [
   ["unlabelled 9 digits", "Invoice 123456789"],
   ["zip+4", "Portland OR 97201-1234"],
   ["money", "Refund $1,234.56 of 12,345"],
+  ["words after an account label", "Account number 12 Amount of Report on account. Report"],
 ];
 
 describe("redact (R57)", () => {
@@ -47,5 +48,29 @@ describe("redact (R57)", () => {
   it("checks card numbers with Luhn", () => {
     expect(luhn("4111111111111111")).toBe(true);
     expect(luhn("4111111111111112")).toBe(false);
+  });
+
+  describe("with the library's second pass", () => {
+    const libCases: [string, string, string][] = [
+      ["health plan member ID", "Member ID W123456789", "Member ID ••••••6789"],
+      ["JWT", "token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc123def456ghi789 end", "token [hidden] end"],
+      // Ours runs first: the library alone masks "number" here and leaves the account.
+      ["brokerage account", "Brokerage account number: 5WX-12345678", "Brokerage account number: •••-••••5678"],
+    ];
+    it.each(libCases)("masks %s", async (_name, input, output) => {
+      expect((await redactAll(input)).text).toBe(output);
+    });
+
+    it.each([...untouched, ["dates", "Filed 9/12/2019 and 04/15/20"], ["short words", "user john99 and abcd1"]] as [string, string][])(
+      "still leaves a %s alone",
+      async (_name, input) => {
+        expect((await redactAll(input)).text).toBe(input);
+      },
+    );
+
+    it("changes nothing on a second run", async () => {
+      const once = (await redactAll(cases.map((c) => c[1]).join("\n"))).text;
+      expect(await redactAll(once)).toEqual({ text: once, counts: {} });
+    });
   });
 });

@@ -26,17 +26,21 @@ When Claude edits a description, tags, people, place or date through the MCP ser
 
 **To tighten it:** add an `UPLOAD_DIRS` setting in `mcp-server/.env` and have `planUpload` (in `mcp-server/src/upload.ts`) refuse paths outside those folders.
 
-## Masking only sees text, and uses our own patterns
+## Masking only sees text, and runs two passes
 
 **Decided:** 2026-12-23, with task 31b ("Don't read contents" and masking).
 
 `api/src/processor/redact.ts` masks sensitive numbers in text before it's stored or sent to AI. It's a backstop; "Don't read contents" is the real protection for private papers.
+
+**How:** our own `REDACTIONS` run first, then the [openredaction](https://www.npmjs.com/package/@openredaction/core) library (`@openredaction/core`, MIT, no dependencies, pinned to an exact version) for what's left, limited to `LIBRARY_TYPES`: IDs, accounts, cards, health numbers, crypto addresses, keys and tokens.
+
+**Why both:** tried on the family's stored text and test cases, the library alone missed spaced SSNs, Medicare IDs and passwords. In one case it masked the word "number" and left the account number next to it visible. With all its types on, it also masked dates, ZIP codes, phone numbers, addresses and short words it took for usernames, which would break search. Our list stays the main layer; the library adds breadth (more key and token formats, health plan and brokerage account numbers).
 
 **Limits to know:**
 - Scans and photos go to AI as images, so masking can't hide their numbers from Claude. Claude's answer is masked before it's stored. Put scanned returns and IDs in a "Don't read contents" folder.
 - Unlabelled numbers are only caught when their format is distinctive (123-45-6789, card numbers that pass the Luhn check). A bare 9-digit SSN or an account number with no label next to it gets through.
 - A long number that happens to pass Luhn (an order or tracking number) gets masked too.
 
-**Why our own list and not a library:** the npm options are small one-maintainer packages, and this code sees every family document. A short list we can read is safer than a dependency we'd have to trust. To add a pattern, add an entry to `REDACTIONS` and a case to `redact.test.ts`.
+**Upgrading the library:** it's young (first release November 2025, one maintainer, frequent releases), and it reads every document, so upgrade on purpose: read the changes, run `redact.test.ts`, and dry-run it against stored text before deploying. Its webhooks, audit and server modules can send data out; only the core detector is imported.
 
 **To revisit:** Amazon Comprehend's PII detection (`DetectPiiEntities`) finds names, addresses and unlabelled numbers using context, with no new vendor, since the data is already in AWS. It costs per character and adds a call per file.

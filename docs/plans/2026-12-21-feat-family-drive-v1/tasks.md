@@ -231,7 +231,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Verify: script output with p95 for `folder`, `recent` and `search` under 1 s against the deployed stack, recorded in the PR.
   - Done 2026-12-23: p95 folder 187 ms, recent 63 ms, search 122 ms (from 262, 936 and 132 before the index fixes). 100k items took 142 MB of data and 43 MB of indexes on the Free tier.
 
-- [ ] **33. chore(infra): CloudWatch alarms and an AWS Budgets alert** 🧑
+- [x] **33. chore(infra): CloudWatch alarms and an AWS Budgets alert** 🧑
   - Covers: N6
   - Change: alarms for DLQ depth, api 5xx rate, janitor errors and processor throttles, through SNS email; a $10/month budget alert; 30-day log retention.
   - Verify: `sam validate`. Manual: confirm the SNS subscription and trigger a test alarm.

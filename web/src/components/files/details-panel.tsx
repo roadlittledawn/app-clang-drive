@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Eye, FolderDown, FolderInput, Pencil, Share2, Sparkles, Trash2, X } from "lucide-react";
+import { Download, Eye, EyeOff, FolderDown, FolderInput, Pencil, Share2, Sparkles, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { driveHref } from "@/components/shell/nav";
@@ -9,7 +9,7 @@ import type { MetadataInput } from "@/gql/graphql";
 import { ApiError } from "@/lib/api/graphql";
 import { formatBytes } from "@/lib/format";
 import { downloadFile } from "@/lib/hooks/download";
-import { useItem, useRenameItem, useRetryProcessing, useUpdateMetadata, type ItemDetails } from "@/lib/hooks/items";
+import { useItem, useRenameItem, useRetryProcessing, useSetSkipContents, useUpdateMetadata, type ItemDetails } from "@/lib/hooks/items";
 import { formatDateTime, typeLabel } from "@/lib/items/labels";
 import { formatDateValue, searchHref } from "@/lib/search/syntax";
 import { zipFolder } from "@/lib/zip/start";
@@ -301,8 +301,71 @@ export function DetailsPanel({
         </dl>
       </section>
 
+      <ContentsPrivacy item={item} editable={editable} />
+
       <ShareSection item={item} inputRef={shareInput} />
     </>,
+  );
+}
+
+/**
+ * "Don't read contents" (R56): a switch for editors. On, nothing inside is read for search or sent
+ * to AI, and what was read is forgotten. Shown as on, and locked, when a folder above has it on.
+ */
+function ContentsPrivacy({ item, editable }: { item: ItemDetails; editable: boolean }) {
+  const set = useSetSkipContents();
+  const inherited = item.contentsPrivate && !item.skipContents;
+  const on = item.skipContents || item.contentsPrivate;
+  const what = item.kind === "FOLDER" ? "anything in this folder" : "this file";
+  return (
+    <section aria-labelledby="privacy-heading">
+      <h3 id="privacy-heading" className="label-caps mb-2 text-ink">
+        Privacy
+      </h3>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 text-sm">
+          <p id="privacy-label" className="flex items-center gap-1.5 font-medium text-ink">
+            <EyeOff size={14} aria-hidden className={on ? "text-accent" : "text-ink-muted"} />
+            Don’t read contents
+          </p>
+          <p id="privacy-help" className="mt-1 text-ink-muted">
+            {inherited ? (
+              item.contentsPrivateFrom ? (
+                <>
+                  On for everything in{" "}
+                  <Link href={folderHref(item.driveId, item.contentsPrivateFrom.id)} className="text-ink underline underline-offset-2">
+                    {item.contentsPrivateFrom.name}
+                  </Link>
+                  .{" "}
+                </>
+              ) : (
+                "On for a folder this is in. "
+              )
+            ) : null}
+            {on
+              ? `The words inside ${what} aren’t searchable, and nothing is sent to AI. Names and details you enter still are.`
+              : `For tax returns, IDs and other private papers: the words inside ${what} won’t be read for search or sent to AI, and anything already read is forgotten.`}
+          </p>
+          {set.isError && (
+            <p role="alert" className="mt-1 text-signal">
+              {messageOf(set.error)}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!!on}
+          aria-labelledby="privacy-label"
+          aria-describedby="privacy-help"
+          disabled={!editable || inherited || set.isPending}
+          onClick={() => set.mutate({ id: item.id, skip: !item.skipContents })}
+          className={`relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 ${on ? "border-accent bg-accent" : "border-rule-strong bg-paper-sunken"}`}
+        >
+          <span aria-hidden className={`block size-4.5 rounded-full bg-paper shadow-sm transition-transform motion-reduce:transition-none ${on ? "translate-x-[1.125rem]" : "translate-x-0.5"}`} />
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -318,7 +381,9 @@ function ProcessingStatus({ item, canRetry }: { item: ItemDetails; canRetry: boo
       text = <span className="text-ink-muted">{isImage ? "Making a thumbnail…" : "Reading the file for search…"}</span>;
       break;
     case "DONE":
-      text = item.hasText ? "Words inside are searchable" : isImage ? "Thumbnail ready" : <Empty>No text found inside</Empty>;
+      text = p.ai === "PRIVATE"
+        ? <Empty>Not read: “Don’t read contents” is on</Empty>
+        : item.hasText ? "Words inside are searchable" : isImage ? "Thumbnail ready" : <Empty>No text found inside</Empty>;
       break;
     case "SKIPPED":
       text = <Empty>{p.error ?? "Not read"}</Empty>;

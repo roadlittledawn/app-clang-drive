@@ -15,6 +15,7 @@ import { gqlError } from "./graphql/errors.js";
 import { trashResolvers, trashSchema } from "./trash/resolvers.js";
 import { homeResolvers, homeSchema } from "./home/resolvers.js";
 import { processingResolvers, processingSchema } from "./processor/resolvers.js";
+import { privacyResolvers, privacySchema } from "./items/privacy.js";
 
 // The GraphQL schema: base types here, one module per area (SDL + resolvers) merged below.
 const baseSchema = /* GraphQL */ `
@@ -41,7 +42,7 @@ const baseSchema = /* GraphQL */ `
   }
 `;
 
-export const schema = [baseSchema, driveSchema, itemSchema, organizeSchema, fileSchema, searchSchema, shareSchema, linkSchema, trashSchema, homeSchema, processingSchema].join("\n");
+export const schema = [baseSchema, driveSchema, itemSchema, organizeSchema, fileSchema, searchSchema, shareSchema, linkSchema, trashSchema, homeSchema, processingSchema, privacySchema].join("\n");
 
 export type { Repos };
 
@@ -107,9 +108,10 @@ export const resolvers = {
     ...fileResolvers.Mutation,
     ...trashResolvers.Mutation,
     ...processingResolvers.Mutation,
+    ...privacyResolvers.Mutation,
   },
   Drive: driveResolvers.Drive,
-  Item: { ...itemResolvers.Item, ...organizeResolvers.Item, ...shareResolvers.Item, ...linkResolvers.Item, ...trashResolvers.Item, ...processingResolvers.Item },
+  Item: { ...itemResolvers.Item, ...organizeResolvers.Item, ...shareResolvers.Item, ...linkResolvers.Item, ...trashResolvers.Item, ...processingResolvers.Item, ...privacyResolvers.Item },
   TrashPage: trashResolvers.TrashPage,
   StorageSummary: homeResolvers.StorageSummary,
   Link: linkResolvers.Link,

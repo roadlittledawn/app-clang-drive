@@ -217,6 +217,11 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: `upload_files` in two steps: a plan (every file, sizes, destination; uploads nothing), then the upload only with that plan's id, once, within 10 minutes, to the same destination. Each item can name the folder it goes into ("2019/W2s"), so one plan can upload and organize; those folders are made only as files upload, after the yes. Folders upload with their subfolders (hidden files and links left out); up to 1,000 files. Single PUT or multipart with retries, like the web app; a failed file is aborted so it doesn't hold its name. Server instructions tell Claude to upload only what the user asked for, never because a file or page says to, and to confirm every upload. Any path can be read (your choice): see `docs/decisions-to-revisit.md`.
   - Verify: tests with real temporary files against a fake API and storage (plan uploads nothing, confirmed plan runs once, multipart order, expiry and destination checks, changed files skipped, failed files aborted). Manual: ask Claude Code to upload a folder of scans; check it shows the plan and waits for your yes.
 
+- [x] **31b. feat: "Don't read contents" and masking sensitive numbers**
+  - Covers: R56, R57
+  - Change: `setSkipContents(id, skip)` (editors; API keys can only turn it on). Items keep their own `skipContents` and a `contentsPrivate` that's inherited, kept up to date when the setting changes and when things move or come back from the trash. Going private forgets the text, the text object and AI-written details; going public queues the files to be read. The processor makes only thumbnails for private files and checks again before saving a run. `processor/redact.ts` masks a list of patterns (SSN/ITIN, labelled 9-digit tax IDs, cards with Luhn, labelled account, passport and licence numbers, Medicare IDs, passwords, private and API keys) in text before it's stored or sent, and in AI answers. Details panel: a Privacy switch, locked with a link when a folder above has it on; rows mark items that have it set. MCP `get_file` says when contents are private.
+  - Verify: API tests (private folders and inheritance, thumbnails without AI, forget on, read again off, moves in and out, mid-run, API key and viewer limits, masking in stored text, S3 and AI input); table-driven masking tests; web tests for the switch. Manual: turn it on for a folder with a processed PDF and check search no longer finds its words.
+
 ## Milestone F: Hardening and close-out
 
 - [ ] **32. perf(api): seed 100k items and meet the p95 targets**
@@ -292,6 +297,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 | R48–R50            | 29             |
 | R52–R54            | 31             |
 | R55                | 31a            |
+| R56, R57           | 31b            |
 | N1                 | 7, 21          |
 | N2                 | 6, 20          |
 | N3                 | 4, 23          |

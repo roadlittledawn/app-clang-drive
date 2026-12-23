@@ -116,6 +116,16 @@ describe("tools (R52–R54)", () => {
     expect((await call("get_file", { id: "f1" })).json()).toMatchObject({ text: null, text_note: expect.stringContaining("No text") });
   });
 
+  it("says when a file's contents are private (R56)", async () => {
+    const fetchText = vi.fn();
+    const gql = vi.fn().mockResolvedValue({
+      item: { ...item(), mimeType: "application/pdf", createdAt: "x", myRole: "EDITOR", textUrl: null, contentsPrivate: true, contents: null, processing: { status: "DONE", ai: "PRIVATE", error: null } },
+    });
+    const { call } = await connect(gql as unknown as Gql, fetchText as unknown as typeof fetch);
+    expect((await call("get_file", { id: "f1" })).json()).toMatchObject({ text: null, text_note: expect.stringContaining("Don't read contents") });
+    expect(fetchText).not.toHaveBeenCalled();
+  });
+
   it("organizes through the API's mutations", async () => {
     const gql = vi.fn(async (query: string, _vars?: Record<string, unknown>) => {
       if (query.includes("moveItems")) return { moveItems: [item()] };

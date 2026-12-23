@@ -51,6 +51,11 @@ export interface ItemDoc {
   textKey?: string;
   /** Thumbnail objects (webp), when the file is an image the processor could read. */
   thumbs?: { small: string; large: string };
+  // Privacy (R56): "Don't read contents".
+  /** Set by someone on this item: its contents (and, for a folder, everything inside) aren't read. */
+  skipContents?: true;
+  /** Whether this item's contents are kept unread: it or a folder above it has skipContents. Kept up to date by syncPrivacy. */
+  contentsPrivate?: true;
   // Trash.
   trashed: boolean;
   trashedAt?: Date;
@@ -80,9 +85,10 @@ export interface Processing {
 
 /**
  * done: described (and OCR'd); off: switched off or not set up; limit: this month's cap was reached;
- * failed: Claude errored or declined; none: nothing to send (no text, or a skipped type).
+ * failed: Claude errored or declined; none: nothing to send (no text, or a skipped type);
+ * private: "Don't read contents" is on, so no text was read and nothing went to AI (R56).
  */
-export type AiStatus = "done" | "off" | "limit" | "failed" | "none";
+export type AiStatus = "done" | "off" | "limit" | "failed" | "none" | "private";
 
 /** A run still "processing" after this long has died (the Lambda's limit is 15 minutes). */
 export const STUCK_PROCESSING_MS = 20 * 60 * 1000;
@@ -208,6 +214,7 @@ export class ItemsRepository {
       createdAt: now,
       modifiedAt: now,
       tags: [],
+      ...(input.parent?.contentsPrivate ? { contentsPrivate: true as const } : {}),
       trashed: false,
     };
     try {
@@ -582,6 +589,7 @@ export class ItemsRepository {
         s3Key: `drives/${input.driveId.toHexString()}/${input._id.toHexString()}`,
         uploadStatus: "uploading",
         tags: [],
+        ...(input.parent?.contentsPrivate ? { contentsPrivate: true as const } : {}),
         trashed: false,
       };
       try {
@@ -738,6 +746,58 @@ export class ItemsRepository {
         { $set: { tags: ai.tags.map((name) => ({ name, source: "ai" as const })) } },
       );
     }
+  }
+
+  /** Sets or clears an item's own "Don't read contents" (R56). Call syncPrivacy after. */
+  async setSkipContents(id: ObjectId, skip: boolean, userId: string): Promise<void> {
+    await (await this.collection()).updateOne(
+      { _id: id },
+      skip ? { $set: { skipContents: true, lastEditorId: userId } } : { $unset: { skipContents: "" }, $set: { lastEditorId: userId } },
+    );
+  }
+
+  /**
+   * Works out contentsPrivate again for an item and everything inside it (after its setting
+   * changed, or it moved or came back from the trash), then returns what needs doing: private
+   * files whose contents were read (to clear), and files no longer private that were left unread
+   * because they were (to read now).
+   */
+  async syncPrivacy(rootId: ObjectId): Promise<{ toClear: ItemDoc[]; toRead: ItemDoc[] }> {
+    const items = await this.collection();
+    const root = await items.findOne({ _id: rootId });
+    if (!root) return { toClear: [], toRead: [] };
+    const subtree: Filter<ItemDoc> = { $or: [{ _id: root._id }, { "ancestors._id": root._id }] };
+    const fromAbove = root.ancestors.length > 0 && (await items.countDocuments({ _id: { $in: root.ancestors.map((a) => a._id) }, skipContents: true }, { limit: 1 })) > 0;
+    if (fromAbove || root.skipContents) {
+      await items.updateMany(subtree, { $set: { contentsPrivate: true } });
+    } else {
+      const set = await items.find({ "ancestors._id": root._id, kind: "folder", skipContents: true }, { projection: { _id: 1 } }).toArray();
+      const priv: Filter<ItemDoc> = { $or: [{ skipContents: true }, { "ancestors._id": { $in: set.map((f) => f._id) } }] };
+      await items.updateMany({ $and: [subtree, priv] }, { $set: { contentsPrivate: true } });
+      await items.updateMany({ $and: [subtree, { $nor: [priv] }] }, { $unset: { contentsPrivate: "" } });
+    }
+    const files: Filter<ItemDoc> = { $and: [subtree, { kind: "file", uploadStatus: "ready" }] };
+    const read: Filter<ItemDoc> = {
+      $or: [{ textKey: { $exists: true } }, { extractedText: { $gt: "" } }, { "description.source": "ai" }, { "tags.source": "ai" }, { "processing.ai": { $in: ["done", "failed", "limit", "off", "none"] } }],
+    };
+    const projection = { _id: 1, textKey: 1 };
+    const toClear = await items.find({ $and: [files, { contentsPrivate: true }, read] }, { projection }).toArray();
+    const toRead = await items.find({ $and: [files, { contentsPrivate: { $exists: false } }, { "processing.ai": "private" }] }, { projection }).toArray();
+    return { toClear, toRead };
+  }
+
+  /**
+   * Forgets what was read from these files (R56): their text, AI description and AI tags. Details a
+   * person entered stay. Returns nothing; the caller deletes the text objects.
+   */
+  async clearContents(ids: ObjectId[]): Promise<void> {
+    if (!ids.length) return;
+    const items = await this.collection();
+    await items.updateMany(
+      { _id: { $in: ids } },
+      { $unset: { extractedText: "", textKey: "" }, $set: { "processing.ai": "private" }, $pull: { tags: { source: "ai" } } },
+    );
+    await items.updateMany({ _id: { $in: ids }, "description.source": "ai" }, { $unset: { description: "" } });
   }
 
   /** Marks files as waiting in the queue (the janitor's requeue). */

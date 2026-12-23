@@ -28,7 +28,8 @@ Run from the repo root:
 - Branches: `<type>/<slug>` → `develop` → `main`. Conventional commits.
 - Tests: Vitest, next to the code (`*.test.ts`) or in `__tests__/`.
 - The API owns all validation and authorization. The web app and the MCP server are both clients of it.
-- Active plan: `docs/plans/` (deleted when the work ships).
+- Active plan: `docs/plans/` (deleted when the work ships). Choices to look at again later: `docs/decisions-to-revisit.md`.
+- Text read from files is masked by `api/src/processor/redact.ts` before it's stored or sent to AI. To catch something new, add a pattern there and a case to its test.
 
 ## GraphQL types
 

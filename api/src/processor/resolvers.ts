@@ -35,6 +35,8 @@ export const processingSchema = /* GraphQL */ `
     FAILED
     "Nothing to send to AI (no text, or a type that isn't processed)."
     NONE
+    """"Don't read contents" is on (R56): no text was read and nothing went to AI."""
+    PRIVATE
   }
 
   type Processing {

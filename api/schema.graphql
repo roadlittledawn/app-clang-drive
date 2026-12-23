@@ -15,6 +15,11 @@ enum AiStatus {
 
   """The AI step is switched off."""
   OFF
+
+  """
+  "Don't read contents" is on (R56): no text was read and nothing went to AI.
+  """
+  PRIVATE
 }
 
 type AppliedSearch {
@@ -146,6 +151,16 @@ type Item {
   ask for it on one folder (details), not in listings. Null for files.
   """
   contents: FolderContents
+
+  """
+  Whether this item's contents are kept unread: it, or a folder above it, has the setting on (R56).
+  """
+  contentsPrivate: Boolean!
+
+  """
+  The nearest folder above with the setting on, when that's why contentsPrivate is true; null if you can't see it.
+  """
+  contentsPrivateFrom: FolderRef
   createdAt: DateTime!
 
   """
@@ -199,6 +214,9 @@ type Item {
 
   """Files only."""
   size: Float
+
+  """Whether "Don't read contents" is set on this item itself."""
+  skipContents: Boolean!
   tags: [Tag!]!
 
   """
@@ -338,6 +356,13 @@ type Mutation {
   member a manager. A drive always keeps at least one manager (code CONFLICT, reason LAST_MANAGER).
   """
   setMember(driveId: ID!, role: DriveRole, user: PrincipalInput!): Drive!
+
+  """
+  Turns "Don't read contents" on or off for a file or folder (editors; R56). On: what was read from
+  it (and, for a folder, everything inside) is forgotten: its text, and AI descriptions and tags.
+  Off: files read again, unless a folder above still has it on. API keys can only turn it on.
+  """
+  setSkipContents(id: ID!, skip: Boolean!): Item!
 
   """
   Shares a file or folder with someone as viewer or editor, changes their role, or (role null)

@@ -25,3 +25,18 @@ When Claude edits a description, tags, people, place or date through the MCP ser
 **The risk:** a prompt hidden in a document Claude reads could try to get it to upload something private into a shared drive. The plan-then-confirm step means you'd see it first, but only if you read the plan.
 
 **To tighten it:** add an `UPLOAD_DIRS` setting in `mcp-server/.env` and have `planUpload` (in `mcp-server/src/upload.ts`) refuse paths outside those folders.
+
+## Masking only sees text, and uses our own patterns
+
+**Decided:** 2026-12-23, with task 31b ("Don't read contents" and masking).
+
+`api/src/processor/redact.ts` masks sensitive numbers in text before it's stored or sent to AI. It's a backstop; "Don't read contents" is the real protection for private papers.
+
+**Limits to know:**
+- Scans and photos go to AI as images, so masking can't hide their numbers from Claude. Claude's answer is masked before it's stored. Put scanned returns and IDs in a "Don't read contents" folder.
+- Unlabelled numbers are only caught when their format is distinctive (123-45-6789, card numbers that pass the Luhn check). A bare 9-digit SSN or an account number with no label next to it gets through.
+- A long number that happens to pass Luhn (an order or tracking number) gets masked too.
+
+**Why our own list and not a library:** the npm options are small one-maintainer packages, and this code sees every family document. A short list we can read is safer than a dependency we'd have to trust. To add a pattern, add an entry to `REDACTIONS` and a case to `redact.test.ts`.
+
+**To revisit:** Amazon Comprehend's PII detection (`DetectPiiEntities`) finds names, addresses and unlabelled numbers using context, with no new vendor, since the data is already in AWS. It costs per character and adds a call per file.

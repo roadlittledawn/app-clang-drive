@@ -14,7 +14,9 @@ export type AiStatus =
   /** Nothing to send to AI (no text, or a type that isn't processed). */
   | 'NONE'
   /** The AI step is switched off. */
-  | 'OFF';
+  | 'OFF'
+  /** "Don't read contents" is on (R56): no text was read and nothing went to AI. */
+  | 'PRIVATE';
 
 export type BeginUploadInput = {
   driveId: string | number;
@@ -128,7 +130,7 @@ export type FolderQueryVariables = Exact<{
 }>;
 
 
-export type FolderQuery = { folder: { myRole: Role, nextCursor: string | null, drive: { id: string, name: string, kind: DriveKind, myRole: Role }, folder: { id: string, name: string, path: Array<{ id: string, name: string }> } | null, items: Array<{ id: string, kind: ItemKind, name: string, size: number | null, category: string | null, ext: string | null, modifiedAt: string, uploaderName: string }> } };
+export type FolderQuery = { folder: { myRole: Role, nextCursor: string | null, drive: { id: string, name: string, kind: DriveKind, myRole: Role }, folder: { id: string, name: string, path: Array<{ id: string, name: string }> } | null, items: Array<{ id: string, kind: ItemKind, name: string, size: number | null, category: string | null, ext: string | null, modifiedAt: string, uploaderName: string, skipContents: boolean }> } };
 
 export type CreateFolderMutationVariables = Exact<{
   driveId: string | number;
@@ -217,7 +219,7 @@ export type SearchQueryVariables = Exact<{
 
 export type SearchQuery = { search: { text: string, nextCursor: string | null, applied: { ignored: Array<string> }, hits: Array<{ driveName: string, item: { id: string, kind: ItemKind, name: string, driveId: string, parentId: string | null, category: string | null, size: number | null, modifiedAt: string, uploaderName: string, path: Array<{ id: string, name: string }>, drive: { myRole: Role } }, highlights: Array<{ field: string, parts: Array<{ text: string, hit: boolean }> }> }> } };
 
-export type ItemDetailsFragment = { id: string, kind: ItemKind, name: string, hasText: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> };
+export type ItemDetailsFragment = { id: string, kind: ItemKind, name: string, hasText: boolean, skipContents: boolean, contentsPrivate: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, contentsPrivateFrom: { id: string, name: string } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> };
 
 export type LinkEntryFragment = { id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } };
 
@@ -259,7 +261,7 @@ export type ItemQueryVariables = Exact<{
 }>;
 
 
-export type ItemQuery = { item: { id: string, kind: ItemKind, name: string, hasText: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
+export type ItemQuery = { item: { id: string, kind: ItemKind, name: string, hasText: boolean, skipContents: boolean, contentsPrivate: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, contentsPrivateFrom: { id: string, name: string } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
 
 export type RenameItemMutationVariables = Exact<{
   id: string | number;
@@ -267,7 +269,7 @@ export type RenameItemMutationVariables = Exact<{
 }>;
 
 
-export type RenameItemMutation = { renameItem: { id: string, kind: ItemKind, name: string, hasText: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
+export type RenameItemMutation = { renameItem: { id: string, kind: ItemKind, name: string, hasText: boolean, skipContents: boolean, contentsPrivate: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, contentsPrivateFrom: { id: string, name: string } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
 
 export type MoveItemsMutationVariables = Exact<{
   ids: Array<string | number> | string | number;
@@ -276,7 +278,7 @@ export type MoveItemsMutationVariables = Exact<{
 }>;
 
 
-export type MoveItemsMutation = { moveItems: Array<{ id: string, kind: ItemKind, name: string, hasText: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> }> };
+export type MoveItemsMutation = { moveItems: Array<{ id: string, kind: ItemKind, name: string, hasText: boolean, skipContents: boolean, contentsPrivate: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, contentsPrivateFrom: { id: string, name: string } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> }> };
 
 export type UpdateMetadataMutationVariables = Exact<{
   id: string | number;
@@ -284,7 +286,7 @@ export type UpdateMetadataMutationVariables = Exact<{
 }>;
 
 
-export type UpdateMetadataMutation = { updateMetadata: { id: string, kind: ItemKind, name: string, hasText: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
+export type UpdateMetadataMutation = { updateMetadata: { id: string, kind: ItemKind, name: string, hasText: boolean, skipContents: boolean, contentsPrivate: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, contentsPrivateFrom: { id: string, name: string } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
 
 export type ZipManifestQueryVariables = Exact<{
   folderId: string | number;
@@ -365,12 +367,20 @@ export type StorageQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type StorageQuery = { storage: { total: number, allDrives: number | null, database: number | null, drives: Array<{ id: string, name: string, kind: DriveKind, bytesUsed: number }> } };
 
+export type SetSkipContentsMutationVariables = Exact<{
+  id: string | number;
+  skip: boolean;
+}>;
+
+
+export type SetSkipContentsMutation = { setSkipContents: { id: string, kind: ItemKind, name: string, hasText: boolean, skipContents: boolean, contentsPrivate: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, contentsPrivateFrom: { id: string, name: string } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
+
 export type RetryProcessingMutationVariables = Exact<{
   id: string | number;
 }>;
 
 
-export type RetryProcessingMutation = { retryProcessing: { id: string, kind: ItemKind, name: string, hasText: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
+export type RetryProcessingMutation = { retryProcessing: { id: string, kind: ItemKind, name: string, hasText: boolean, skipContents: boolean, contentsPrivate: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, contents: { files: number, bytes: number } | null, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, contentsPrivateFrom: { id: string, name: string } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
 
 export class TypedDocumentString<TResult, TVariables>
   extends String
@@ -462,6 +472,12 @@ export const ItemDetailsFragmentDoc = new TypedDocumentString(`
     canRetry
   }
   hasText
+  skipContents
+  contentsPrivate
+  contentsPrivateFrom {
+    id
+    name
+  }
   thumbnailUrl(size: LARGE)
   driveId
   parentId
@@ -617,6 +633,7 @@ export const FolderDocument = new TypedDocumentString(`
       ext
       modifiedAt
       uploaderName
+      skipContents
     }
     nextCursor
   }
@@ -926,6 +943,12 @@ export const ItemDocument = new TypedDocumentString(`
     canRetry
   }
   hasText
+  skipContents
+  contentsPrivate
+  contentsPrivateFrom {
+    id
+    name
+  }
   thumbnailUrl(size: LARGE)
   driveId
   parentId
@@ -1027,6 +1050,12 @@ export const RenameItemDocument = new TypedDocumentString(`
     canRetry
   }
   hasText
+  skipContents
+  contentsPrivate
+  contentsPrivateFrom {
+    id
+    name
+  }
   thumbnailUrl(size: LARGE)
   driveId
   parentId
@@ -1128,6 +1157,12 @@ export const MoveItemsDocument = new TypedDocumentString(`
     canRetry
   }
   hasText
+  skipContents
+  contentsPrivate
+  contentsPrivateFrom {
+    id
+    name
+  }
   thumbnailUrl(size: LARGE)
   driveId
   parentId
@@ -1229,6 +1264,12 @@ export const UpdateMetadataDocument = new TypedDocumentString(`
     canRetry
   }
   hasText
+  skipContents
+  contentsPrivate
+  contentsPrivateFrom {
+    id
+    name
+  }
   thumbnailUrl(size: LARGE)
   driveId
   parentId
@@ -1455,6 +1496,113 @@ export const StorageDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<StorageQuery, StorageQueryVariables>;
+export const SetSkipContentsDocument = new TypedDocumentString(`
+    mutation SetSkipContents($id: ID!, $skip: Boolean!) {
+  setSkipContents(id: $id, skip: $skip) {
+    ...ItemDetails
+  }
+}
+    fragment ItemDetails on Item {
+  id
+  kind
+  name
+  contents {
+    files
+    bytes
+  }
+  processing {
+    status
+    ai
+    error
+    canRetry
+  }
+  hasText
+  skipContents
+  contentsPrivate
+  contentsPrivateFrom {
+    id
+    name
+  }
+  thumbnailUrl(size: LARGE)
+  driveId
+  parentId
+  path {
+    id
+    name
+  }
+  size
+  mimeType
+  ext
+  category
+  uploaderId
+  uploaderName
+  createdAt
+  modifiedAt
+  lastEditor {
+    id
+    name
+    email
+  }
+  description {
+    value
+    source
+  }
+  tags {
+    name
+    source
+  }
+  people
+  place
+  date
+  myRole
+  drive {
+    id
+    name
+    kind
+    myRole
+    members {
+      person {
+        id
+      }
+    }
+  }
+  shares {
+    ...ShareEntry
+  }
+  links {
+    ...LinkEntry
+  }
+}
+fragment LinkEntry on Link {
+  id
+  expiresAt
+  createdAt
+  createdBy {
+    id
+    name
+    email
+  }
+}
+fragment ShareEntry on Share {
+  id
+  person {
+    id
+    name
+    email
+  }
+  email
+  pending
+  role
+  sharedBy {
+    id
+    name
+  }
+  sharedAt
+  via {
+    id
+    name
+  }
+}`) as unknown as TypedDocumentString<SetSkipContentsMutation, SetSkipContentsMutationVariables>;
 export const RetryProcessingDocument = new TypedDocumentString(`
     mutation RetryProcessing($id: ID!) {
   retryProcessing(id: $id) {
@@ -1476,6 +1624,12 @@ export const RetryProcessingDocument = new TypedDocumentString(`
     canRetry
   }
   hasText
+  skipContents
+  contentsPrivate
+  contentsPrivateFrom {
+    id
+    name
+  }
   thumbnailUrl(size: LARGE)
   driveId
   parentId

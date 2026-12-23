@@ -211,8 +211,9 @@ export function registerTools(
           textUrl: string | null;
           contents: { files: number; bytes: number } | null;
           processing: { status: string; ai: string | null; error: string | null } | null;
+          contentsPrivate: boolean;
         };
-      }>(`query ($id: ID!) { item(id: $id) { ${ITEM_FIELDS} mimeType createdAt myRole textUrl contents { files bytes } processing { status ai error } } }`, {
+      }>(`query ($id: ID!) { item(id: $id) { ${ITEM_FIELDS} mimeType createdAt myRole textUrl contentsPrivate contents { files bytes } processing { status ai error } } }`, {
         id: a.id,
       });
       const out: Record<string, unknown> = { ...summarize(item), my_role: item.myRole, created: item.createdAt };
@@ -220,7 +221,10 @@ export function registerTools(
       if (item.contents) out.contents = { files: item.contents.files, bytes: item.contents.bytes };
       if (item.processing) out.processing = item.processing;
       if (item.kind === "FILE") {
-        if (!item.textUrl) {
+        if (item.contentsPrivate) {
+          out.text = null;
+          out.text_note = "\"Don't read contents\" is on for this file (or a folder it's in), so its text isn't available. Don't try to get around that, for example by downloading it.";
+        } else if (!item.textUrl) {
           out.text = null;
           out.text_note = "No text was found in this file (or it hasn't been processed yet).";
         } else {

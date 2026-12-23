@@ -56,6 +56,7 @@ export const FolderQuery = graphql(`
         ext
         modifiedAt
         uploaderName
+        skipContents
       }
       nextCursor
     }
@@ -232,6 +233,12 @@ export const ItemDetailsFragment = graphql(`
       canRetry
     }
     hasText
+    skipContents
+    contentsPrivate
+    contentsPrivateFrom {
+      id
+      name
+    }
     thumbnailUrl(size: LARGE)
     driveId
     parentId
@@ -563,6 +570,14 @@ export const StorageQuery = graphql(`
         kind
         bytesUsed
       }
+    }
+  }
+`);
+
+export const SetSkipContentsMutation = graphql(`
+  mutation SetSkipContents($id: ID!, $skip: Boolean!) {
+    setSkipContents(id: $id, skip: $skip) {
+      ...ItemDetails
     }
   }
 `);

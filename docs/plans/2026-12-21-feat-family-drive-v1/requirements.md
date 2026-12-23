@@ -116,6 +116,8 @@ Settled during planning. Don't reopen these without a reason.
 - **R53.** The MCP server lets Claude create folders, rename and move items, and edit descriptions and tags, so it can help organize.
 - **R54.** The MCP server can't delete anything and can't create public links.
 - **R55.** The MCP server can upload files and folders from the user's computer, but only after showing exactly what it will upload and where, and getting the user's go-ahead. *(added 2026-12-23)*
+- **R56.** An editor can turn on "Don't read contents" for a file or folder; it covers everything inside a folder, including later uploads and things moved in. Those files' words aren't read for search or sent to AI, anything already read from them (text, AI descriptions and tags) is forgotten, and details people entered stay. Turning it off reads them again. *(added 2026-12-23)*
+- **R57.** Sensitive numbers found in text (Social Security and tax ID numbers, card and account numbers, ID numbers, passwords and keys) are masked before the text is stored or sent to AI, keeping the last four characters where that helps recognize them. *(added 2026-12-23)*
 
 ## Non-functional requirements
 

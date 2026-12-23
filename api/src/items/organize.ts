@@ -1,3 +1,4 @@
+import { syncPrivacy } from "./privacy.js";
 import type { MercuriusContext } from "mercurius";
 import { roleOn } from "../access/resolve.js";
 import { can, type Action } from "../access/roles.js";
@@ -241,6 +242,8 @@ export const organizeResolvers = {
       for (const item of toMove) {
         try {
           moved.set(item._id.toHexString(), await items.move(item, parent, ctx.auth.userId));
+          // In or out of a "Don't read contents" folder (R56).
+          await syncPrivacy(ctx, [item._id]);
         } catch (err) {
           if (err instanceof NameTakenError) throw nameTaken([item.name]);
           throw err;

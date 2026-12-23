@@ -163,7 +163,11 @@ export function ItemList({
     );
   };
 
-  /** Opens the details panel by mouse; the keyboard uses "i" on the row, so it stays out of the Tab order. */
+  /**
+   * Opens the details panel by mouse; the keyboard uses "i" on the row, so it stays out of the Tab
+   * order. Shown while the row is hovered, focused or picked out, and always on touch screens, which
+   * can't hover.
+   */
   const detailsButton = (item: ListItem, className: string) =>
     onDetails && (
       <button
@@ -172,7 +176,7 @@ export function ItemList({
         onClick={() => onDetails(item)}
         aria-label={`Details for ${item.name}`}
         title="Details (i)"
-        className={`grid size-8 place-items-center rounded-sm text-ink-muted opacity-0 group-hover/row:opacity-100 hover:bg-paper-sunken hover:text-ink focus-visible:opacity-100 ${className}`}
+        className={`grid size-8 place-items-center rounded-sm text-ink-muted opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 group-has-data-highlighted/row:opacity-100 hover:bg-paper-sunken hover:text-ink focus-visible:opacity-100 pointer-coarse:opacity-100 ${className}`}
       >
         <Info size={16} aria-hidden />
       </button>

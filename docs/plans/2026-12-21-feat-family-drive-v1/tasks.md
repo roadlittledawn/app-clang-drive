@@ -261,8 +261,18 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: fixes from a keyboard-only run through browse, upload, share and search; contrast audit of the token ramp; reduced motion; phone layout fixes.
   - Verify: automated axe checks on the main pages. Manual: a keyboard-only session and a phone session.
 
+- [ ] **36a. docs: technical documentation for running and changing the project**
+  - Covers: N5, N6 (operability)
+  - Change: a `docs/` set someone (or a future session) can work from without the plan:
+    - `docs/architecture.md`: components and how a request, an upload and a processing run flow; data model; access model (drives, roles, shares, links, API keys); search ranking; processing, AI, privacy and masking.
+    - `docs/operations.md` (started with the alarms): deploys (CI and manual), rollback, secrets and key rotation (Mongo URI, Claude key, clang-auth keys), the janitor and processing queue (redriving the dead-letter queue, retrying failed files), one-off data scripts (the `.tmp.ts` pattern, dry runs first), the perf check, Atlas tier and storage, the Netlify production branch, and what to do for each alarm.
+    - `docs/development.md`: local setup, the AWS Emulator and Atlas Local tests, schema and codegen, conventions.
+    - `docs/security.md`: auth with clang-auth, what API keys can't do, "Don't read contents", masking and its limits, what goes to Anthropic.
+    - `README.md` links into these; `AGENTS.md` points sessions to them.
+  - Verify: each runbook step was run once, or is marked untried; links resolve.
+
 - [ ] **37. docs: close out family-drive-v1 plan**
-  - Change: move durable content into `README.md` (setup, env vars, deploy, MCP), `docs/architecture.md` (data model, access model, search ranking, processing), and `AGENTS.md` (conventions); offer ADRs for Lambda-in-this-repo and the search ranking; delete `docs/plans/2026-12-21-feat-family-drive-v1/`; open the PR into `develop`.
+  - Change: check nothing durable is left only in the plan (36a wrote the docs); offer ADRs for Lambda-in-this-repo and the search ranking; delete `docs/plans/2026-12-21-feat-family-drive-v1/`; open the PR into `develop`.
   - Verify: links resolve; the plan folder is gone.
 
 ## Coverage

@@ -261,10 +261,11 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - ~~AI step on text-layer PDFs can hit `max_tokens`~~ (text input gets a schema without `text` and 8,000 tokens; `Clinton-Amazon-Offer-11-7.pdf` reprocessed, AI done)
   - Verify: each item's own manual check.
 
-- [ ] **36. fix(web): accessibility and phone pass**
+- [x] **36. fix(web): accessibility and phone pass**
   - Covers: N7, N8
   - Change: fixes from a keyboard-only run through browse, upload, share and search; contrast audit of the token ramp; reduced motion; phone layout fixes.
   - Verify: automated axe checks on the main pages. Manual: a keyboard-only session and a phone session.
+  - Done: axe-core (WCAG 2.2 A/AA + best practice) in the tests of 15 views, all clean; skip link; focus returns to the row after closing details in Recent and Shared with me; zero animation delay under reduced motion; 24px targets for tag remove and sort headers. Keyboard and phone sessions passed (user, 2026-12-23).
 
 - [ ] **36a. docs: technical documentation for running and changing the project**
   - Covers: N5, N6 (operability)

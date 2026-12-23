@@ -60,6 +60,11 @@ describe("ClaudeAi", () => {
     expect(req.model).toBe("claude-haiku-5-5");
     expect((req.system as Anthropic.TextBlockParam[])[0]!.cache_control).toEqual({ type: "ephemeral" });
     expect(req.output_config).toMatchObject({ effort: "low", format: { type: "json_schema" } });
+    // Text input has no text field to fill (it was copying the document), and room to think.
+    const schema = (req.output_config as unknown as { format: { schema: { properties: object; required: string[] } } }).format.schema;
+    expect(Object.keys(schema.properties)).toEqual(["description", "tags"]);
+    expect(schema.required).toEqual(["description", "tags"]);
+    expect(req.max_tokens).toBe(8000);
     // Only the first 20k characters are sent.
     const text = ((req.messages[0]!.content as Anthropic.ContentBlockParam[])[0] as Anthropic.TextBlockParam).text;
     expect(text.length).toBeLessThan(20_200);
@@ -68,6 +73,8 @@ describe("ClaudeAi", () => {
   it("sends images and PDF pages as blocks before the ask", async () => {
     const { ai, requests } = fake(json({ description: "d", tags: [], text: "Hello" }));
     await ai.describe({ kind: "image", name: "a.png", jpeg: new Uint8Array([1, 2]) });
+    const imageSchema = (requests[0]!.output_config as unknown as { format: { schema: { required: string[] } } }).format.schema;
+    expect(imageSchema.required).toContain("text");
     await ai.describe({ kind: "pdf", name: "a.pdf", pdf: new Uint8Array([3]), firstPage: 21, pages: 20 });
     const [img, pdf] = requests.map((r) => r.messages[0]!.content as Anthropic.ContentBlockParam[]);
     expect(img![0]).toMatchObject({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: "AQI=" } });

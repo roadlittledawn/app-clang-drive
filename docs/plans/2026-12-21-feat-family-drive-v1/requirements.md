@@ -115,6 +115,7 @@ Settled during planning. Don't reopen these without a reason.
 - **R52.** A local MCP server lets Claude list, search and read metadata or extracted text of the files the API key's user can access.
 - **R53.** The MCP server lets Claude create folders, rename and move items, and edit descriptions and tags, so it can help organize.
 - **R54.** The MCP server can't delete anything and can't create public links.
+- **R55.** The MCP server can upload files and folders from the user's computer, but only after showing exactly what it will upload and where, and getting the user's go-ahead. *(added 2026-12-23)*
 
 ## Non-functional requirements
 

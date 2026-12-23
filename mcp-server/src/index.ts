@@ -6,7 +6,8 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { config as loadEnv } from "dotenv";
 import { graphqlClient } from "./api.js";
 import { loadConfig } from "./config.js";
-import { registerTools } from "./tools.js";
+import { registerTools, SERVER_INSTRUCTIONS } from "./tools.js";
+import { PlanStore } from "./upload.js";
 
 // mcp-server/.env, whatever the working directory (Claude Code starts this from the repo root).
 // quiet: stdout carries the MCP protocol, so nothing else may print there; diagnostics go to stderr.
@@ -19,11 +20,13 @@ if (!config.apiKey) {
 }
 
 const gql = graphqlClient(config);
+// One store for the process, so a plan made on one call can be confirmed on the next.
+const plans = new PlanStore();
 
 // serveStdio picks the protocol era from the client's opening message and builds one server for
 // the connection, so both 2025-era and current clients work.
 serveStdio(() => {
-  const server = new McpServer({ name: "clang-drive", version: "0.1.0" }, { capabilities: { tools: {} } });
-  registerTools(server, gql);
+  const server = new McpServer({ name: "clang-drive", version: "0.1.0" }, { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS });
+  registerTools(server, gql, undefined, plans);
   return server;
 });

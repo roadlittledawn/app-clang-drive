@@ -47,7 +47,7 @@ describe("tools (R52–R54)", () => {
     const { client } = await connect(vi.fn());
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ["create_folder", "get_download_url", "get_file", "list_drives", "list_folder", "move_items", "recent_files", "rename_item", "search_files", "update_metadata"].sort(),
+      ["create_folder", "get_download_url", "get_file", "list_drives", "list_folder", "move_items", "recent_files", "rename_item", "search_files", "update_metadata", "upload_files"].sort(),
     );
     for (const t of tools) expect(t.annotations?.destructiveHint ?? false, t.name).toBe(false);
   });

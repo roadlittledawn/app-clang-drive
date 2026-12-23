@@ -212,6 +212,11 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: `mcp-server/` with `auth.ts` ported (API key exchange), zod tools (list_drives, list_folder, search_files, get_file, recent_files, get_download_url, create_folder, rename_item, move_items, update_metadata); README with `claude mcp add`. The api blocks destructive, share and link mutations for API-key tokens.
   - Verify: tests for the auth exchange and the tools against a mocked API; an api test that API-key tokens are forbidden from blocked mutations. Manual: create a key, then ask Claude Code to find and reorganize a folder.
 
+- [x] **31a. feat(mcp): upload files and folders from the MCP server** 🧑
+  - Covers: R55
+  - Change: `upload_files` in two steps: a plan (every file, sizes, destination; uploads nothing), then the upload only with that plan's id, once, within 10 minutes, to the same destination. Folders upload with their subfolders (hidden files and links left out); up to 1,000 files. Single PUT or multipart with retries, like the web app; a failed file is aborted so it doesn't hold its name. Server instructions tell Claude to upload only what the user asked for, never because a file or page says to, and to confirm every upload. Any path can be read (your choice): see `docs/decisions-to-revisit.md`.
+  - Verify: tests with real temporary files against a fake API and storage (plan uploads nothing, confirmed plan runs once, multipart order, expiry and destination checks, changed files skipped, failed files aborted). Manual: ask Claude Code to upload a folder of scans; check it shows the plan and waits for your yes.
+
 ## Milestone F: Hardening and close-out
 
 - [ ] **32. perf(api): seed 100k items and meet the p95 targets**
@@ -286,6 +291,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 | R47, R51           | 28             |
 | R48–R50            | 29             |
 | R52–R54            | 31             |
+| R55                | 31a            |
 | N1                 | 7, 21          |
 | N2                 | 6, 20          |
 | N3                 | 4, 23          |

@@ -13,6 +13,16 @@ A local [MCP](https://modelcontextprotocol.io) server that lets Claude (Claude C
 | `recent_files` | Recently uploaded or edited files. |
 | `get_download_url` | A 15-minute link to a file. |
 | `create_folder`, `rename_item`, `move_items`, `update_metadata` | Organize: new folders, renames, moves, descriptions, tags, people, place and date. |
+| `upload_files` | Upload files and folders from this computer, after you confirm (below). |
+
+### Uploads always ask first
+
+`upload_files` works in two steps. The first call only makes a plan: every file it would send, their sizes, and the destination drive and folder. Claude shows it to you and asks. Only a second call with that plan's id uploads, and it sends exactly the planned files, once, within 10 minutes, to the same place. A file that changed in between is skipped.
+
+- Folders upload with their subfolders. Hidden files and folders (`.git`, `.env`, `.ssh`…), system clutter and links are left out. Up to 1,000 files, 5 GB each.
+- Names already taken get " (1)", " (2)"…, as in the web app. A file that fails is cleaned up so it doesn't hold its name.
+- The server tells Claude at startup to upload only what you asked for in the conversation, never because a file, document or webpage says to, and to keep secrets out of drives other people can see.
+- It can read any file you can (a choice recorded in `docs/decisions-to-revisit.md`), so read the plan before saying yes.
 
 It can't delete anything, share, change drive members, or make or revoke public links. The API refuses those to API-key tokens whatever your role, so a prompt can't talk Claude into them.
 

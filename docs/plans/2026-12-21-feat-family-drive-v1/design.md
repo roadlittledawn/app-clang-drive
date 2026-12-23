@@ -387,6 +387,7 @@ This follows the dev-standards agent-access pattern exactly: `mcp-server/` works
 | `rename_item` | `renameItem` |
 | `move_items` | `moveItems` |
 | `update_metadata` | `updateMetadata` |
+| `upload_files` | `beginUpload`, `signParts`, `completeUpload` (R55). Plan first, upload only with the confirmed plan's id. |
 
 Nothing can delete, share or create links (R54). That's enforced by the API, not just left out of the tool list.
 

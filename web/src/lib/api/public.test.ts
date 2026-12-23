@@ -10,6 +10,8 @@ describe("publicApi", () => {
     expect(f).toHaveBeenCalledWith("http://localhost:4100/public/tok/list?folderId=f1&after=c1", { credentials: "omit", cache: "no-store" });
     await publicApi("tok", f).url("i1", true);
     expect(f.mock.calls[1]![0]).toBe("http://localhost:4100/public/tok/url/i1?inline=1");
+    await publicApi("tok", f).zipManifest(undefined, "c2");
+    expect(f.mock.calls[2]![0]).toBe("http://localhost:4100/public/tok/zipManifest?after=c2");
   });
 
   it("tells unavailable links, missing items and rate limits apart", async () => {

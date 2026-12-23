@@ -41,6 +41,7 @@ type Documents = {
     "\n  mutation RenameItem($id: ID!, $name: String!) {\n    renameItem(id: $id, name: $name) {\n      ...ItemDetails\n    }\n  }\n": typeof types.RenameItemDocument,
     "\n  mutation MoveItems($ids: [ID!]!, $driveId: ID!, $parentId: ID) {\n    moveItems(ids: $ids, driveId: $driveId, parentId: $parentId) {\n      ...ItemDetails\n    }\n  }\n": typeof types.MoveItemsDocument,
     "\n  mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {\n    updateMetadata(id: $id, input: $input) {\n      ...ItemDetails\n    }\n  }\n": typeof types.UpdateMetadataDocument,
+    "\n  query ZipManifest($folderId: ID!, $after: String) {\n    zipManifest(folderId: $folderId, after: $after) {\n      folderName\n      totalFiles\n      totalBytes\n      next\n      entries {\n        id\n        path\n        size\n        url\n        modifiedAt\n      }\n    }\n  }\n": typeof types.ZipManifestDocument,
     "\n  query DownloadUrl($id: ID!, $inline: Boolean) {\n    downloadUrl(id: $id, inline: $inline) {\n      url\n      expiresAt\n      inline\n      contentType\n    }\n  }\n": typeof types.DownloadUrlDocument,
     "\n  fragment TrashEntry on Item {\n    id\n    kind\n    name\n    driveId\n    size\n    category\n    path {\n      id\n      name\n    }\n    trashedAt\n    purgesAt\n    trashedBy {\n      id\n      name\n      email\n    }\n  }\n": typeof types.TrashEntryFragmentDoc,
     "\n  query Trash($driveId: ID!, $after: String) {\n    trash(driveId: $driveId, after: $after) {\n      myRole\n      drive {\n        id\n        name\n        kind\n      }\n      items {\n        ...TrashEntry\n      }\n      nextCursor\n    }\n  }\n": typeof types.TrashDocument,
@@ -81,6 +82,7 @@ const documents: Documents = {
     "\n  mutation RenameItem($id: ID!, $name: String!) {\n    renameItem(id: $id, name: $name) {\n      ...ItemDetails\n    }\n  }\n": types.RenameItemDocument,
     "\n  mutation MoveItems($ids: [ID!]!, $driveId: ID!, $parentId: ID) {\n    moveItems(ids: $ids, driveId: $driveId, parentId: $parentId) {\n      ...ItemDetails\n    }\n  }\n": types.MoveItemsDocument,
     "\n  mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {\n    updateMetadata(id: $id, input: $input) {\n      ...ItemDetails\n    }\n  }\n": types.UpdateMetadataDocument,
+    "\n  query ZipManifest($folderId: ID!, $after: String) {\n    zipManifest(folderId: $folderId, after: $after) {\n      folderName\n      totalFiles\n      totalBytes\n      next\n      entries {\n        id\n        path\n        size\n        url\n        modifiedAt\n      }\n    }\n  }\n": types.ZipManifestDocument,
     "\n  query DownloadUrl($id: ID!, $inline: Boolean) {\n    downloadUrl(id: $id, inline: $inline) {\n      url\n      expiresAt\n      inline\n      contentType\n    }\n  }\n": types.DownloadUrlDocument,
     "\n  fragment TrashEntry on Item {\n    id\n    kind\n    name\n    driveId\n    size\n    category\n    path {\n      id\n      name\n    }\n    trashedAt\n    purgesAt\n    trashedBy {\n      id\n      name\n      email\n    }\n  }\n": types.TrashEntryFragmentDoc,
     "\n  query Trash($driveId: ID!, $after: String) {\n    trash(driveId: $driveId, after: $after) {\n      myRole\n      drive {\n        id\n        name\n        kind\n      }\n      items {\n        ...TrashEntry\n      }\n      nextCursor\n    }\n  }\n": types.TrashDocument,
@@ -199,6 +201,10 @@ export function graphql(source: "\n  mutation MoveItems($ids: [ID!]!, $driveId: 
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {\n    updateMetadata(id: $id, input: $input) {\n      ...ItemDetails\n    }\n  }\n"): typeof import('./graphql').UpdateMetadataDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query ZipManifest($folderId: ID!, $after: String) {\n    zipManifest(folderId: $folderId, after: $after) {\n      folderName\n      totalFiles\n      totalBytes\n      next\n      entries {\n        id\n        path\n        size\n        url\n        modifiedAt\n      }\n    }\n  }\n"): typeof import('./graphql').ZipManifestDocument;
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

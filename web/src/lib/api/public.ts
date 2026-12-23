@@ -1,4 +1,5 @@
 import type { FileSource, SignedUrl } from "@/lib/hooks/download";
+import type { ZipManifestPage } from "@/lib/zip/manifest";
 import { apiUrl } from "../config";
 
 /** An item seen through a public link: no people, no drive, nothing above the linked item. */
@@ -65,6 +66,7 @@ export function publicApi(token: string, fetcher: typeof fetch = (i, init) => gl
     meta: () => get<PublicMeta>(""),
     list: (folderId?: string, after?: string) => get<PublicFolderPage>(`/list${qs({ folderId, after })}`),
     url: (id: string, inline: boolean) => get<SignedUrl>(`/url/${encodeURIComponent(id)}${inline ? "?inline=1" : ""}`),
+    zipManifest: (folderId?: string, after?: string) => get<ZipManifestPage>(`/zipManifest${qs({ folderId, after })}`),
   };
 }
 

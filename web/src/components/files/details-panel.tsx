@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Eye, FolderInput, Pencil, Share2, Sparkles, Trash2, X } from "lucide-react";
+import { Download, Eye, FolderDown, FolderInput, Pencil, Share2, Sparkles, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { driveHref } from "@/components/shell/nav";
@@ -12,6 +12,7 @@ import { downloadFile } from "@/lib/hooks/download";
 import { useItem, useRenameItem, useRetryProcessing, useUpdateMetadata, type ItemDetails } from "@/lib/hooks/items";
 import { formatDateTime, typeLabel } from "@/lib/items/labels";
 import { formatDateValue, searchHref } from "@/lib/search/syntax";
+import { zipFolder } from "@/lib/zip/start";
 import { ItemIcon } from "./item-icon";
 import { RenameField } from "./rename-field";
 import { canShareRole, ShareSection } from "./share-section";
@@ -179,6 +180,13 @@ export function DetailsPanel({
               {downloadError}
             </p>
           )}
+        </div>
+      )}
+      {item.kind === "FOLDER" && !editing && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void zipFolder(item)} className={button}>
+            <FolderDown size={15} aria-hidden /> Download as zip
+          </button>
         </div>
       )}
       {editable && !editing && (

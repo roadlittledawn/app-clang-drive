@@ -5,6 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicView } from "./public-view";
 
+const zip = vi.hoisted(() => ({ zipPublicFolder: vi.fn(async () => {}) }));
+vi.mock("@/lib/zip/start", () => zip);
+
 const nav = vi.hoisted(() => ({ push: vi.fn(), search: "" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, replace: vi.fn() }),
@@ -81,6 +84,17 @@ describe("PublicView (R34)", () => {
     expect(await screen.findByRole("heading", { name: "1990s" })).toBeTruthy();
     expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("button", { name: "Photos" })).toBeTruthy();
     expect(await screen.findByText("This folder is empty.")).toBeTruthy();
+  });
+
+  it("downloads the folder it's showing as a zip (R21)", async () => {
+    nav.search = "folder=n1";
+    routes = {
+      "": { status: 200, body: { item: item("p1", "Photos", "FOLDER"), expiresAt: EXPIRES } },
+      "/list?folderId=n1": { status: 200, body: { folder: item("n1", "1990s", "FOLDER"), path: [{ id: "p1", name: "Photos" }], items: [item("x1", "Xmas.jpg")], nextCursor: null } },
+    };
+    renderView();
+    await userEvent.click(await screen.findByRole("button", { name: "Download as zip" }));
+    expect(zip.zipPublicFolder).toHaveBeenCalledWith(expect.objectContaining({ zipManifest: expect.any(Function) }), expect.objectContaining({ id: "n1", name: "1990s" }), "p1");
   });
 
   it("shows a linked file with Download", async () => {

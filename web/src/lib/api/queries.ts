@@ -402,6 +402,24 @@ export const UpdateMetadataMutation = graphql(`
   }
 `);
 
+export const ZipManifestQuery = graphql(`
+  query ZipManifest($folderId: ID!, $after: String) {
+    zipManifest(folderId: $folderId, after: $after) {
+      folderName
+      totalFiles
+      totalBytes
+      next
+      entries {
+        id
+        path
+        size
+        url
+        modifiedAt
+      }
+    }
+  }
+`);
+
 export const DownloadUrlQuery = graphql(`
   query DownloadUrl($id: ID!, $inline: Boolean) {
     downloadUrl(id: $id, inline: $inline) {

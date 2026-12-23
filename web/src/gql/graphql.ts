@@ -286,6 +286,14 @@ export type UpdateMetadataMutationVariables = Exact<{
 
 export type UpdateMetadataMutation = { updateMetadata: { id: string, kind: ItemKind, name: string, hasText: boolean, thumbnailUrl: string | null, driveId: string, parentId: string | null, size: number | null, mimeType: string | null, ext: string | null, category: string | null, uploaderId: string, uploaderName: string, createdAt: string, modifiedAt: string, people: Array<string>, place: string | null, date: string | null, myRole: Role, processing: { status: ProcessingStatus, ai: AiStatus | null, error: string | null, canRetry: boolean } | null, path: Array<{ id: string, name: string }>, lastEditor: { id: string, name: string | null, email: string }, description: { value: string, source: MetadataSource } | null, tags: Array<{ name: string, source: MetadataSource }>, drive: { id: string, name: string, kind: DriveKind, myRole: Role, members: Array<{ person: { id: string } }> }, shares: Array<{ id: string, email: string | null, pending: boolean, role: ShareRole, sharedAt: string, person: { id: string, name: string | null, email: string } | null, sharedBy: { id: string, name: string | null }, via: { id: string, name: string } | null }>, links: Array<{ id: string, expiresAt: string, createdAt: string, createdBy: { id: string, name: string | null, email: string } }> } };
 
+export type ZipManifestQueryVariables = Exact<{
+  folderId: string | number;
+  after?: string | null | undefined;
+}>;
+
+
+export type ZipManifestQuery = { zipManifest: { folderName: string, totalFiles: number, totalBytes: number, next: string | null, entries: Array<{ id: string, path: string, size: number, url: string, modifiedAt: string }> } };
+
 export type DownloadUrlQueryVariables = Exact<{
   id: string | number;
   inline?: boolean | null | undefined;
@@ -1281,6 +1289,23 @@ fragment ShareEntry on Share {
     name
   }
 }`) as unknown as TypedDocumentString<UpdateMetadataMutation, UpdateMetadataMutationVariables>;
+export const ZipManifestDocument = new TypedDocumentString(`
+    query ZipManifest($folderId: ID!, $after: String) {
+  zipManifest(folderId: $folderId, after: $after) {
+    folderName
+    totalFiles
+    totalBytes
+    next
+    entries {
+      id
+      path
+      size
+      url
+      modifiedAt
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<ZipManifestQuery, ZipManifestQueryVariables>;
 export const DownloadUrlDocument = new TypedDocumentString(`
     query DownloadUrl($id: ID!, $inline: Boolean) {
   downloadUrl(id: $id, inline: $inline) {

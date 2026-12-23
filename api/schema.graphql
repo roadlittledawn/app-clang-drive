@@ -480,6 +480,14 @@ type Query {
   People who use Clang Drive, matching name or email (for sharing and membership pickers, R3).
   """
   users(q: String): [Person!]!
+
+  """
+  What a folder's zip holds (R21), a page of up to 100 files at a time: every file anywhere below
+  the folder, each with its path inside the zip and a link to fetch it (1 hour). The browser
+  builds the zip. Pass next as after for the next page; asking for the same page again signs its
+  links again.
+  """
+  zipManifest(after: String, folderId: ID!): ZipManifestPage!
 }
 
 type RecentPage {
@@ -688,4 +696,31 @@ type User {
 
   """Roles in Clang Drive, e.g. admin."""
   roles: [String!]!
+}
+
+type ZipEntry {
+  """The file's item id."""
+  id: ID!
+  modifiedAt: DateTime!
+
+  """
+  Its path inside the zip: the folder's name, the folders below it, then the file's name.
+  """
+  path: String!
+  size: Float!
+  url: String!
+}
+
+type ZipManifestPage {
+  entries: [ZipEntry!]!
+  folderName: String!
+
+  """The cursor for the next page; null on the last."""
+  next: String
+
+  """Their bytes."""
+  totalBytes: Float!
+
+  """Files below the folder, on every page (not only this one)."""
+  totalFiles: Int!
 }

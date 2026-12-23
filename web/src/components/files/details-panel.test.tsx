@@ -7,6 +7,9 @@ import { ApiError } from "@/lib/api/graphql";
 import type { ItemDetails } from "@/lib/hooks/items";
 import { DetailsPanel } from "./details-panel";
 
+const zip = vi.hoisted(() => ({ zipFolder: vi.fn(async () => {}) }));
+vi.mock("@/lib/zip/start", () => zip);
+
 const api = vi.hoisted(() => ({ gql: vi.fn() }));
 vi.mock("@/lib/api/graphql", async (orig) => ({ ...(await orig<object>()), gql: api.gql }));
 
@@ -101,6 +104,15 @@ describe("DetailsPanel (R23)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Preview" }));
     expect(onPreview).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }));
     expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
+  });
+
+  it("offers a folder as a zip, to viewers too (R21)", async () => {
+    respond({ ...ITEM, kind: "FOLDER", name: "Home movies", myRole: "VIEWER", size: null, thumbnailUrl: null } as ItemDetails);
+    renderPanel();
+    await screen.findByRole("button", { name: "Download as zip" });
+    expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Download as zip" }));
+    expect(zip.zipFolder).toHaveBeenCalledWith(expect.objectContaining({ id: "f1", name: "Home movies" }));
   });
 
   it("saves only the metadata that changed", async () => {

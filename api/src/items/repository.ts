@@ -448,6 +448,26 @@ export class ItemsRepository {
     return (await this.collection()).countDocuments({ $or: [{ _id: rootId }, { "ancestors._id": rootId }] });
   }
 
+  /** Ready, untrashed files anywhere below a folder, in _id order after `after` (zip downloads). */
+  async filesUnder(folderId: ObjectId, after: ObjectId | undefined, limit: number): Promise<ItemDoc[]> {
+    return (await this.collection())
+      .find({ "ancestors._id": folderId, kind: "file", trashed: false, uploadStatus: "ready", ...(after ? { _id: { $gt: after } } : {}) })
+      .sort({ _id: 1 })
+      .limit(limit)
+      .toArray();
+  }
+
+  /** How many ready, untrashed files are below a folder, and their bytes. */
+  async totalsUnder(folderId: ObjectId): Promise<{ files: number; bytes: number }> {
+    const [row] = await (await this.collection())
+      .aggregate<{ files: number; bytes: number }>([
+        { $match: { "ancestors._id": folderId, kind: "file", trashed: false, uploadStatus: "ready" } },
+        { $group: { _id: null, files: { $sum: 1 }, bytes: { $sum: { $ifNull: ["$size", 0] } } } },
+      ])
+      .toArray();
+    return { files: row?.files ?? 0, bytes: row?.bytes ?? 0 };
+  }
+
   /** Up to `limit` items of a drive, for purging a deleted drive. */
   async driveBatch(driveId: ObjectId, limit: number): Promise<ItemDoc[]> {
     return (await this.collection()).find({ driveId }).limit(limit).toArray();

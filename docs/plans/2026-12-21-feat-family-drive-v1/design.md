@@ -273,7 +273,7 @@ sequenceDiagram
 
 Lambda's synchronous responses (6 MB) and API Gateway's 30 s timeout rule out streaming a real zip from the API. Instead:
 
-1. `zipManifest` returns `{ relativePath, url, size }` in pages, with presigned URLs.
+1. `zipManifest` returns pages of `{ id, path, size, url }` with presigned URLs (1 hour; a public link's end, if sooner), plus the folder's file count and bytes so the browser can check the cap first. Asking for a page again signs its links again, which is how an expired link is renewed.
 2. The browser builds the zip as a stream (a small streaming-zip library) and fetches each file in turn.
 3. On browsers with the File System Access API, it streams straight to disk. Elsewhere, it buffers in memory.
 

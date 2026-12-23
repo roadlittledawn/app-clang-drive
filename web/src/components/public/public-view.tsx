@@ -1,17 +1,19 @@
 "use client";
 
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ChevronRight, Download, Eye } from "lucide-react";
+import { ChevronRight, Download, Eye, FolderDown } from "lucide-react";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { FilePreview } from "@/components/files/file-preview";
 import { ItemIcon } from "@/components/files/item-icon";
 import { LoadMore } from "@/components/ui/load-more";
+import { ZipProgress } from "@/components/zip/zip-progress";
 import { LinkUnavailableError, NotInLinkError, publicApi, publicSource, RateLimitedError, type PublicItem } from "@/lib/api/public";
 import { formatBytes, formatModified } from "@/lib/format";
 import { downloadFile, FileSourceProvider, useFileSource } from "@/lib/hooks/download";
 import { typeLabel } from "@/lib/items/labels";
 import { previewKind } from "@/lib/items/preview";
+import { zipPublicFolder } from "@/lib/zip/start";
 
 const noRetry = (count: number, err: unknown) =>
   !(err instanceof LinkUnavailableError || err instanceof NotInLinkError || err instanceof RateLimitedError) && count < 2;
@@ -186,7 +188,22 @@ function PublicFolder({ token, root, api }: { token: string; root: PublicItem; a
           </span>
         ))}
       </nav>
-      <h1 className="font-display text-3xl leading-tight break-words">{folder.name}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="font-display text-3xl leading-tight break-words">{folder.name}</h1>
+        {items.length > 0 && (
+          <button
+            type="button"
+            onClick={() => void zipPublicFolder(api, folder, root.id)}
+            className="inline-flex h-10 items-center gap-2 rounded-md border border-rule-strong px-3.5 text-sm font-medium hover:bg-paper-sunken"
+          >
+            <FolderDown size={17} aria-hidden /> Download as zip
+          </button>
+        )}
+      </div>
+      {/* Zips in progress float at the bottom right (full width on phones). */}
+      <div className="fixed inset-x-2 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-30 md:inset-x-auto md:right-5 md:bottom-5 md:w-[26rem]">
+        <ZipProgress />
+      </div>
 
       {query.isPending ? (
         <p className="mt-6 text-ink-muted">Loading…</p>

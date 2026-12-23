@@ -202,7 +202,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - `AI_ENRICHMENT` switch, per-file caps, monthly counter
   - Verify: unit tests with a Claude stub (merge rules, caps, kill switch); one opt-in live test. Manual: upload a childhood scan, check its description, and find it by a word visible only in the image.
 
-- [ ] **30. feat(web): zip download for folders**
+- [x] **30. feat(web): zip download for folders**
   - Covers: R21
   - Change: api `zipManifest` (and the public equivalent); browser streaming zip using the File System Access API with an in-memory fallback; caps (5,000 files, 4 GB streaming / 1 GB buffered) with a message when exceeded.
   - Verify: unit tests for manifest paging and cap logic. Manual: zip a 500 MB folder in Chrome and Safari.
@@ -239,6 +239,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: small UI and UX issues gathered while using the app, fixed together. Add to this list as they come up:
     - create empty subfolders in a folder upload (today only folders that hold files are created)
     - drag to move doesn't work in Firefox: dragging a row scrolls the page instead of picking it up (reported with task 19; works in Safari, so Firefox-specific; Move to… works). Reproduce in Firefox first, then check whether the drag starts at all (dragstart on the row's link or div) and whether the folder accepts it (dragover, data types)
+    - AI step on text-layer PDFs can hit `max_tokens` (4,000): `Clinton-Amazon-Offer-11-7.pdf` failed this way in the backfill, probably because Claude copied the document into the `text` field. For text inputs, tell it to leave `text` empty (the text is already extracted) and give a bit more room; then retry that file
   - Verify: each item's own manual check.
 
 - [ ] **36. fix(web): accessibility and phone pass**

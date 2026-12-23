@@ -11,6 +11,7 @@ import { categoryOf, cleanMimeType } from "./naming.js";
 import { itemFor } from "../items/organize.js";
 import { deliveryFor } from "./disposition.js";
 import { URL_TTL_SECONDS, type FileStore } from "./store.js";
+import { BadZipCursorError, zipManifestPage } from "./zip.js";
 
 /** R17: up to 5 GB per file. */
 export const MAX_FILE_SIZE = 5 * 1024 ** 3;
@@ -30,6 +31,34 @@ export const fileSchema = /* GraphQL */ `
     plain text and markdown), so check inline in the answer. Everything else downloads.
     """
     downloadUrl(id: ID!, inline: Boolean = false): SignedUrl!
+    """
+    What a folder's zip holds (R21), a page of up to 100 files at a time: every file anywhere below
+    the folder, each with its path inside the zip and a link to fetch it (1 hour). The browser
+    builds the zip. Pass next as after for the next page; asking for the same page again signs its
+    links again.
+    """
+    zipManifest(folderId: ID!, after: String): ZipManifestPage!
+  }
+
+  type ZipManifestPage {
+    folderName: String!
+    "Files below the folder, on every page (not only this one)."
+    totalFiles: Int!
+    "Their bytes."
+    totalBytes: Float!
+    entries: [ZipEntry!]!
+    "The cursor for the next page; null on the last."
+    next: String
+  }
+
+  type ZipEntry {
+    "The file's item id."
+    id: ID!
+    "Its path inside the zip: the folder's name, the folders below it, then the file's name."
+    path: String!
+    size: Float!
+    url: String!
+    modifiedAt: DateTime!
   }
 
   type SignedUrl {
@@ -172,6 +201,16 @@ export const fileResolvers = {
       const delivery = deliveryFor(item.name, item.mimeType, !!args.inline);
       const url = await files(ctx).presignGet(item.s3Key, delivery);
       return { url, expiresAt: new Date(Date.now() + URL_TTL_SECONDS * 1000), inline: delivery.inline, contentType: delivery.contentType };
+    },
+    zipManifest: async (_root: unknown, args: { folderId: string; after?: string | null }, ctx: Ctx) => {
+      const { item } = await itemFor(ctx, args.folderId, "download");
+      if (item.kind !== "folder") throw gqlError("BAD_USER_INPUT", "Only folders download as a zip.");
+      try {
+        return await zipManifestPage(repos(ctx).items, files(ctx), item, args.after ?? undefined);
+      } catch (err) {
+        if (err instanceof BadZipCursorError) throw gqlError("BAD_USER_INPUT", "That page cursor isn't valid.");
+        throw err;
+      }
     },
   },
 

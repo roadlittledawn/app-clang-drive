@@ -15,6 +15,7 @@ import {
   type Principal,
 } from "@/lib/hooks/drives";
 import { AddPerson } from "@/components/people/add-person";
+import { useDeleteDrive } from "@/lib/hooks/trash";
 import { LAST_MANAGER_HINT, ROLE_HELP, ROLE_NAME, ROLES } from "./roles";
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : "Something went wrong.");
@@ -249,7 +250,51 @@ export function MembersPanel({ driveId, onClose }: { driveId: string; onClose: (
           </ul>
         </section>
       )}
+
+      {isManager && <DeleteDrive driveId={driveId} name={drive.name} />}
     </>,
+  );
+}
+
+/** Deletes the drive for everyone (R9). It waits in its managers' Trash for 30 days. */
+function DeleteDrive({ driveId, name }: { driveId: string; name: string }) {
+  const router = useRouter();
+  const remove = useDeleteDrive();
+  const [confirming, setConfirming] = useState(false);
+  if (!confirming) {
+    return (
+      <div>
+        <button type="button" onClick={() => setConfirming(true)} className="text-sm text-ink-muted underline underline-offset-4 hover:text-signal">
+          Delete drive
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div role="group" aria-label={`Delete ${name}`} className="flex flex-col gap-2 rounded-md border border-signal/40 bg-signal-soft p-3 text-sm">
+      <p>
+        Delete <strong>{name}</strong> for everyone? Members lose access right away. It waits in the Trash for 30 days, where
+        you or another manager can restore it.
+      </p>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          disabled={remove.isPending}
+          onClick={() => remove.mutateAsync(driveId).then(() => router.push("/trash"), () => undefined)}
+          className="inline-flex h-8 items-center rounded-md bg-signal px-3 font-semibold text-paper hover:opacity-90 disabled:opacity-60"
+        >
+          {remove.isPending ? "Deleting…" : "Delete drive"}
+        </button>
+        <button type="button" onClick={() => setConfirming(false)} className="h-8 px-2 text-ink-muted underline underline-offset-4">
+          Cancel
+        </button>
+      </div>
+      {remove.isError && (
+        <p role="alert" className="text-signal">
+          {remove.error.message}
+        </p>
+      )}
+    </div>
   );
 }
 

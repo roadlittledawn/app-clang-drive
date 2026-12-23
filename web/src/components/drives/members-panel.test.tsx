@@ -145,6 +145,26 @@ describe("MembersPanel", () => {
     await vi.waitFor(() => expect(nav.push).toHaveBeenCalledWith("/drive/p1"));
   });
 
+  it("deletes the drive after confirming, then opens the Trash (R9)", async () => {
+    setup();
+    const remove = vi.fn(() => ({ deleteDrive: true }));
+    api.handlers.DeleteDrive = remove;
+    api.handlers.DeletedDrives = () => ({ deletedDrives: [] });
+    await userEvent.click(await screen.findByRole("button", { name: "Delete drive" }));
+    const confirm = screen.getByRole("group", { name: "Delete Family" });
+    expect(confirm.textContent).toContain("waits in the Trash for 30 days");
+    expect(remove).not.toHaveBeenCalled();
+    await userEvent.click(within(confirm).getByRole("button", { name: "Delete drive" }));
+    expect(remove).toHaveBeenCalledWith({ id: "d1" });
+    await vi.waitFor(() => expect(nav.push).toHaveBeenCalledWith("/trash"));
+  });
+
+  it("offers Delete drive only to managers", async () => {
+    setup(drive({ myRole: "EDITOR" }));
+    await screen.findByText("2 members");
+    expect(screen.queryByRole("button", { name: "Delete drive" })).toBeNull();
+  });
+
   it("closes on Escape", async () => {
     const { onClose } = setup();
     await screen.findByText("2 members");

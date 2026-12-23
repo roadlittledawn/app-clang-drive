@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Eye, FolderInput, Pencil, Share2, Sparkles, X } from "lucide-react";
+import { Download, Eye, FolderInput, Pencil, Share2, Sparkles, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { driveHref } from "@/components/shell/nav";
@@ -46,6 +46,7 @@ export function DetailsPanel({
   onClose,
   onMove,
   onPreview,
+  onTrash,
   startSharing = false,
 }: {
   itemId: string;
@@ -55,6 +56,8 @@ export function DetailsPanel({
   /** Left out where there's no folder to move within (Shared with me). */
   onMove?: (item: ItemDetails) => void;
   onPreview: (item: ItemDetails) => void;
+  /** Moves it to the trash (editors); left out where the page can't follow it there. */
+  onTrash?: (item: ItemDetails) => void;
 }) {
   const { data: item, isPending, isError, error } = useItem(itemId);
   const rename = useRenameItem();
@@ -183,6 +186,11 @@ export function DetailsPanel({
           {canShareRole(item.myRole) && (
             <button type="button" onClick={() => shareInput.current?.focus()} className={button}>
               <Share2 size={15} aria-hidden /> Share
+            </button>
+          )}
+          {onTrash && (
+            <button type="button" onClick={() => onTrash(item)} className={`${button} hover:text-signal`} aria-keyshortcuts="Delete">
+              <Trash2 size={15} aria-hidden /> Move to trash
             </button>
           )}
         </div>

@@ -271,6 +271,56 @@ export type DownloadUrlQueryVariables = Exact<{
 
 export type DownloadUrlQuery = { downloadUrl: { url: string, expiresAt: string, inline: boolean, contentType: string } };
 
+export type TrashEntryFragment = { id: string, kind: ItemKind, name: string, driveId: string, size: number | null, category: string | null, trashedAt: string | null, purgesAt: string | null, path: Array<{ id: string, name: string }>, trashedBy: { id: string, name: string | null, email: string } | null };
+
+export type TrashQueryVariables = Exact<{
+  driveId: string | number;
+  after?: string | null | undefined;
+}>;
+
+
+export type TrashQuery = { trash: { myRole: Role, nextCursor: string | null, drive: { id: string, name: string, kind: DriveKind }, items: Array<{ id: string, kind: ItemKind, name: string, driveId: string, size: number | null, category: string | null, trashedAt: string | null, purgesAt: string | null, path: Array<{ id: string, name: string }>, trashedBy: { id: string, name: string | null, email: string } | null }> } };
+
+export type DeletedDrivesQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type DeletedDrivesQuery = { deletedDrives: Array<{ id: string, name: string, deletedAt: string | null, purgesAt: string | null }> };
+
+export type TrashItemsMutationVariables = Exact<{
+  ids: Array<string | number> | string | number;
+}>;
+
+
+export type TrashItemsMutation = { trashItems: number };
+
+export type RestoreItemsMutationVariables = Exact<{
+  ids: Array<string | number> | string | number;
+}>;
+
+
+export type RestoreItemsMutation = { restoreItems: number };
+
+export type DeleteForeverMutationVariables = Exact<{
+  ids: Array<string | number> | string | number;
+}>;
+
+
+export type DeleteForeverMutation = { deleteForever: number };
+
+export type DeleteDriveMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type DeleteDriveMutation = { deleteDrive: boolean };
+
+export type RestoreDriveMutationVariables = Exact<{
+  id: string | number;
+}>;
+
+
+export type RestoreDriveMutation = { restoreDrive: { id: string } };
+
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -429,6 +479,27 @@ fragment ShareEntry on Share {
     name
   }
 }`, {"fragmentName":"ItemDetails"}) as unknown as TypedDocumentString<ItemDetailsFragment, unknown>;
+export const TrashEntryFragmentDoc = new TypedDocumentString(`
+    fragment TrashEntry on Item {
+  id
+  kind
+  name
+  driveId
+  size
+  category
+  path {
+    id
+    name
+  }
+  trashedAt
+  purgesAt
+  trashedBy {
+    id
+    name
+    email
+  }
+}
+    `, {"fragmentName":"TrashEntry"}) as unknown as TypedDocumentString<TrashEntryFragment, unknown>;
 export const DrivesDocument = new TypedDocumentString(`
     query Drives {
   drives {
@@ -1137,3 +1208,74 @@ export const DownloadUrlDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<DownloadUrlQuery, DownloadUrlQueryVariables>;
+export const TrashDocument = new TypedDocumentString(`
+    query Trash($driveId: ID!, $after: String) {
+  trash(driveId: $driveId, after: $after) {
+    myRole
+    drive {
+      id
+      name
+      kind
+    }
+    items {
+      ...TrashEntry
+    }
+    nextCursor
+  }
+}
+    fragment TrashEntry on Item {
+  id
+  kind
+  name
+  driveId
+  size
+  category
+  path {
+    id
+    name
+  }
+  trashedAt
+  purgesAt
+  trashedBy {
+    id
+    name
+    email
+  }
+}`) as unknown as TypedDocumentString<TrashQuery, TrashQueryVariables>;
+export const DeletedDrivesDocument = new TypedDocumentString(`
+    query DeletedDrives {
+  deletedDrives {
+    id
+    name
+    deletedAt
+    purgesAt
+  }
+}
+    `) as unknown as TypedDocumentString<DeletedDrivesQuery, DeletedDrivesQueryVariables>;
+export const TrashItemsDocument = new TypedDocumentString(`
+    mutation TrashItems($ids: [ID!]!) {
+  trashItems(ids: $ids)
+}
+    `) as unknown as TypedDocumentString<TrashItemsMutation, TrashItemsMutationVariables>;
+export const RestoreItemsDocument = new TypedDocumentString(`
+    mutation RestoreItems($ids: [ID!]!) {
+  restoreItems(ids: $ids)
+}
+    `) as unknown as TypedDocumentString<RestoreItemsMutation, RestoreItemsMutationVariables>;
+export const DeleteForeverDocument = new TypedDocumentString(`
+    mutation DeleteForever($ids: [ID!]!) {
+  deleteForever(ids: $ids)
+}
+    `) as unknown as TypedDocumentString<DeleteForeverMutation, DeleteForeverMutationVariables>;
+export const DeleteDriveDocument = new TypedDocumentString(`
+    mutation DeleteDrive($id: ID!) {
+  deleteDrive(id: $id)
+}
+    `) as unknown as TypedDocumentString<DeleteDriveMutation, DeleteDriveMutationVariables>;
+export const RestoreDriveDocument = new TypedDocumentString(`
+    mutation RestoreDrive($id: ID!) {
+  restoreDrive(id: $id) {
+    id
+  }
+}
+    `) as unknown as TypedDocumentString<RestoreDriveMutation, RestoreDriveMutationVariables>;

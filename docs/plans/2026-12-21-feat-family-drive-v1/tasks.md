@@ -166,7 +166,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: `trashItems`, `restoreItems` (missing parent → root; name conflicts), `deleteForever` (S3 first, then documents, then `bytesUsed`), `deleteDrive` and `restoreDrive`, `trash` query.
   - Verify: integration tests for subtree trash and restore, restore to root, ordering when a delete fails partway, and permissions.
 
-- [ ] **25. feat(web): Trash view**
+- [x] **25. feat(web): Trash view**
   - Covers: R9, R24, R25, R27
   - Change: Trash page per drive, restore, delete forever (owner/manager), "Drive: X" entries, days-remaining labels.
   - Verify: component tests. Manual: trash and restore a folder.

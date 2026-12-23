@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MembersPanel } from "@/components/drives/members-panel";
 import { useMoveItems, useRenameItem } from "@/lib/hooks/items";
+import { useRestoreItems, useTrashItems } from "@/lib/hooks/trash";
 import { driveHref } from "@/components/shell/nav";
 import { DropOverlay, type Dropped } from "@/components/upload/drop-overlay";
 import { UploadButton } from "@/components/upload/upload-button";
@@ -55,7 +56,9 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
   const moveItems = useMoveItems();
   const [renamingId, setRenamingId] = useState<string>();
   const [moving, setMoving] = useState<MoveSubject[]>();
-  const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
+  const [notice, setNotice] = useState<{ text: string; error?: boolean; undo?: () => void }>();
+  const trashItems = useTrashItems(driveId);
+  const restoreItems = useRestoreItems(driveId);
 
   const replaceParams = (next: URLSearchParams) => {
     const qs = next.toString();
@@ -212,6 +215,32 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
       setNotice({ text: err instanceof Error ? err.message : "Couldn't move it.", error: true });
     }
   };
+  // Moves an item to the trash, with Undo (R24). Trashing the folder on screen goes up a level.
+  const trash = async (item: { id: string; name: string }) => {
+    setNotice(undefined);
+    try {
+      await trashItems.mutateAsync([item.id]);
+    } catch (err) {
+      setNotice({ text: err instanceof Error ? err.message : "Couldn't move it to the trash.", error: true });
+      return;
+    }
+    if (highlightId === item.id) showDetails(undefined);
+    // Keep keyboard focus in the list: on the next item, or the one before when it was last.
+    const at = items.findIndex((i) => i.id === item.id);
+    const neighbor = at === -1 ? undefined : (items[at + 1] ?? items[at - 1]);
+    if (neighbor) setFocusId(neighbor.id);
+    if (folder?.id === item.id) router.push(parentHref ?? driveHref(driveId));
+    setNotice({
+      text: `Moved “${item.name}” to the trash.`,
+      undo: () => {
+        setNotice(undefined);
+        restoreItems.mutateAsync([item.id]).then(
+          () => setNotice({ text: `Restored “${item.name}”.` }),
+          (err) => setNotice({ text: err instanceof Error ? err.message : "Couldn't restore it.", error: true }),
+        );
+      },
+    });
+  };
   const startPlace = [
     ...(folder?.path.map((p) => ({ id: p.id, name: p.name })) ?? []),
     ...(folder ? [{ id: folder.id, name: folder.name }] : []),
@@ -276,6 +305,14 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
         {!empty && <Toolbar sort={sort} onSort={setSort} layout={layout} onLayout={setLayout} />}
         <p role={notice?.error ? "alert" : "status"} className={`px-gutter text-sm ${notice ? "pb-3" : ""} ${notice?.error ? "text-signal" : "text-ink-muted"}`}>
           {notice?.text}
+          {notice?.undo && (
+            <>
+              {" "}
+              <button type="button" onClick={notice.undo} className="font-medium text-accent underline underline-offset-2">
+                Undo
+              </button>
+            </>
+          )}
         </p>
 
         {empty ? (
@@ -309,6 +346,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
             onOpen={(item) => showPreview(item.id)}
             onDetails={(item) => select(item.id)}
             onRename={editable ? (item) => setRenamingId(item.id) : undefined}
+            onTrash={editable ? (item) => void trash(item) : undefined}
             renamingId={renamingId}
             renameField={(item) => (
               <RenameField
@@ -348,6 +386,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
           onClose={closeDetails}
           onMove={(item) => setMoving([{ id: item.id, name: item.name, kind: item.kind, parentId: item.parentId ?? null }])}
           onPreview={(item) => showPreview(item.id)}
+          onTrash={(item) => void trash(item)}
           startSharing={params.get("share") === "1"}
         />
       )}

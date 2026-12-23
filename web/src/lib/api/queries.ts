@@ -404,3 +404,85 @@ export const DownloadUrlQuery = graphql(`
     }
   }
 `);
+
+export const TrashEntryFragment = graphql(`
+  fragment TrashEntry on Item {
+    id
+    kind
+    name
+    driveId
+    size
+    category
+    path {
+      id
+      name
+    }
+    trashedAt
+    purgesAt
+    trashedBy {
+      id
+      name
+      email
+    }
+  }
+`);
+
+export const TrashQuery = graphql(`
+  query Trash($driveId: ID!, $after: String) {
+    trash(driveId: $driveId, after: $after) {
+      myRole
+      drive {
+        id
+        name
+        kind
+      }
+      items {
+        ...TrashEntry
+      }
+      nextCursor
+    }
+  }
+`);
+
+export const DeletedDrivesQuery = graphql(`
+  query DeletedDrives {
+    deletedDrives {
+      id
+      name
+      deletedAt
+      purgesAt
+    }
+  }
+`);
+
+export const TrashItemsMutation = graphql(`
+  mutation TrashItems($ids: [ID!]!) {
+    trashItems(ids: $ids)
+  }
+`);
+
+export const RestoreItemsMutation = graphql(`
+  mutation RestoreItems($ids: [ID!]!) {
+    restoreItems(ids: $ids)
+  }
+`);
+
+export const DeleteForeverMutation = graphql(`
+  mutation DeleteForever($ids: [ID!]!) {
+    deleteForever(ids: $ids)
+  }
+`);
+
+export const DeleteDriveMutation = graphql(`
+  mutation DeleteDrive($id: ID!) {
+    deleteDrive(id: $id)
+  }
+`);
+
+export const RestoreDriveMutation = graphql(`
+  mutation RestoreDrive($id: ID!) {
+    restoreDrive(id: $id) {
+      id
+    }
+  }
+`);

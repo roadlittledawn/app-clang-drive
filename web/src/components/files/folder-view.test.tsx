@@ -284,3 +284,52 @@ describe("FolderView details and rename", () => {
     expect(screen.queryByLabelText("New name for Deed.pdf")).toBeNull();
   });
 });
+
+describe("FolderView trash (R24)", () => {
+  beforeEach(() => {
+    nav.search = "";
+    nav.replace.mockReset();
+    api.gql.mockReset();
+  });
+  afterEach(cleanup);
+
+  function respond(role = "OWNER") {
+    api.gql.mockImplementation((doc: unknown) => {
+      const d = String(doc);
+      if (d.includes("mutation TrashItems")) return Promise.resolve({ trashItems: 1 });
+      if (d.includes("mutation RestoreItems")) return Promise.resolve({ restoreItems: 1 });
+      return Promise.resolve(
+        page(
+          [
+            { id: "f1", name: "Deed.pdf", kind: "FILE" },
+            { id: "f2", name: "Will.pdf", kind: "FILE" },
+          ],
+          role,
+        ),
+      );
+    });
+  }
+  const calls = (name: string) => api.gql.mock.calls.filter(([d]) => String(d).includes(`mutation ${name}`)).map(([, v]) => v);
+
+  it("moves the focused item to the trash with Delete, keeps focus in the list, and offers Undo", async () => {
+    respond();
+    renderView();
+    (await screen.findByLabelText("Deed.pdf")).focus();
+    await userEvent.keyboard("{Delete}");
+    expect(calls("TrashItems")).toEqual([{ ids: ["f1"] }]);
+    expect((await screen.findByRole("status")).textContent).toContain("Moved “Deed.pdf” to the trash.");
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Will.pdf")));
+
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(calls("RestoreItems")).toEqual([{ ids: ["f1"] }]);
+    expect((await screen.findByText("Restored “Deed.pdf”.")).getAttribute("role")).toBe("status");
+  });
+
+  it("doesn't let viewers trash things", async () => {
+    respond("VIEWER");
+    renderView();
+    (await screen.findByLabelText("Deed.pdf")).focus();
+    await userEvent.keyboard("{Delete}");
+    expect(calls("TrashItems")).toEqual([]);
+  });
+});

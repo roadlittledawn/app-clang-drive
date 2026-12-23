@@ -42,6 +42,14 @@ type Documents = {
     "\n  mutation MoveItems($ids: [ID!]!, $driveId: ID!, $parentId: ID) {\n    moveItems(ids: $ids, driveId: $driveId, parentId: $parentId) {\n      ...ItemDetails\n    }\n  }\n": typeof types.MoveItemsDocument,
     "\n  mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {\n    updateMetadata(id: $id, input: $input) {\n      ...ItemDetails\n    }\n  }\n": typeof types.UpdateMetadataDocument,
     "\n  query DownloadUrl($id: ID!, $inline: Boolean) {\n    downloadUrl(id: $id, inline: $inline) {\n      url\n      expiresAt\n      inline\n      contentType\n    }\n  }\n": typeof types.DownloadUrlDocument,
+    "\n  fragment TrashEntry on Item {\n    id\n    kind\n    name\n    driveId\n    size\n    category\n    path {\n      id\n      name\n    }\n    trashedAt\n    purgesAt\n    trashedBy {\n      id\n      name\n      email\n    }\n  }\n": typeof types.TrashEntryFragmentDoc,
+    "\n  query Trash($driveId: ID!, $after: String) {\n    trash(driveId: $driveId, after: $after) {\n      myRole\n      drive {\n        id\n        name\n        kind\n      }\n      items {\n        ...TrashEntry\n      }\n      nextCursor\n    }\n  }\n": typeof types.TrashDocument,
+    "\n  query DeletedDrives {\n    deletedDrives {\n      id\n      name\n      deletedAt\n      purgesAt\n    }\n  }\n": typeof types.DeletedDrivesDocument,
+    "\n  mutation TrashItems($ids: [ID!]!) {\n    trashItems(ids: $ids)\n  }\n": typeof types.TrashItemsDocument,
+    "\n  mutation RestoreItems($ids: [ID!]!) {\n    restoreItems(ids: $ids)\n  }\n": typeof types.RestoreItemsDocument,
+    "\n  mutation DeleteForever($ids: [ID!]!) {\n    deleteForever(ids: $ids)\n  }\n": typeof types.DeleteForeverDocument,
+    "\n  mutation DeleteDrive($id: ID!) {\n    deleteDrive(id: $id)\n  }\n": typeof types.DeleteDriveDocument,
+    "\n  mutation RestoreDrive($id: ID!) {\n    restoreDrive(id: $id) {\n      id\n    }\n  }\n": typeof types.RestoreDriveDocument,
 };
 const documents: Documents = {
     "\n  query Drives {\n    drives {\n      id\n      kind\n      name\n      myRole\n      members {\n        person {\n          id\n          name\n          email\n        }\n      }\n    }\n  }\n": types.DrivesDocument,
@@ -71,6 +79,14 @@ const documents: Documents = {
     "\n  mutation MoveItems($ids: [ID!]!, $driveId: ID!, $parentId: ID) {\n    moveItems(ids: $ids, driveId: $driveId, parentId: $parentId) {\n      ...ItemDetails\n    }\n  }\n": types.MoveItemsDocument,
     "\n  mutation UpdateMetadata($id: ID!, $input: MetadataInput!) {\n    updateMetadata(id: $id, input: $input) {\n      ...ItemDetails\n    }\n  }\n": types.UpdateMetadataDocument,
     "\n  query DownloadUrl($id: ID!, $inline: Boolean) {\n    downloadUrl(id: $id, inline: $inline) {\n      url\n      expiresAt\n      inline\n      contentType\n    }\n  }\n": types.DownloadUrlDocument,
+    "\n  fragment TrashEntry on Item {\n    id\n    kind\n    name\n    driveId\n    size\n    category\n    path {\n      id\n      name\n    }\n    trashedAt\n    purgesAt\n    trashedBy {\n      id\n      name\n      email\n    }\n  }\n": types.TrashEntryFragmentDoc,
+    "\n  query Trash($driveId: ID!, $after: String) {\n    trash(driveId: $driveId, after: $after) {\n      myRole\n      drive {\n        id\n        name\n        kind\n      }\n      items {\n        ...TrashEntry\n      }\n      nextCursor\n    }\n  }\n": types.TrashDocument,
+    "\n  query DeletedDrives {\n    deletedDrives {\n      id\n      name\n      deletedAt\n      purgesAt\n    }\n  }\n": types.DeletedDrivesDocument,
+    "\n  mutation TrashItems($ids: [ID!]!) {\n    trashItems(ids: $ids)\n  }\n": types.TrashItemsDocument,
+    "\n  mutation RestoreItems($ids: [ID!]!) {\n    restoreItems(ids: $ids)\n  }\n": types.RestoreItemsDocument,
+    "\n  mutation DeleteForever($ids: [ID!]!) {\n    deleteForever(ids: $ids)\n  }\n": types.DeleteForeverDocument,
+    "\n  mutation DeleteDrive($id: ID!) {\n    deleteDrive(id: $id)\n  }\n": types.DeleteDriveDocument,
+    "\n  mutation RestoreDrive($id: ID!) {\n    restoreDrive(id: $id) {\n      id\n    }\n  }\n": types.RestoreDriveDocument,
 };
 
 /**
@@ -181,6 +197,38 @@ export function graphql(source: "\n  mutation UpdateMetadata($id: ID!, $input: M
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query DownloadUrl($id: ID!, $inline: Boolean) {\n    downloadUrl(id: $id, inline: $inline) {\n      url\n      expiresAt\n      inline\n      contentType\n    }\n  }\n"): typeof import('./graphql').DownloadUrlDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment TrashEntry on Item {\n    id\n    kind\n    name\n    driveId\n    size\n    category\n    path {\n      id\n      name\n    }\n    trashedAt\n    purgesAt\n    trashedBy {\n      id\n      name\n      email\n    }\n  }\n"): typeof import('./graphql').TrashEntryFragmentDoc;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Trash($driveId: ID!, $after: String) {\n    trash(driveId: $driveId, after: $after) {\n      myRole\n      drive {\n        id\n        name\n        kind\n      }\n      items {\n        ...TrashEntry\n      }\n      nextCursor\n    }\n  }\n"): typeof import('./graphql').TrashDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query DeletedDrives {\n    deletedDrives {\n      id\n      name\n      deletedAt\n      purgesAt\n    }\n  }\n"): typeof import('./graphql').DeletedDrivesDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation TrashItems($ids: [ID!]!) {\n    trashItems(ids: $ids)\n  }\n"): typeof import('./graphql').TrashItemsDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RestoreItems($ids: [ID!]!) {\n    restoreItems(ids: $ids)\n  }\n"): typeof import('./graphql').RestoreItemsDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteForever($ids: [ID!]!) {\n    deleteForever(ids: $ids)\n  }\n"): typeof import('./graphql').DeleteForeverDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation DeleteDrive($id: ID!) {\n    deleteDrive(id: $id)\n  }\n"): typeof import('./graphql').DeleteDriveDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation RestoreDrive($id: ID!) {\n    restoreDrive(id: $id) {\n      id\n    }\n  }\n"): typeof import('./graphql').RestoreDriveDocument;
 
 
 export function graphql(source: string) {

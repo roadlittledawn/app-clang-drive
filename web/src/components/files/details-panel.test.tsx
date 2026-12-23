@@ -52,10 +52,11 @@ function respond(item: ItemDetails, update?: (vars: Record<string, unknown>) => 
 
 const onMove = vi.fn();
 const onPreview = vi.fn();
+const onTrash = vi.fn();
 const renderPanel = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <DetailsPanel itemId="f1" onClose={vi.fn()} onMove={onMove} onPreview={onPreview} />
+      <DetailsPanel itemId="f1" onClose={vi.fn()} onMove={onMove} onPreview={onPreview} onTrash={onTrash} />
     </QueryClientProvider>,
   );
 
@@ -92,7 +93,7 @@ describe("DetailsPanel (R23)", () => {
     respond({ ...ITEM, myRole: "VIEWER" } as ItemDetails);
     renderPanel();
     await screen.findByText("Wedding.mov");
-    expect(screen.queryByRole("button", { name: /Rename|Move to|Edit details/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Rename|Move to|Edit details|trash/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Preview" }));
     expect(onPreview).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }));
     expect(screen.getByRole("button", { name: "Download" })).toBeTruthy();
@@ -126,11 +127,13 @@ describe("DetailsPanel (R23)", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Dates are");
   });
 
-  it("renames from the panel and hands Move to… to the folder", async () => {
+  it("renames from the panel and hands Move to… and Move to trash to the folder", async () => {
     respond(ITEM);
     renderPanel();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Move to…" }));
+    await user.click(await screen.findByRole("button", { name: "Move to trash" }));
+    expect(onTrash).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }));
+    await user.click(screen.getByRole("button", { name: "Move to…" }));
     expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "f1" }));
     await user.click(screen.getByRole("button", { name: "Rename" }));
     await user.keyboard("Our wedding{Enter}");

@@ -57,6 +57,7 @@ export const FolderQuery = graphql(`
         modifiedAt
         uploaderName
         skipContents
+        thumbnailUrl
       }
       nextCursor
     }

@@ -15,6 +15,7 @@ const item = (id: string, kind: "FILE" | "FOLDER", name: string): ListItem => ({
   ext: kind === "FILE" ? "pdf" : null,
   modifiedAt: "2026-03-04T10:00:00.000Z",
   uploaderName: "Alice",
+  thumbnailUrl: null,
 });
 
 const ITEMS = [
@@ -221,5 +222,20 @@ describe("ItemList actions", () => {
   it("isn't draggable for viewers", () => {
     renderWith({});
     expect(screen.getByLabelText("Budget.pdf").getAttribute("draggable")).toBeNull();
+  });
+});
+
+describe("ItemList grid previews", () => {
+  it("shows an image's thumbnail, and the type icon when there's none or it fails to load", () => {
+    const photo = { ...item("p1", "FILE", "Porch.jpg"), category: "image", ext: "jpg", thumbnailUrl: "https://thumbs.example/p1.webp" };
+    const { container } = render(
+      <ItemList items={[photo, ITEMS[2]]} layout="grid" sort={DEFAULT_SORT} onSort={vi.fn()} hrefFor={() => undefined} />,
+    );
+    const imgs = container.querySelectorAll("img");
+    expect(imgs).toHaveLength(1);
+    expect(imgs[0].getAttribute("src")).toBe("https://thumbs.example/p1.webp");
+    expect(imgs[0].getAttribute("alt")).toBe("");
+    fireEvent.error(imgs[0]);
+    expect(container.querySelectorAll("img")).toHaveLength(0);
   });
 });

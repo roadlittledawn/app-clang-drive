@@ -102,3 +102,35 @@ describe("TopBar search", () => {
     expect(document.activeElement).toBe(input);
   });
 });
+
+describe("TopBar search on phones", () => {
+  it("opens under the bar from the search button, focused, and closes with the button or Escape", () => {
+    const { input } = renderBar();
+    const button = screen.getByRole("button", { name: "Search" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(input.closest("form")!.className).toMatch(/(^| )hidden( |$)/);
+
+    act(() => button.click());
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(button.getAttribute("aria-label")).toBe("Close search");
+    expect(input.closest("form")!.className).not.toMatch(/(^| )hidden( |$)/);
+    expect(document.activeElement).toBe(input);
+
+    act(() => button.click());
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+
+    act(() => button.click());
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("stays open on the search page", () => {
+    Object.assign(nav, { pathname: "/search", search: "q=grandma" });
+    const { input } = renderBar();
+    const button = screen.getByRole("button", { name: "Search" });
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    act(() => button.click());
+    expect(document.activeElement).toBe(input);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+  });
+});

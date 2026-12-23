@@ -146,7 +146,8 @@ export class ItemsRepository {
   static async ensureIndexes(db: Db): Promise<void> {
     await db.collection<ItemDoc>("items").createIndexes([
       // Folder listings (R13, R14), sorted by name with the name collation.
-      { key: { driveId: 1, parentId: 1, trashed: 1, kind: 1, name: 1 }, name: "listing", collation: NAME_COLLATION },
+      // Ends with _id, the tiebreak, so a page is read in index order, not sorted in memory (N4).
+      { key: { driveId: 1, parentId: 1, trashed: 1, kind: 1, name: 1, _id: 1 }, name: "listing_sorted", collation: NAME_COLLATION },
       // Names are unique within a folder among items not in the trash.
       {
         key: { driveId: 1, parentId: 1, name: 1 },
@@ -157,8 +158,8 @@ export class ItemsRepository {
       },
       // Subtree operations: moves, renames, trash, shares that cover descendants.
       { key: { "ancestors._id": 1 }, name: "ancestors" },
-      // Recent (R36).
-      { key: { driveId: 1, trashed: 1, modifiedAt: -1 }, name: "recent" },
+      // Recent (R36): the whole sort, so a page is read in order instead of sorted in memory (N4).
+      { key: { driveId: 1, trashed: 1, modifiedAt: -1, _id: -1 }, name: "recent_sorted" },
       // The janitor: Trash entries older than 30 days (R26), and uploads that never finished.
       { key: { trashedAt: 1 }, name: "trash_expiry", partialFilterExpression: { trashRoot: true } },
       { key: { createdAt: 1 }, name: "stale_uploads", partialFilterExpression: { uploadStatus: "uploading" } },
@@ -175,6 +176,8 @@ export class ItemsRepository {
       // Restoring: everything that went to the trash with an item.
       { key: { trashRootId: 1 }, name: "trash_root_id", partialFilterExpression: { trashed: true } },
     ]);
+    // Replaced by recent_sorted and listing_sorted (2026-12-23).
+    for (const old of ["recent", "listing"]) await db.collection("items").dropIndex(old).catch(() => {});
   }
 
   async findById(id: string | ObjectId): Promise<ItemDoc | null> {
@@ -429,16 +432,23 @@ export class ItemsRepository {
     limit: number;
     after?: { modifiedAt: Date; id: ObjectId };
   }): Promise<ItemDoc[]> {
-    const reach: Filter<ItemDoc>[] = [{ driveId: { $in: input.driveIds } }];
-    if (input.sharedRootIds.length) reach.push({ _id: { $in: input.sharedRootIds } }, { "ancestors._id": { $in: input.sharedRootIds } });
-    const and: Filter<ItemDoc>[] = [{ $or: reach }];
-    if (input.after) {
-      and.push({ $or: [{ modifiedAt: { $lt: input.after.modifiedAt } }, { modifiedAt: input.after.modifiedAt, _id: { $lt: input.after.id } }] });
-    }
-    const filter: Filter<ItemDoc> = { kind: "file", trashed: false, uploadStatus: "ready", $and: and };
-    if (input.excludeDriveIds.length) filter.driveId = { $nin: input.excludeDriveIds };
-    if (input.byUserId) filter.lastEditorId = input.byUserId;
-    return (await this.collection()).find(filter).sort({ modifiedAt: -1, _id: -1 }).limit(input.limit).toArray();
+    const base: Filter<ItemDoc> = { kind: "file", trashed: false, uploadStatus: "ready" };
+    if (input.byUserId) base.lastEditorId = input.byUserId;
+    const after: Filter<ItemDoc>[] = input.after
+      ? [{ $or: [{ modifiedAt: { $lt: input.after.modifiedAt } }, { modifiedAt: input.after.modifiedAt, _id: { $lt: input.after.id } }] }]
+      : [];
+    const items = await this.collection();
+    const page = (filter: Filter<ItemDoc>) => items.find(filter).sort({ modifiedAt: -1, _id: -1 }).limit(input.limit).toArray();
+    // Two queries, each read in index order (N4); one $or across both makes Mongo sort everything in memory.
+    const own = page({ ...base, $and: [{ driveId: { $in: input.driveIds } }, ...after] });
+    if (!input.sharedRootIds.length) return own;
+    const reach = { $or: [{ _id: { $in: input.sharedRootIds } }, { "ancestors._id": { $in: input.sharedRootIds } }] };
+    const shared = page({ ...base, $and: [reach, ...after, ...(input.excludeDriveIds.length ? [{ driveId: { $nin: input.excludeDriveIds } }] : [])] });
+    const seen = new Set<string>();
+    return [...(await own), ...(await shared)]
+      .filter((d) => (seen.has(d._id.toHexString()) ? false : (seen.add(d._id.toHexString()), true)))
+      .sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime() || (b._id.toHexString() < a._id.toHexString() ? -1 : 1))
+      .slice(0, input.limit);
   }
 
   /** Trash entries trashed before `before`, oldest first, after a previous page's last entry (R26). */

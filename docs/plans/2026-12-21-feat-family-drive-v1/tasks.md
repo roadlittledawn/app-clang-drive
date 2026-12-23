@@ -225,10 +225,11 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
 
 ## Milestone F: Hardening and close-out
 
-- [ ] **32. perf(api): seed 100k items and meet the p95 targets**
+- [x] **32. perf(api): seed 100k items and meet the p95 targets**
   - Covers: N4
   - Change: a seed script (`--dry-run`, batched); index tuning for whatever the measurement shows.
   - Verify: script output with p95 for `folder`, `recent` and `search` under 1 s against the deployed stack, recorded in the PR.
+  - Done 2026-12-23: p95 folder 187 ms, recent 63 ms, search 122 ms (from 262, 936 and 132 before the index fixes). 100k items took 142 MB of data and 43 MB of indexes on the Free tier.
 
 - [ ] **33. chore(infra): CloudWatch alarms and an AWS Budgets alert** 🧑
   - Covers: N6

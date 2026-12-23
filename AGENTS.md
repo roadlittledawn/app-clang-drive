@@ -22,6 +22,7 @@ Run from the repo root:
 - `npm run dev`: the web app on http://localhost:3000
 - `npm run dev:api`: the API on http://localhost:4100 (`/graphql`, `/health`)
 - `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`: what CI runs
+- `AWS_PROFILE=admin npx tsx api/scripts/perf.ts seed|measure|remove`: the N4 check (100k items in a "Perf test" drive of the MCP key's owner, p95 through the deployed API). Run `seed --dry-run` first; always `remove` after.
 
 ## Conventions
 

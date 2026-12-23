@@ -257,7 +257,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
     - ~~grid view shows image thumbnails instead of the image icon~~
     - ~~"Don't read contents" switch hard to see when off in dark mode; contrast test widened to the pairs the app uses~~
     - ~~folder size and file count in the details panel~~ (done early, in its own commit; the list column stays "—" for folders)
-    - an abandoned upload (tab closed mid-upload; seen with `TheHighlightFilm.mp4` from the wifi-off test) hides but keeps its name for 24 h, until the janitor removes it, so renaming another file to that name says it "already exists". Record each upload's last activity (beginUpload, signParts); when a rename or upload collides with an upload idle for over an hour, discard it (abort the multipart, delete the record) and go ahead; when it's still active, say the name is held by an upload in progress instead of "already exists"
+    - ~~an abandoned upload holds its name for 24 h~~ (uploads record `uploadActiveAt`; renames, moves, new folders and uploads discard one idle over an hour and take the name; an active one gets "being uploaded right now")
     - ~~AI step on text-layer PDFs can hit `max_tokens`~~ (text input gets a schema without `text` and 8,000 tokens; `Clinton-Amazon-Offer-11-7.pdf` reprocessed, AI done)
   - Verify: each item's own manual check.
 

@@ -7,6 +7,7 @@ import { repos } from "../graphql/context.js";
 import { gqlError } from "../graphql/errors.js";
 import { cleanItemName } from "../graphql/validate.js";
 import { MAX_DEPTH, NameTakenError, type ItemDoc } from "./repository.js";
+import { heldByUpload, releaseAbandonedUploads } from "../files/held-names.js";
 import { ensureFolderPath } from "./folder-path.js";
 import { decodeCursor, encodeCursor, type SortField, type SortSpec } from "./sort.js";
 
@@ -176,6 +177,8 @@ export const itemResolvers = {
       if (parent && parent.ancestors.length + 1 >= MAX_DEPTH) {
         throw gqlError("BAD_USER_INPUT", `Folders can be nested at most ${MAX_DEPTH} levels deep.`);
       }
+      const held = await releaseAbandonedUploads(ctx, drive._id, parent?._id ?? null, [name]);
+      if (held.length) throw heldByUpload(held);
       try {
         return await repos(ctx).items.createFolder({
           driveId: drive._id,

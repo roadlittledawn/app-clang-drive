@@ -8,6 +8,7 @@ import { gqlError } from "../graphql/errors.js";
 import { cleanItemName } from "../graphql/validate.js";
 import { NameTakenError, type ItemDoc } from "../items/repository.js";
 import { ensureFolderPath } from "../items/folder-path.js";
+import { discardUpload, releaseAbandonedUploads } from "./held-names.js";
 import { categoryOf, cleanMimeType } from "./naming.js";
 import { itemFor } from "../items/organize.js";
 import { deliveryFor } from "./disposition.js";
@@ -184,13 +185,7 @@ async function loadUpload(ctx: Ctx, itemId: string): Promise<{ item: ItemDoc; dr
   return { item, drive };
 }
 
-/** Throws away an upload that can't complete: its bytes in S3 and its item. */
-async function discard(ctx: Ctx, item: ItemDoc): Promise<void> {
-  const store = files(ctx);
-  if (item.upload) await store.abortMultipart(item.s3Key!, item.upload.uploadId);
-  await store.delete(item.s3Key!);
-  await repos(ctx).items.deleteUploading(item._id);
-}
+const discard = discardUpload;
 
 export const fileResolvers = {
   Query: {
@@ -242,6 +237,9 @@ export const fileResolvers = {
 
       // Folder upload: walk (and create) the folders under the parent.
       parent = await ensureFolderPath(ctx, drive, parent, input.relativePath);
+
+      // An abandoned upload of the same name gives it up, so this file isn't numbered "(1)" for nothing.
+      await releaseAbandonedUploads(ctx, drive._id, parent?._id ?? null, [name]);
 
       let item: ItemDoc;
       try {
@@ -297,6 +295,7 @@ export const fileResolvers = {
       }
       const store = files(ctx);
       const { uploadId } = item.upload;
+      await repos(ctx).items.touchUpload(item._id);
       return Promise.all(numbers.map(async (partNumber) => ({ partNumber, url: await store.presignPart(item.s3Key!, uploadId, partNumber) })));
     },
 

@@ -37,6 +37,8 @@ export interface ItemDoc {
   uploadStatus?: "uploading" | "ready";
   /** In-flight multipart uploads only. */
   upload?: { uploadId: string; partSize: number };
+  /** While uploading: when the browser last showed signs of life (beginUpload, signParts). */
+  uploadActiveAt?: Date;
   // Metadata (files and folders). Fields match childhood-archive's catalog (N9).
   tags: { name: string; source: MetadataSource }[];
   description?: { value: string; source: MetadataSource };
@@ -598,6 +600,7 @@ export class ItemsRepository {
         size: input.size,
         s3Key: `drives/${input.driveId.toHexString()}/${input._id.toHexString()}`,
         uploadStatus: "uploading",
+        uploadActiveAt: now,
         tags: [],
         ...(input.parent?.contentsPrivate ? { contentsPrivate: true as const } : {}),
         trashed: false,
@@ -624,8 +627,22 @@ export class ItemsRepository {
     return new Set(docs.map((d) => d.name.toLowerCase()));
   }
 
+  /** Notes that an upload is still going (it asked for more part links). */
+  async touchUpload(id: ObjectId): Promise<void> {
+    await (await this.collection()).updateOne({ _id: id, uploadStatus: "uploading" }, { $set: { uploadActiveAt: this.now() } });
+  }
+
+  /** Unfinished uploads in a folder that hold any of these names (ignoring case, like the unique index). */
+  async uploadsNamed(driveId: ObjectId, parentId: ObjectId | null, names: string[]): Promise<ItemDoc[]> {
+    if (!names.length) return [];
+    return (await this.collection())
+      .find({ driveId, parentId, trashed: false, uploadStatus: "uploading", name: { $in: names } })
+      .collation(NAME_COLLATION)
+      .toArray();
+  }
+
   async setMultipart(id: ObjectId, upload: { uploadId: string; partSize: number }): Promise<void> {
-    await (await this.collection()).updateOne({ _id: id, uploadStatus: "uploading" }, { $set: { upload } });
+    await (await this.collection()).updateOne({ _id: id, uploadStatus: "uploading" }, { $set: { upload, uploadActiveAt: this.now() } });
   }
 
   /**
@@ -635,7 +652,7 @@ export class ItemsRepository {
   async markReady(id: ObjectId): Promise<ItemDoc | null> {
     return (await this.collection()).findOneAndUpdate(
       { _id: id, uploadStatus: "uploading" },
-      { $set: { uploadStatus: "ready", modifiedAt: this.now(), processing: { status: "pending", attempts: 0, updatedAt: this.now() } }, $unset: { upload: "" } },
+      { $set: { uploadStatus: "ready", modifiedAt: this.now(), processing: { status: "pending", attempts: 0, updatedAt: this.now() } }, $unset: { upload: "", uploadActiveAt: "" } },
       { returnDocument: "after" },
     );
   }

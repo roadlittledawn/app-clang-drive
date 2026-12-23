@@ -302,4 +302,61 @@ describe.skipIf(!hasEmulator)("uploads (R15, R17, N5) against the AWS Emulator",
       expect((await begin("alice", { driveId: d, name: "max.iso", size: 5 * 1024 ** 3 })).data!.beginUpload.partCount).toBe(320);
     });
   });
+
+  describe("names held by unfinished uploads", () => {
+    const RENAME = `mutation ($id: ID!, $n: String!) { renameItem(id: $id, name: $n) { id name } }`;
+    const MOVE = `mutation ($ids: [ID!]!, $d: ID!, $p: ID) { moveItems(ids: $ids, driveId: $d, parentId: $p) { id } }`;
+    const MKDIR_AT = `mutation ($d: ID!, $n: String!) { createFolder(driveId: $d, name: $n) { id } }`;
+    const idle = (id: string, hours: number) =>
+      db.collection<ItemDoc>("items").updateOne({ _id: new ObjectId(id) }, { $set: { uploadActiveAt: new Date(Date.now() - hours * 3600_000) } });
+    const startBig = async (d: string, name: string) => (await begin("alice", { driveId: d, name, size: SINGLE_PUT_MAX + 1 })).data!.beginUpload;
+
+    it("says a name is held by an upload in progress, and frees it once the upload is idle over an hour", async () => {
+      const d = await personal("alice");
+      const t = await startBig(d, "Film.mp4");
+      const other = (await begin("alice", { driveId: d, name: "Other.mp4", size: 1 })).data!.beginUpload;
+      await put(other.url, "x");
+      const otherId = (await c.ok("alice", COMPLETE, { id: other.item.id })).completeUpload.id as string;
+
+      const held = await c.as("alice", RENAME, { id: otherId, n: "film.mp4" });
+      expect(reason(held)).toBe("NAME_HELD_BY_UPLOAD");
+      expect(held.errors![0]!.message).toContain("being uploaded right now");
+      expect(reason(await c.as("alice", MKDIR_AT, { d, n: "Film.mp4" }))).toBe("NAME_HELD_BY_UPLOAD");
+
+      const before = (await itemDoc(t.item.id))!;
+      const parts = { Bucket: bucket, Key: before.s3Key!, UploadId: before.upload!.uploadId };
+      await s3.send(new ListPartsCommand(parts)); // the multipart upload exists
+
+      await idle(t.item.id, 2);
+      expect((await c.ok("alice", RENAME, { id: otherId, n: "Film.mp4" })).renameItem.name).toBe("Film.mp4");
+      expect(await itemDoc(t.item.id)).toBeNull();
+      // Its multipart upload is gone from storage too.
+      await expect(s3.send(new ListPartsCommand(parts))).rejects.toThrow();
+    });
+
+    it("keeps an upload that's asking for parts, and lets a move take an abandoned upload's name", async () => {
+      const d = await personal("alice");
+      const folder = (await c.ok("alice", MKDIR, { d, n: "Box" })).createFolder.id as string;
+      const t = (await begin("alice", { driveId: d, parentId: folder, name: "Scan.pdf", size: SINGLE_PUT_MAX + 1 })).data!.beginUpload;
+      await idle(t.item.id, 2);
+      await c.ok("alice", SIGN, { id: t.item.id, n: [1] }); // a sign of life
+      const loose = (await begin("alice", { driveId: d, name: "Scan.pdf", size: 1 })).data!.beginUpload;
+      await put(loose.url, "x");
+      await c.ok("alice", COMPLETE, { id: loose.item.id });
+      expect(reason(await c.as("alice", MOVE, { ids: [loose.item.id], d, p: folder }))).toBe("NAME_HELD_BY_UPLOAD");
+
+      await idle(t.item.id, 2);
+      expect((await c.as("alice", MOVE, { ids: [loose.item.id], d, p: folder })).errors).toBeUndefined();
+      expect(await names("alice", d, folder)).toEqual(["Scan.pdf"]);
+    });
+
+    it("gives a new upload an abandoned upload's name instead of numbering it", async () => {
+      const d = await personal("alice");
+      const live = await startBig(d, "Clip.mov");
+      expect((await startBig(d, "Clip.mov")).item.name).toBe("Clip (1).mov");
+      await idle(live.item.id, 2);
+      expect((await startBig(d, "Clip.mov")).item.name).toBe("Clip.mov");
+      expect(await itemDoc(live.item.id)).toBeNull();
+    });
+  });
 });

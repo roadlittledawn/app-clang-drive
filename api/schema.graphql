@@ -326,7 +326,7 @@ type Mutation {
   """
   Moves items into a folder (parentId) or the root of driveId (editors, on the items and the
   destination). Moves stay within a drive for now. Nothing moves if any name is already taken
-  there (CONFLICT, NAME_TAKEN) or a folder would go inside itself (MOVE_CYCLE).
+  there (CONFLICT, NAME_TAKEN, or NAME_HELD_BY_UPLOAD) or a folder would go inside itself (MOVE_CYCLE).
   """
   moveItems(driveId: ID!, ids: [ID!]!, parentId: ID): [Item!]!
 
@@ -334,7 +334,9 @@ type Mutation {
   renameDrive(id: ID!, name: String!): Drive!
 
   """
-  Renames a file or folder (editors). A file's type follows its new extension.
+  Renames a file or folder (editors). A file's type follows its new extension. A name held by an
+  upload still in progress is refused (CONFLICT, NAME_HELD_BY_UPLOAD); one held by an upload idle
+  for over an hour is freed (the upload is discarded). The same goes for moves and new folders.
   """
   renameItem(id: ID!, name: String!): Item!
 

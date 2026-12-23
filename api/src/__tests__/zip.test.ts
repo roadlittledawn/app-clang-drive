@@ -9,6 +9,7 @@ const DRIVES = `{ drives { id kind } }`;
 const MKDIR = `mutation ($d: ID!, $p: ID, $n: String!) { createFolder(driveId: $d, parentId: $p, name: $n) { id } }`;
 const TRASH = `mutation ($ids: [ID!]!) { trashItems(ids: $ids) }`;
 const LINK = `mutation ($id: ID!, $e: DateTime!) { createLink(itemId: $id, expiresAt: $e) { token } }`;
+const CONTENTS = `query ($id: ID!) { item(id: $id) { contents { files bytes } } }`;
 const ZIP = `query ($f: ID!, $a: String) { zipManifest(folderId: $f, after: $a) { folderName totalFiles totalBytes next entries { id path size url modifiedAt } } }`;
 
 // Presigning is local math: no S3 is contacted, so no emulator is needed.
@@ -103,6 +104,17 @@ describe("folder zip manifests (R21)", () => {
     // A subfolder's zip starts at that folder.
     const sub = (await c.ok("alice", ZIP, { f: t.photos })).zipManifest;
     expect((sub.entries as Entry[]).map((e) => e.path).sort()).toEqual(["Photos/1990s/Xmas.jpg", "Photos/Beach.jpg"]);
+  });
+
+  it("tells a folder's size and file count, at any depth, without the trash or unfinished uploads", async () => {
+    const t = await tree();
+    expect((await c.ok("alice", CONTENTS, { id: t.family })).item.contents).toEqual({ files: 3, bytes: 5010 });
+    expect((await c.ok("alice", CONTENTS, { id: t.nineties })).item.contents).toEqual({ files: 1, bytes: 3000 });
+    expect((await c.ok("alice", CONTENTS, { id: t.beach })).item.contents).toBeNull();
+    await c.ok("alice", TRASH, { ids: [t.photos] });
+    expect((await c.ok("alice", CONTENTS, { id: t.family })).item.contents).toEqual({ files: 1, bytes: 10 });
+    const empty = await mkdir(t.d, "Empty");
+    expect((await c.ok("alice", CONTENTS, { id: empty })).item.contents).toEqual({ files: 0, bytes: 0 });
   });
 
   it("leaves out trashed files and everything in trashed folders", async () => {

@@ -105,6 +105,11 @@ enum DriveRole {
   VIEWER
 }
 
+type FolderContents {
+  bytes: Float!
+  files: Int!
+}
+
 type FolderPage {
   drive: Drive!
 
@@ -135,6 +140,12 @@ type HighlightPart {
 
 type Item {
   category: String
+
+  """
+  Folders only: the files anywhere below it, not counting the trash. Worked out on request, so
+  ask for it on one folder (details), not in listings. Null for files.
+  """
+  contents: FolderContents
   createdAt: DateTime!
 
   """

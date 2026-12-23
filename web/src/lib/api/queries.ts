@@ -221,6 +221,10 @@ export const ItemDetailsFragment = graphql(`
     id
     kind
     name
+    contents {
+      files
+      bytes
+    }
     processing {
       status
       ai

@@ -239,6 +239,7 @@ Work happens on `feat/family-drive-v1`, with a PR into `develop` at the end of e
   - Change: small UI and UX issues gathered while using the app, fixed together. Add to this list as they come up:
     - create empty subfolders in a folder upload (today only folders that hold files are created)
     - drag to move doesn't work in Firefox: dragging a row scrolls the page instead of picking it up (reported with task 19; works in Safari, so Firefox-specific; Move to… works). Reproduce in Firefox first, then check whether the drag starts at all (dragstart on the row's link or div) and whether the folder accepts it (dragover, data types)
+    - ~~folder size and file count in the details panel~~ (done early, in its own commit; the list column stays "—" for folders)
     - AI step on text-layer PDFs can hit `max_tokens` (4,000): `Clinton-Amazon-Offer-11-7.pdf` failed this way in the backfill, probably because Claude copied the document into the `text` field. For text inputs, tell it to leave `text` empty (the text is already extracted) and give a bit more room; then retry that file
   - Verify: each item's own manual check.
 

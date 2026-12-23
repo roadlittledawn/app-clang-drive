@@ -42,6 +42,7 @@ const ITEM: ItemDetails = {
   links: [],
   processing: { status: "SKIPPED", ai: "NONE", error: "Video and audio aren't processed yet.", canRetry: false },
   hasText: false,
+  contents: null,
   thumbnailUrl: null,
   drive: { id: "d2", name: "Family", kind: "SHARED", myRole: "EDITOR", members: [{ person: { id: "a" } }, { person: { id: "b" } }, { person: { id: "c" } }] },
 } as ItemDetails;
@@ -107,10 +108,11 @@ describe("DetailsPanel (R23)", () => {
   });
 
   it("offers a folder as a zip, to viewers too (R21)", async () => {
-    respond({ ...ITEM, kind: "FOLDER", name: "Home movies", myRole: "VIEWER", size: null, thumbnailUrl: null } as ItemDetails);
+    respond({ ...ITEM, kind: "FOLDER", name: "Home movies", myRole: "VIEWER", size: null, contents: { files: 1340, bytes: 1.2 * 1024 ** 3 }, thumbnailUrl: null } as ItemDetails);
     renderPanel();
     await screen.findByRole("button", { name: "Download as zip" });
     expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+    expect(field("Size").textContent).toBe("1.2 GB · 1,340 files");
     await userEvent.click(screen.getByRole("button", { name: "Download as zip" }));
     expect(zip.zipFolder).toHaveBeenCalledWith(expect.objectContaining({ id: "f1", name: "Home movies" }));
   });

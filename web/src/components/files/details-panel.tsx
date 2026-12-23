@@ -19,6 +19,9 @@ import { canShareRole, ShareSection } from "./share-section";
 
 const folderHref = (driveId: string, id: string) => `${driveHref(driveId)}/folder/${id}`;
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : "Something went wrong.");
+/** "1.2 GB · 340 files", counting files in folders inside it too. */
+export const folderSize = ({ files, bytes }: { files: number; bytes: number }) =>
+  files === 0 ? "Empty" : `${formatBytes(bytes)} · ${files.toLocaleString("en-US")} ${files === 1 ? "file" : "files"}`;
 export const canEditRole = (role: string) => role === "OWNER" || role === "MANAGER" || role === "EDITOR";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -268,6 +271,7 @@ export function DetailsPanel({
             <span title={item.mimeType ?? undefined}>{typeLabel(item)}</span>
           </Field>
           {item.kind === "FILE" && <Field label="Size">{formatBytes(item.size)}</Field>}
+          {item.contents && <Field label="Size">{folderSize(item.contents)}</Field>}
           <Field label="Location">
             <Link href={viaShare ? "/shared" : driveHref(item.driveId)} className="underline-offset-4 hover:underline">
               {driveName}

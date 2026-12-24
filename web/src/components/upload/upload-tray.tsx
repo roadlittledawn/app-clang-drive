@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, RotateCw, X } from "lucide-react";
+import { Check, ChevronDown, EyeOff, RotateCw, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { ItemIcon } from "@/components/files/item-icon";
 import { formatBytes } from "@/lib/format";
@@ -107,7 +107,15 @@ function UploadRow({ entry: e, manager }: { entry: UploadEntry; manager: UploadM
     <li className="relative flex items-center gap-3 border-b border-rule px-4 py-2.5 last:border-b-0">
       <ItemIcon kind="FILE" category={categoryOf(e.name)} />
       <div className="min-w-0 flex-1">
-        <p className={`truncate text-sm ${e.status === "cancelled" ? "text-ink-muted line-through" : "text-ink"}`}>{e.name}</p>
+        <p className={`flex items-center gap-1.5 text-sm ${e.status === "cancelled" ? "text-ink-muted line-through" : "text-ink"}`}>
+          <span className="truncate">{e.name}</span>
+          {e.unread && (
+            <span title="Contents not read for search or AI" className="shrink-0 text-ink-muted">
+              <EyeOff size={13} aria-hidden />
+              <span className="sr-only">(contents not read)</span>
+            </span>
+          )}
+        </p>
         <p className={`tabular truncate text-xs ${failed ? "text-signal" : "text-ink-muted"}`}>{status}</p>
       </div>
       {e.status === "done" && <Check size={18} aria-label="Uploaded" className="shrink-0 text-accent" />}

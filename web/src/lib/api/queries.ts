@@ -42,6 +42,7 @@ export const FolderQuery = graphql(`
       folder {
         id
         name
+        contentsPrivate
         path {
           id
           name

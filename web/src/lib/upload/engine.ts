@@ -16,11 +16,21 @@ export interface UploadTarget {
   parentId: string | null;
   /** Folder upload: the folders between the parent and the file ("Trip/Day 1"). */
   relativePath?: string | null;
+  /** "Don't read contents" from the start (R56): nothing is read from the file or sent to AI. */
+  skipContents?: boolean;
 }
 
 /** The API calls an upload makes (lib/upload/api.ts has the real ones). */
 export interface UploadApi {
-  begin(input: { driveId: string; parentId: string | null; relativePath: string | null; name: string; size: number; mimeType: string }): Promise<Ticket>;
+  begin(input: {
+    driveId: string;
+    parentId: string | null;
+    relativePath: string | null;
+    name: string;
+    size: number;
+    mimeType: string;
+    skipContents?: boolean;
+  }): Promise<Ticket>;
   signParts(itemId: string, partNumbers: number[]): Promise<{ partNumber: number; url: string }[]>;
   complete(itemId: string, parts: { partNumber: number; etag: string }[] | null): Promise<{ id: string; name: string }>;
   abort(itemId: string): Promise<boolean>;
@@ -195,6 +205,7 @@ export class FileUpload {
             name: this.file.name,
             size: this.file.size,
             mimeType: this.file.type,
+            ...(this.target.skipContents ? { skipContents: true } : {}),
           }),
         signal,
       );

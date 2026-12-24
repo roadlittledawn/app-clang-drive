@@ -1,0 +1,18 @@
+# Netlify site: package path `web` (monorepo). Production deploys from `main`,
+# previews from `develop` and PRs, through Netlify's Git integration.
+# Netlify runs the build from the repo root, so paths are root-relative
+# (same as web-app-health-dashboard).
+[build]
+  command = "npm run build -w web"
+  publish = "/web/.next"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# Security headers are set in next.config.ts: [[headers]] rules here don't
+# reach responses the Next.js runtime renders.
+
+# The site was created through the API, which skips framework detection, so
+# the Next.js runtime is declared explicitly.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

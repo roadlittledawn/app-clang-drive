@@ -1,0 +1,45 @@
+{
+  "name": "api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/dev.ts",
+    "build": "node scripts/bundle.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "schema": "tsx scripts/print-schema.ts",
+    "search-index": "tsx scripts/apply-search-index.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@aws-sdk/client-s3": "^3.1195.0",
+    "@aws-sdk/client-sqs": "^3.1196.0",
+    "@aws-sdk/client-ssm": "^3.1195.0",
+    "@aws-sdk/s3-request-presigner": "^3.1195.0",
+    "@fastify/aws-lambda": "^6.4.2",
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/cors": "^11.4.3",
+    "@openredaction/core": "2.0.10",
+    "fastify": "^5.12.10",
+    "fflate": "^0.8.4",
+    "graphql": "^17.1.0",
+    "jose": "^6.3.1",
+    "mercurius": "^16.14.3",
+    "mongodb": "^7.10.1",
+    "pdf-lib": "^1.17.1",
+    "sharp": "^0.35.6",
+    "unpdf": "^3.1.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.166",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "mongodb-memory-server": "^12.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,344 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`buildSearchPipeline > adds user filters and shares, and lists newest first without words 1`] = `
+[
+  {
+    "$search": {
+      "compound": {
+        "filter": [
+          {
+            "equals": {
+              "path": "trashed",
+              "value": false,
+            },
+          },
+          {
+            "compound": {
+              "minimumShouldMatch": 1,
+              "should": [
+                {
+                  "in": {
+                    "path": "driveId",
+                    "value": [
+                      "000000000000000000000001",
+                      "000000000000000000000002",
+                    ],
+                  },
+                },
+                {
+                  "in": {
+                    "path": "_id",
+                    "value": [
+                      "000000000000000000000009",
+                    ],
+                  },
+                },
+                {
+                  "in": {
+                    "path": "ancestors._id",
+                    "value": [
+                      "000000000000000000000009",
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+          {
+            "in": {
+              "path": "category",
+              "value": [
+                "pdf",
+              ],
+            },
+          },
+          {
+            "equals": {
+              "path": "kind",
+              "value": "file",
+            },
+          },
+          {
+            "in": {
+              "path": "uploaderId",
+              "value": [
+                "mom",
+              ],
+            },
+          },
+          {
+            "in": {
+              "path": "driveId",
+              "value": [
+                "000000000000000000000002",
+              ],
+            },
+          },
+          {
+            "equals": {
+              "path": "ancestors._id",
+              "value": "000000000000000000000003",
+            },
+          },
+          {
+            "range": {
+              "gte": 2019-01-01T00:00:00.000Z,
+              "lt": 2020-01-01T00:00:00.000Z,
+              "path": "modifiedAt",
+            },
+          },
+        ],
+        "mustNot": [
+          {
+            "equals": {
+              "path": "uploadStatus",
+              "value": "uploading",
+            },
+          },
+        ],
+      },
+      "index": "items_search",
+      "searchAfter": "token",
+      "sort": {
+        "_id": 1,
+        "modifiedAt": -1,
+      },
+    },
+  },
+  {
+    "$limit": 25,
+  },
+  {
+    "$addFields": {
+      "_score": {
+        "$meta": "searchScore",
+      },
+      "_token": {
+        "$meta": "searchSequenceToken",
+      },
+    },
+  },
+  {
+    "$project": {
+      "extractedText": 0,
+    },
+  },
+]
+`;
+
+exports[`buildSearchPipeline > weighs every field and filters by access 1`] = `
+[
+  {
+    "$search": {
+      "compound": {
+        "filter": [
+          {
+            "equals": {
+              "path": "trashed",
+              "value": false,
+            },
+          },
+          {
+            "compound": {
+              "minimumShouldMatch": 1,
+              "should": [
+                {
+                  "in": {
+                    "path": "driveId",
+                    "value": [
+                      "000000000000000000000001",
+                      "000000000000000000000002",
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+        "must": [
+          {
+            "compound": {
+              "minimumShouldMatch": 1,
+              "should": [
+                {
+                  "phrase": {
+                    "path": "name",
+                    "query": "grandma recipes",
+                    "score": {
+                      "boost": {
+                        "value": 12,
+                      },
+                    },
+                    "slop": 0,
+                  },
+                },
+                {
+                  "autocomplete": {
+                    "fuzzy": {
+                      "maxEdits": 1,
+                      "prefixLength": 1,
+                    },
+                    "path": "name",
+                    "query": "grandma recipes",
+                    "score": {
+                      "boost": {
+                        "value": 8,
+                      },
+                    },
+                    "tokenOrder": "any",
+                  },
+                },
+                {
+                  "text": {
+                    "fuzzy": {
+                      "maxEdits": 1,
+                      "maxExpansions": 50,
+                      "prefixLength": 1,
+                    },
+                    "path": "name",
+                    "query": "grandma recipes",
+                    "score": {
+                      "boost": {
+                        "value": 6,
+                      },
+                    },
+                  },
+                },
+                {
+                  "text": {
+                    "fuzzy": {
+                      "maxEdits": 1,
+                      "maxExpansions": 50,
+                      "prefixLength": 1,
+                    },
+                    "path": [
+                      "tags.name",
+                      "description.value",
+                      "people",
+                      "place",
+                    ],
+                    "query": "grandma recipes",
+                    "score": {
+                      "boost": {
+                        "value": 4,
+                      },
+                    },
+                  },
+                },
+                {
+                  "text": {
+                    "path": "uploaderName",
+                    "query": "grandma recipes",
+                    "score": {
+                      "boost": {
+                        "value": 3,
+                      },
+                    },
+                  },
+                },
+                {
+                  "text": {
+                    "path": "pathText",
+                    "query": "grandma recipes",
+                    "score": {
+                      "boost": {
+                        "value": 2,
+                      },
+                    },
+                  },
+                },
+                {
+                  "phrase": {
+                    "path": "extractedText",
+                    "query": "grandma recipes",
+                    "score": {
+                      "boost": {
+                        "value": 2,
+                      },
+                    },
+                    "slop": 2,
+                  },
+                },
+                {
+                  "text": {
+                    "fuzzy": {
+                      "maxEdits": 1,
+                      "maxExpansions": 50,
+                      "prefixLength": 1,
+                    },
+                    "path": "extractedText",
+                    "query": "grandma recipes",
+                    "score": {
+                      "boost": {
+                        "value": 1,
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        ],
+        "mustNot": [
+          {
+            "equals": {
+              "path": "uploadStatus",
+              "value": "uploading",
+            },
+          },
+        ],
+        "should": [
+          {
+            "near": {
+              "origin": 2026-06-01T00:00:00.000Z,
+              "path": "modifiedAt",
+              "pivot": 15552000000,
+              "score": {
+                "boost": {
+                  "value": 1,
+                },
+              },
+            },
+          },
+        ],
+      },
+      "highlight": {
+        "maxNumPassages": 2,
+        "path": [
+          "extractedText",
+          "description.value",
+        ],
+      },
+      "index": "items_search",
+      "sort": {
+        "_id": 1,
+        "score": {
+          "$meta": "searchScore",
+          "order": -1,
+        },
+      },
+    },
+  },
+  {
+    "$limit": 25,
+  },
+  {
+    "$addFields": {
+      "_highlights": {
+        "$meta": "searchHighlights",
+      },
+      "_score": {
+        "$meta": "searchScore",
+      },
+      "_token": {
+        "$meta": "searchSequenceToken",
+      },
+    },
+  },
+  {
+    "$project": {
+      "extractedText": 0,
+    },
+  },
+]
+`;

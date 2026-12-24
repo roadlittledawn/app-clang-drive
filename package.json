@@ -1,0 +1,21 @@
+{
+  "name": "app-clang-drive",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "web",
+    "api",
+    "mcp-server"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w web",
+    "dev:api": "npm run dev -w api",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  }
+}

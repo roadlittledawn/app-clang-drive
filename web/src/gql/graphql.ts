@@ -28,6 +28,11 @@ export type BeginUploadInput = {
   relativePath?: string | null | undefined;
   /** Bytes, up to 5 GB. */
   size: number;
+  /**
+   * Turns "Don't read contents" on for this file from the start (R56), so nothing is read from it or
+   * sent to AI, not even once. Leave it out to follow the folder it goes into.
+   */
+  skipContents?: boolean | null | undefined;
 };
 
 export type DriveKind =

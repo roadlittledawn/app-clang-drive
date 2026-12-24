@@ -180,7 +180,7 @@ One Atlas Search index, `items_search`. Its definition is in `api/src/search/ind
 
 ## Privacy and masking
 
-- **"Don't read contents"** (R56): editors can set it on a file or folder. Turning it on deletes the stored text and the AI descriptions and tags from that item and everything inside. Nothing more is read or sent to AI, and files moved in later inherit it. Turning it off queues the files to be read again, unless a folder above still has it.
+- **"Don't read contents"** (R56): editors can set it on a file or folder. Turning it on deletes the stored text and the AI descriptions and tags from that item and everything inside. Nothing more is read or sent to AI, and files moved in later inherit it. Turning it off queues the files to be read again, unless a folder above still has it. An upload can set it on the file from the start (`skipContents` on `beginUpload`), which the MCP server does for `dont_read_contents`.
 - **Masking** (`api/src/processor/redact.ts`) runs on all text before it's stored or sent to Claude, and on Claude's answers before they're stored. It replaces each match's letters and digits with `•`, keeping the last four so you can still tell which card or account it was (`•••-••-6789`). Passwords and keys become `[hidden]`. First come our own patterns: SSNs, card numbers that pass the Luhn check, and labelled accounts, IDs, Medicare numbers and passwords. Then the pinned openredaction library runs, limited to `LIBRARY_TYPES`. Its limits and the reasons are in [decisions-to-revisit.md](decisions-to-revisit.md#masking-only-sees-text-and-runs-two-passes).
 - What reaches Anthropic is listed in [security.md](security.md#what-goes-to-anthropic).
 

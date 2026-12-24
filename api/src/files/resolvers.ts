@@ -101,6 +101,11 @@ export const fileSchema = /* GraphQL */ `
     mimeType: String
     "Folder upload: the folders between parentId and the file, such as Trip/Day 1 (without the file's name)."
     relativePath: String
+    """
+    Turns "Don't read contents" on for this file from the start (R56), so nothing is read from it or
+    sent to AI, not even once. Leave it out to follow the folder it goes into.
+    """
+    skipContents: Boolean
   }
 
   enum UploadMethod {
@@ -213,7 +218,16 @@ export const fileResolvers = {
       _root: unknown,
       {
         input,
-      }: { input: { driveId: string; parentId?: string | null; name: string; size: number; mimeType?: string | null; relativePath?: string | null } },
+      }: { input: {
+          driveId: string;
+          parentId?: string | null;
+          name: string;
+          size: number;
+          mimeType?: string | null;
+          relativePath?: string | null;
+          skipContents?: boolean | null;
+        };
+      },
       ctx: Ctx,
     ): Promise<Ticket> => {
       const { drives, items } = repos(ctx);
@@ -253,6 +267,7 @@ export const fileResolvers = {
           category: categoryOf(name, mimeType),
           userId: ctx.auth.userId,
           userName: ctx.auth.name ?? ctx.auth.email,
+          skipContents: !!input.skipContents,
         });
       } catch (err) {
         if (err instanceof NameTakenError) throw gqlError("CONFLICT", `Too many files named "${name}" here.`, { reason: "NAME_TAKEN" });

@@ -570,6 +570,8 @@ export class ItemsRepository {
     category: string;
     userId: string;
     userName: string;
+    /** "Don't read contents" set on the file itself from the start (R56). */
+    skipContents?: boolean;
   }): Promise<ItemDoc> {
     const items = await this.collection();
     const now = this.now();
@@ -602,7 +604,8 @@ export class ItemsRepository {
         uploadStatus: "uploading",
         uploadActiveAt: now,
         tags: [],
-        ...(input.parent?.contentsPrivate ? { contentsPrivate: true as const } : {}),
+        ...(input.skipContents ? { skipContents: true as const } : {}),
+        ...(input.skipContents || input.parent?.contentsPrivate ? { contentsPrivate: true as const } : {}),
         trashed: false,
       };
       try {

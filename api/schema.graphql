@@ -53,6 +53,12 @@ input BeginUploadInput {
 
   """Bytes, up to 5 GB."""
   size: Float!
+
+  """
+  Turns "Don't read contents" on for this file from the start (R56), so nothing is read from it or
+  sent to AI, not even once. Leave it out to follow the folder it goes into.
+  """
+  skipContents: Boolean
 }
 
 type CreatedLink {

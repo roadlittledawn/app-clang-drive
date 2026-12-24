@@ -11,7 +11,11 @@ AWS SAM templates for Clang Drive. Everything runs in **us-west-2**.
 
 Run these with an admin profile (`--profile admin`).
 
-**1. Deploy roles.** The account already has GitHub's OIDC provider (clang-auth created it), so this stack reuses it.
+**1. Deploy roles.** This stack creates GitHub's OIDC provider, which lets AWS check the tokens GitHub Actions sends, and the deploy role, which trusts only tokens from this repo's `production` environment.
+
+- An account holds one provider per URL. If another stack already made one for `token.actions.githubusercontent.com`, add `--parameter-overrides CreateOidcProvider=false`.
+- The role matches the token's `sub` claim. This repo has GitHub's "immutable subject" on, so `sub` names the repo by owner and repo IDs (`repo:roadlittledawn@2952843/app-clang-drive@1506606274:environment:production`), set by the `GitHubRepoSubject` parameter. If you move or recreate the repo, or change that GitHub setting, check `gh api repos/OWNER/REPO/actions/oidc/customization/sub` and update the parameter.
+- Fixed 2026-12-24: the first CI deploy failed because the stack had assumed clang-auth made the provider (it hadn't: "the web identity token provided could not be validated"), then because the role expected the name-only `sub` ("Not authorized to perform sts:AssumeRoleWithWebIdentity"). Those two errors point at the provider and the `sub` match.
 
 ```sh
 aws cloudformation deploy --region us-west-2 --profile admin \

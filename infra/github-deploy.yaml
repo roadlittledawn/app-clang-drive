@@ -1,7 +1,10 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   One-time setup for deploying clang-drive from GitHub Actions without
-  long-lived AWS keys (infra/README.md). Same pattern as clang-auth:
+  long-lived AWS keys (infra/README.md):
+
+  - GitHubOidcProvider: lets AWS check GitHub Actions' tokens. One per account;
+    other repos' deploy roles can trust it too.
 
   - GitHubDeployRole: assumed by the deploy workflow through GitHub OIDC, only
     from this repo's `production` environment. It can upload artifacts and
@@ -16,6 +19,16 @@ Parameters:
     Type: String
     Default: roadlittledawn/app-clang-drive
     AllowedPattern: "[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"
+  GitHubRepoSubject:
+    Type: String
+    Default: roadlittledawn@2952843/app-clang-drive@1506606274
+    AllowedPattern: "[A-Za-z0-9_.-]+(@[0-9]+)?/[A-Za-z0-9_.-]+(@[0-9]+)?"
+    Description: >-
+      The repo as GitHub's OIDC token names it in `sub`. With "immutable subject"
+      on (this repo has it), that's owner@ownerId/repo@repoId, so a deleted repo
+      recreated under the same name can't deploy. Check it with
+      `gh api repos/OWNER/REPO/actions/oidc/customization/sub` (sub_claim_prefix,
+      without "repo:"). Without immutable subject it's the same as GitHubRepo.
   GitHubEnvironment:
     Type: String
     Default: production
@@ -24,11 +37,12 @@ Parameters:
     Default: clang-drive
   CreateOidcProvider:
     Type: String
-    Default: "false"
+    Default: "true"
     AllowedValues: ["true", "false"]
     Description: >-
-      "false" when the account already has the token.actions.githubusercontent.com
-      provider (clang-auth created it).
+      Creates GitHub's OIDC provider (token.actions.githubusercontent.com), which
+      the account didn't have. Set "false" only if another stack already owns it:
+      an account holds one provider per URL.
 
 Conditions:
   MakeOidcProvider: !Equals [!Ref CreateOidcProvider, "true"]
@@ -165,7 +179,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepo}:environment:${GitHubEnvironment}
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepoSubject}:environment:${GitHubEnvironment}
       Policies:
         - PolicyName: deploy-clang-drive
           PolicyDocument:

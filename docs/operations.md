@@ -41,7 +41,7 @@ Look for `"state": "ready"` and the commit you expect.
 
 ### API
 
-- **CI (untried):** a push to `main` that touches `api/` or `infra/` runs `.github/workflows/deploy-api.yml`. It builds, runs `sam deploy` through the GitHub OIDC role, then checks `/health` and `/graphql`. The `production` environment's secrets and variables are set. The workflow first runs once v1 reaches `main`. Run it by hand with `gh workflow run deploy-api.yml`.
+- **CI:** a push to `main` that touches `api/` or `infra/` runs `.github/workflows/deploy-api.yml`. It builds, runs `sam deploy` through the GitHub OIDC role, then checks `/health` and `/graphql`. Run it by hand with `gh workflow run deploy-api.yml`. If it fails at "configure-aws-credentials", the GitHub sign-in to AWS is broken, not the code: see step 1 of [infra/README.md](../infra/README.md) for what each error means. Changes to `infra/github-deploy.yaml` aren't deployed by CI; apply them by hand with the command there.
 - **By hand:** this is how v1 was deployed. It needs `samconfig.local.toml` (gitignored, see `infra/README.md`):
 
   ```sh

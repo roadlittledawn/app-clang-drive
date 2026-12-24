@@ -36,7 +36,7 @@ None of these live in the repo, and `netlify.toml` can't hold them. They're set 
 | Production branch | `main` | Project configuration → Build & deploy → Continuous deployment → Branches and deploy contexts |
 | Branch deploys | `main` and `develop`. With only `main`, PRs into `develop` got no previews. | Same page |
 | Build | base `web` (package path), command `npm run build`, publish `.next` | Project configuration → Build & deploy → Continuous deployment → Build settings |
-| Deploy notifications | GitHub commit checks, and pull request comments with the preview link (deploy started, succeeded, failed) | Project configuration → Notifications → Deploy notifications |
+| Deploy notifications | GitHub commit checks, and pull request comments with the preview link (deploy started, succeeded, failed) | Project configuration → Notifications → Emails and webhooks → Deploy notifications |
 
 The PR comments weren't on when the site was created, though Netlify normally adds them to new GitHub-linked sites. They were added on 2026-12-24.
 

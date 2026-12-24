@@ -181,5 +181,24 @@ One Atlas Search index, `items_search`. Its definition is in `api/src/search/ind
 ## Privacy and masking
 
 - **"Don't read contents"** (R56): editors can set it on a file or folder. Turning it on deletes the stored text and the AI descriptions and tags from that item and everything inside. Nothing more is read or sent to AI, and files moved in later inherit it. Turning it off queues the files to be read again, unless a folder above still has it.
-- **Masking** (`api/src/processor/redact.ts`) runs on all text before it's stored or sent to Claude, and on Claude's answers before they're stored. It replaces matches with `[hidden]`. First come our own patterns: SSNs, card numbers that pass the Luhn check, and labelled accounts, IDs, Medicare numbers and passwords. Then the pinned openredaction library runs, limited to `LIBRARY_TYPES`. Its limits and the reasons are in [decisions-to-revisit.md](decisions-to-revisit.md#masking-only-sees-text-and-runs-two-passes).
+- **Masking** (`api/src/processor/redact.ts`) runs on all text before it's stored or sent to Claude, and on Claude's answers before they're stored. It replaces each match's letters and digits with `•`, keeping the last four so you can still tell which card or account it was (`•••-••-6789`). Passwords and keys become `[hidden]`. First come our own patterns: SSNs, card numbers that pass the Luhn check, and labelled accounts, IDs, Medicare numbers and passwords. Then the pinned openredaction library runs, limited to `LIBRARY_TYPES`. Its limits and the reasons are in [decisions-to-revisit.md](decisions-to-revisit.md#masking-only-sees-text-and-runs-two-passes).
 - What reaches Anthropic is listed in [security.md](security.md#what-goes-to-anthropic).
+
+## Why it's built this way
+
+Choices made during planning, with what was turned down. The requirements' [Decisions](requirements.md#decisions) table has the product-level ones.
+
+- **The API is a Lambda in this repo, not on Netlify, and not in its own repo.**
+  - Netlify Functions have short time limits (60 s synchronous, 15 minutes background) and would need long-lived AWS keys for presigning.
+  - Lambda uses IAM roles, has room for processing, and gives later consumers (import scripts, other apps) a stable API.
+  - It stays in this repo because the data is private to this app, and one PR should be able to change the schema, the UI and the MCP server together. Split it out if a second consumer appears.
+- **One API function, not one per route.** Fewer cold starts and one bundle. It's tuned for cold starts: Atlas in the same region, 1 GB, a small bundle, and clients reused between invocations. If cold starts become a problem, the next steps are more memory, then provisioned concurrency.
+- **API Gateway HTTP API**, not a function URL behind CloudFront. It's the simplest custom domain, at $1 per million requests. Function URLs would allow response streaming, which isn't needed: zips are built in the browser.
+- **Not an always-on server or Fargate.** They mean paying for idle time, a box to patch, and $5–40 a month. At family traffic, Lambda's compute costs about nothing.
+- **Processing is queued by the API after `completeUpload`, not triggered by S3 events.** S3 events fire before the API has checked the upload. The queue carries a verified item id and comes with retries and a dead-letter queue.
+- **Claude for OCR, not Textract.** One Claude call returns the text, a description and tags. Textract costs more per page and returns only text, so it would still need a second call.
+- **Search is Atlas Search, not Postgres full-text** or a separate engine. It gives fuzzy matching, autocomplete and per-field boosts on the database we already have, and one index fits the Free tier.
+- **Search ranking uses fixed boosts checked by a fixture**, not tuning by feel or ML. The boosts encode R41's order (name, then details, then file text). The relevance fixture keeps a change from quietly breaking it.
+- **Access is checked at query time**, not stored as reader lists on each item. Sharing a big folder would otherwise rewrite every item under it.
+- **GraphQL**, not REST. It fits the nested reads (item → shares → people), and the UI and the MCP server share one typed surface. Public links use plain REST routes, since they're a few unauthenticated GETs.
+- **S3 Intelligent-Tiering for file bytes.** Storage is the main cost, and files nobody opens move to cheaper tiers on their own, with no retrieval fees.

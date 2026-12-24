@@ -17,7 +17,7 @@ import { BadZipCursorError, zipManifestPage } from "./zip.js";
 
 /** R17: up to 5 GB per file. */
 export const MAX_FILE_SIZE = 5 * 1024 ** 3;
-/** Larger files go multipart (design: Uploads). */
+/** Larger files go multipart (docs/architecture.md: "An upload"). */
 export const SINGLE_PUT_MAX = 64 * 1024 ** 2;
 export const PART_SIZE = 16 * 1024 ** 2;
 /** Part URLs per signParts call: the client asks in batches as it goes. */

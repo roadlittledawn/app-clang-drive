@@ -14,8 +14,8 @@ const base: SearchSpec = {
 };
 
 describe("buildSearchPipeline", () => {
-  // The query's shape and boosts, as reviewed in the design. A change here is a ranking change:
-  // check it against the relevance fixture (src/__tests__/search.test.ts).
+  // The query's shape and boosts, as documented in docs/architecture.md ("Search"). A change here is
+  // a ranking change: check it against the relevance fixture (src/__tests__/search.test.ts).
   it("weighs every field and filters by access", () => {
     expect(buildSearchPipeline(base)).toMatchSnapshot();
   });

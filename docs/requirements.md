@@ -1,9 +1,8 @@
-# Clang Drive v1: Requirements
+# Clang Drive: Requirements
 
-Status: Approved
-Date: 2026-12-21
-Branch: feat/family-drive-v1
-Origin: roadlittledawn/childhood-archive#1 ("Create general file storage app")
+What Clang Drive does, as built in v1 (December 2026). The code and tests cite these numbers (R1–R57 for features, N1–N9 for qualities). Origin: roadlittledawn/childhood-archive#1. How it's built is in [architecture.md](architecture.md).
+
+When a change adds or alters behavior, update the requirement here in the same PR, and add new ones at the end of their section with the next free number.
 
 ## Problem
 
@@ -11,7 +10,7 @@ Family files are spread across Google Drive, Dropbox and a git repo of scans (ch
 
 ## Decisions
 
-Settled during planning. Don't reopen these without a reason.
+Settled during planning, with the reason. Don't reopen these without one.
 
 | Topic | Decision | Why |
 |---|---|---|
@@ -144,13 +143,16 @@ Settled during planning. Don't reopen these without a reason.
 - Stars/favorites, comments, notifications or email when something is shared
 - Public links with edit or upload rights
 
-## Open questions
+## Open and later
 
-- ~~**Long-running processing:**~~ Resolved in design: an AWS Lambda processor fed by SQS.
-- **OCR and description engine:** Claude vision (as in clang-photo-manager) vs. AWS Textract, weighing cost per page for multi-page scans. *(design)*
-- **Atlas tier:** whether the free tier's Atlas Search index limits and storage are enough. *(design; check current docs)*
-- **Recent:** should "opened by me" count toward Recent, or only uploads and edits? Currently uploads and edits only. *(user, can change after v1)*
-- **Zip downloads (R21):** a size cap for folder zips, given function limits. *(design)*
+Not done in v1, or done partly. Pick these up as new work.
+
+- **R3, the people picker:** it lists people who have signed in with a `drive` grant. Anyone else is added by email, and the share or membership waits for their first sign-in. A clang-auth endpoint that lists an app's grants would close the gap. That's a cross-repo change.
+- **Recent** counts uploads and edits only, not files you opened. Open: should opening count?
+- **Moves between drives:** moves stay within one drive (from My Files into a shared drive, for example, isn't possible).
+- **Environments:** production plus local only. Netlify previews on `*.netlify.app` can't receive the sign-in cookie. Add a `dev` stack (`api.dev.drive.`) if one is needed.
+- **MCP uploads** leave out empty folders. The web app creates them (`createFolderPath`).
+- **Video and audio:** no thumbnails or transcripts yet. HEIC files are skipped by the processor, so they get no thumbnail or text.
 
 ## Success criteria
 

@@ -2,7 +2,7 @@ import { extensionOf } from "./naming.js";
 
 /**
  * Which files may open in the browser (R22), and with what content type. Only types that can't run
- * script: no HTML, SVG, XML or anything unknown, which always download (design: Content safety).
+ * script: no HTML, SVG, XML or anything unknown, which always download (docs/security.md: "Files and links").
  * The content type comes from this list, not from what the uploading browser claimed.
  */
 const INLINE: Record<string, string> = {

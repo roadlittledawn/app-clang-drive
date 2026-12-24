@@ -17,6 +17,7 @@ Checks: `npm run typecheck && npm run lint && npm test && npm run build`.
 
 ## Docs
 
+- [Requirements](docs/requirements.md): what it does (the R/N numbers cited in code)
 - [Architecture](docs/architecture.md): how it's built, the data and access model, search ranking
 - [Development](docs/development.md): local setup, tests, schema and codegen, conventions
 - [Operations](docs/operations.md): deploys, rollback, secrets, processing, alarms

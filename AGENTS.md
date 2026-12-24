@@ -40,6 +40,7 @@ The API's schema is exported to `api/schema.graphql` (`npm run schema -w api`; a
 
 Read these before changing the matching area:
 
+- [`docs/requirements.md`](docs/requirements.md): what the app does. The R and N numbers in code and tests refer to it, so update it when behavior changes.
 - [`docs/architecture.md`](docs/architecture.md): components, the request, upload and processing flows, data model, access model, search ranking, privacy and masking.
 - [`docs/development.md`](docs/development.md): local setup, the S3 (AWS Emulator) and search (Atlas Local) tests, schema and codegen, conventions.
 - [`docs/operations.md`](docs/operations.md): deploys, rollback, secrets, the queue and janitor, one-off data scripts, alarms.

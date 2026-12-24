@@ -12,7 +12,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
-/** Presigned URLs live 15 minutes: well inside the Lambda role's credential lifetime (design: Uploads). */
+/** Presigned URLs live 15 minutes: well inside the Lambda role's credential lifetime (docs/architecture.md: "An upload"). */
 export const URL_TTL_SECONDS = 15 * 60;
 
 /**

@@ -25,13 +25,36 @@ Steps marked **(untried)** haven't been run yet. Check them the first time you u
 
 ### Web
 
-Netlify builds the production branch through its Git integration. Pull requests and `develop` get previews.
+Netlify builds `main` through its Git integration, and only `main` goes live. Pull requests into `develop` or `main` get Deploy Previews (`deploy-preview-<PR>--clang-drive.netlify.app`), and `develop` gets a branch deploy (`develop--clang-drive.netlify.app`). Previews and branch deploys call the production API, so expect sign-in to work only on `drive.clintonlangosch.com`.
 
-> **Temporary:** the production branch is `feat/family-drive-v1` while v1 is being built, so every push to that branch goes live. Once v1 is merged to `main`, set it back:
->
->     netlify api updateSite --data '{"site_id":"1707b906-efcb-4de2-9c3e-47caea72cb24","body":{"build_settings":{"repo_branch":"main"}}}'
->
-> **(untried)** in this direction. Switching the branch the other way worked.
+#### Netlify settings
+
+None of these live in the repo, and `netlify.toml` can't hold them. They're set on the `clang-drive` site, in the Netlify UI or through the API with the `netlify` CLI:
+
+| Setting | Value | In the Netlify UI |
+|---|---|---|
+| Production branch | `main` | Project configuration → Build & deploy → Continuous deployment → Branches and deploy contexts |
+| Branch deploys | `main` and `develop`. With only `main`, PRs into `develop` got no previews. | Same page |
+| Build | base `web` (package path), command `npm run build`, publish `.next` | Project configuration → Build & deploy → Continuous deployment → Build settings |
+| Deploy notifications | GitHub commit checks, and pull request comments with the preview link (deploy started, succeeded, failed) | Project configuration → Notifications → Emails and webhooks → Deploy notifications |
+
+The PR comments weren't on when the site was created, though Netlify normally adds them to new GitHub-linked sites. They were added on 2026-12-24.
+
+To read the settings back from the command line:
+
+    netlify api getSite --data '{"site_id":"1707b906-efcb-4de2-9c3e-47caea72cb24"}' \
+      | jq '.build_settings | {repo_branch, allowed_branches, package_path, cmd, dir}'
+    netlify api listHooksBySiteId --data '{"site_id":"1707b906-efcb-4de2-9c3e-47caea72cb24"}' | jq '.[] | {type, event}'
+
+To change the production branch or the branch deploys, send the whole `repo` object; `build_settings.repo_branch` alone is silently ignored:
+
+    netlify api updateSite --data '{"site_id":"1707b906-efcb-4de2-9c3e-47caea72cb24","body":{"repo":{"provider":"github","repo_path":"roadlittledawn/app-clang-drive","repo_branch":"main","installation_id":7991794,"cmd":"npm run build","dir":".next","base_rel_dir":true,"package_path":"web","allowed_branches":["main","develop"]}}}'
+
+Then check with `getSite` above that the build command, publish folder and package path are unchanged.
+
+To add a PR comment notification (types: `github_app_review_comment` for comments, `github_app_checks` for checks):
+
+    netlify api createHookBySiteId --data '{"site_id":"1707b906-efcb-4de2-9c3e-47caea72cb24","body":{"type":"github_app_review_comment","event":"deploy_created","data":{}}}'
 
 Check that a deploy finished:
 
@@ -41,7 +64,7 @@ Look for `"state": "ready"` and the commit you expect.
 
 ### API
 
-- **CI (untried):** a push to `main` that touches `api/` or `infra/` runs `.github/workflows/deploy-api.yml`. It builds, runs `sam deploy` through the GitHub OIDC role, then checks `/health` and `/graphql`. The `production` environment's secrets and variables are set. The workflow first runs once v1 reaches `main`. Run it by hand with `gh workflow run deploy-api.yml`.
+- **CI:** a push to `main` that touches `api/` or `infra/` runs `.github/workflows/deploy-api.yml`. It builds, runs `sam deploy` through the GitHub OIDC role, then checks `/health` and `/graphql`. Run it by hand with `gh workflow run deploy-api.yml`. If it fails at "configure-aws-credentials", the GitHub sign-in to AWS is broken, not the code: see step 1 of [infra/README.md](../infra/README.md) for what each error means. Changes to `infra/github-deploy.yaml` aren't deployed by CI; apply them by hand with the command there.
 - **By hand:** this is how v1 was deployed. It needs `samconfig.local.toml` (gitignored, see `infra/README.md`):
 
   ```sh

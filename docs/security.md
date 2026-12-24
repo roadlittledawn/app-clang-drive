@@ -48,7 +48,7 @@ Editors can set it on any file or folder (R56). For that item and everything ins
 
 Use it for tax returns, IDs, medical and bank papers. It's the real protection; masking (below) is a backstop.
 
-It can also be set as a file starts uploading (`skipContents` on `beginUpload`), so the processor never reads the file at all. The MCP server's `upload_files` uses this when you ask for files to stay unread (`dont_read_contents`). Setting it on a file after its upload finishes leaves a moment in which the processor may already have read the file and sent it to Claude.
+It can also be set as a file starts uploading (`skipContents` on `beginUpload`), so the processor never reads the file at all. The web app's Upload menu offers it ("Files, unread…" and "A folder, unread…"; drag and drop doesn't), and the MCP server's `upload_files` uses it when you ask for files to stay unread (`dont_read_contents`). Setting it on a file after its upload finishes leaves a moment in which the processor may already have read the file and sent it to Claude.
 
 ## Masking
 

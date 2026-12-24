@@ -75,6 +75,16 @@ describe("UploadTray", () => {
     await expectAccessible();
   });
 
+  it("marks files uploaded unread (R56)", async () => {
+    const { manager, until, step } = controllableManager();
+    render(<Harness manager={manager} />);
+    await step(() => manager.add([file("1040.pdf")], dest, { skipContents: true }));
+    await step(() => manager.add([file("photo.jpg")], dest));
+    await until("1040.pdf");
+    expect(screen.getAllByText("(contents not read)")).toHaveLength(1);
+    await expectAccessible();
+  });
+
   it("explains a failure in signal red, announces it, and retries the file", async () => {
     const { manager, pending, until, step } = controllableManager();
     render(<Harness manager={manager} />);

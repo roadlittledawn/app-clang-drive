@@ -135,7 +135,7 @@ export type FolderQueryVariables = Exact<{
 }>;
 
 
-export type FolderQuery = { folder: { myRole: Role, nextCursor: string | null, drive: { id: string, name: string, kind: DriveKind, myRole: Role }, folder: { id: string, name: string, path: Array<{ id: string, name: string }> } | null, items: Array<{ id: string, kind: ItemKind, name: string, size: number | null, category: string | null, ext: string | null, modifiedAt: string, uploaderName: string, skipContents: boolean, thumbnailUrl: string | null }> } };
+export type FolderQuery = { folder: { myRole: Role, nextCursor: string | null, drive: { id: string, name: string, kind: DriveKind, myRole: Role }, folder: { id: string, name: string, contentsPrivate: boolean, path: Array<{ id: string, name: string }> } | null, items: Array<{ id: string, kind: ItemKind, name: string, size: number | null, category: string | null, ext: string | null, modifiedAt: string, uploaderName: string, skipContents: boolean, thumbnailUrl: string | null }> } };
 
 export type CreateFolderPathMutationVariables = Exact<{
   driveId: string | number;
@@ -633,6 +633,7 @@ export const FolderDocument = new TypedDocumentString(`
     folder {
       id
       name
+      contentsPrivate
       path {
         id
         name

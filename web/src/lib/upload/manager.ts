@@ -26,6 +26,8 @@ export interface UploadEntry {
   waiting?: boolean;
   error?: string;
   destination: Destination;
+  /** Uploaded with "Don't read contents" on (R56). */
+  unread?: boolean;
 }
 
 /** Files uploading at once (each large file also sends 4 parts at once). */
@@ -60,7 +62,9 @@ export class UploadManager {
 
   getSnapshot = (): readonly UploadEntry[] => this.entries;
 
-  add(files: Iterable<File | PathedFile>, destination: Destination): void {
+  /** Queues files; with skipContents they're uploaded with "Don't read contents" on (R56). */
+  add(files: Iterable<File | PathedFile>, destination: Destination, opts: { skipContents?: boolean } = {}): void {
+    const unread = !!opts.skipContents;
     for (const f of files) {
       const { file, relativePath } = f instanceof File || !("file" in f) ? { file: f as File, relativePath: undefined } : f;
       const id = `u${++this.seq}`;
@@ -68,13 +72,13 @@ export class UploadManager {
         id,
         new FileUpload(
           file,
-          { driveId: destination.driveId, parentId: destination.parentId, relativePath },
+          { driveId: destination.driveId, parentId: destination.parentId, relativePath, ...(unread ? { skipContents: true } : {}) },
           this.deps,
           (loaded) => this.update(id, { loaded }),
           (waiting) => this.update(id, { waiting }),
         ),
       );
-      this.entries = [...this.entries, { id, name: file.name, size: file.size, loaded: 0, status: "queued", destination, relativePath }];
+      this.entries = [...this.entries, { id, name: file.name, size: file.size, loaded: 0, status: "queued", destination, relativePath, ...(unread ? { unread } : {}) }];
     }
     this.emit();
     this.pump();

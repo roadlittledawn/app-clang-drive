@@ -9,7 +9,7 @@ import { useRestoreItems, useTrashItems } from "@/lib/hooks/trash";
 import { useToasts } from "@/components/toast/toast-provider";
 import { driveHref } from "@/components/shell/nav";
 import { DropOverlay, type Dropped } from "@/components/upload/drop-overlay";
-import { UploadButton } from "@/components/upload/upload-button";
+import { UploadButton, type UploadOptions } from "@/components/upload/upload-button";
 import { useUploads } from "@/components/upload/upload-provider";
 import type { PathedFile } from "@/lib/upload/manager";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -258,7 +258,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
 
   const shared = drive.kind === "SHARED";
   const destination = { driveId, parentId: folder?.id ?? null, folderName: title };
-  const upload = (files: (File | PathedFile)[]) => uploads.add(files, destination);
+  const upload = (files: (File | PathedFile)[], opts: UploadOptions = {}) => uploads.add(files, destination, opts);
   const onDrop = ({ files, emptyFolders = [], unreadable }: Dropped) => {
     for (const path of unreadable) uploads.reject(path, "Couldn't be read from your computer.", destination);
     if (files.length) upload(files);
@@ -312,7 +312,7 @@ export function FolderView({ driveId, folderId }: { driveId: string; folderId?: 
                 </button>
               )}
               {editable && (
-                <UploadButton onFiles={upload} />
+                <UploadButton onFiles={upload} folderUnread={!!folder?.contentsPrivate} />
               )}
             </>
           }

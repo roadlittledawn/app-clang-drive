@@ -11,7 +11,7 @@ function setup(opts: { failFirst?: string[] } = {}) {
   let peak = 0;
   const failOnce = new Set(opts.failFirst);
   const api: UploadApi = {
-    begin: async (i) => ({ item: { id: i.name, name: i.name }, method: "SINGLE", url: `put:${i.name}`, contentType: "text/plain", partSize: null, partCount: null }),
+    begin: vi.fn(async (i: Parameters<UploadApi["begin"]>[0]) => ({ item: { id: i.name, name: i.name }, method: "SINGLE", url: `put:${i.name}`, contentType: "text/plain", partSize: null, partCount: null }) as const),
     signParts: async () => [],
     complete: async (id) => ({ id, name: id === "taken.txt" ? "taken (1).txt" : id }),
     abort: vi.fn(async () => true),
@@ -47,6 +47,22 @@ function setup(opts: { failFirst?: string[] } = {}) {
 }
 
 describe("UploadManager", () => {
+  it("uploads files unread when asked, marking them in the list (R56)", async () => {
+    const { m, api, release } = setup();
+    m.add([file("1040.pdf")], dest, { skipContents: true });
+    m.add([file("photo.jpg")], dest);
+    await release();
+    const begun = vi.mocked(api.begin).mock.calls.map(([i]) => [i.name, i.skipContents]);
+    expect(begun).toEqual([
+      ["1040.pdf", true],
+      ["photo.jpg", undefined],
+    ]);
+    expect(m.getSnapshot().map((e) => [e.name, !!e.unread])).toEqual([
+      ["1040.pdf", true],
+      ["photo.jpg", false],
+    ]);
+  });
+
   it(`uploads ${FILE_CONCURRENCY} files at a time and refreshes each destination as files finish`, async () => {
     const { m, done, release, statuses, peak } = setup();
     m.add(["a", "b", "c", "d", "e"].map((n) => file(`${n}.txt`)), dest);

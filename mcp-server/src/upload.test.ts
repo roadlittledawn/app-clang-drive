@@ -134,6 +134,27 @@ describe("upload_files (R55)", () => {
     expect(nested.files.map((f: { goes_to: string }) => f.goes_to)).toEqual(["Family / Travel / Trip / Day 1", "Family / Travel / Trip"]);
   });
 
+  it("uploads files unread when asked, saying so in the plan (R56)", async () => {
+    const b = backend();
+    const { upload } = await connect(b);
+    const items = [{ path: nodePath.join(dir, "note.txt") }, { path: nodePath.join(dir, "Trip"), dont_read_contents: true }];
+
+    const plan = (await upload({ items, drive_id: "d1" })).json();
+    expect(plan).toMatchObject({ searchable_and_ai_described: 1, not_read: 2 });
+    expect(plan.files.map((f: { dont_read_contents?: boolean }) => !!f.dont_read_contents)).toEqual([false, true, true]);
+    await upload({ drive_id: "d1", confirm_plan_id: plan.plan_id });
+    expect(b.calls.filter((c) => c.op === "beginUpload").map((c) => (c.vars.i as { skipContents?: boolean }).skipContents)).toEqual([undefined, true, true]);
+
+    // For the whole plan at once.
+    const all = (await upload({ items: [{ path: nodePath.join(dir, "note.txt") }], drive_id: "d1", dont_read_contents: true })).json();
+    expect(all).toMatchObject({ searchable_and_ai_described: 0, not_read: 1 });
+  });
+
+  it("tells the client files are read and described by AI unless it sets dont_read_contents", async () => {
+    const { client } = await connect(backend());
+    expect(client.getInstructions()).toContain("set dont_read_contents");
+  });
+
   it("refuses folder names that climb out, and a planning call with nothing to plan", async () => {
     expect(cleanFolder(" 2019 / W2s/ ")).toBe("2019/W2s");
     expect(cleanFolder("")).toBeNull();

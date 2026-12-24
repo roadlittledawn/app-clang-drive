@@ -5,7 +5,7 @@ export interface ProcessingQueue {
   enqueue(itemIds: string[]): Promise<void>;
 }
 
-/** The SQS queue (design: Processing pipeline). Sends in batches of 10, the most SQS takes. */
+/** The SQS queue (docs/architecture.md: "A processing run"). Sends in batches of 10, the most SQS takes. */
 export class SqsProcessingQueue implements ProcessingQueue {
   constructor(
     private readonly sqs: Pick<SQSClient, "send">,

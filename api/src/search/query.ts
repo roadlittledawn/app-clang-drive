@@ -31,7 +31,7 @@ const FUZZY = { maxEdits: 1, prefixLength: 1, maxExpansions: 50 };
 const DAY_MS = 86_400_000;
 
 /**
- * Scored clauses (design: Search). Boosts set the tiers from R41: the name, then curated metadata
+ * Scored clauses (docs/architecture.md: "Search"). Boosts set the tiers from R41: the name, then curated metadata
  * (tags, description, people, place), then who uploaded it and where it is, then the text inside.
  * Matching several fields adds up, so a strong all-round match beats one weak name match.
  */

@@ -36,22 +36,18 @@ Run from the repo root:
 
 The API's schema is exported to `api/schema.graphql` (`npm run schema -w api`; a test fails when it's stale). The web app's types are generated from it into `web/src/gql/` (`npm run codegen -w web`; CI fails when they're stale). Write web queries with ``graphql(`...`)`` from `@/gql` and pass them to `gql()`.
 
-## S3 tests
+## Docs
 
-The API's upload tests run against the [AWS Emulator](https://github.com/aws/aws-emulator) and skip when it isn't running (CI always runs them). On macOS it runs in Docker:
+Read these before changing the matching area:
 
-1. Build the image and start it on loopback, as in the emulator's container guide (`docker run … -p 127.0.0.1:9297:9297 … aws-emulator`).
-2. Put the connect variables in `~/.aws/emulator/9297.env`: `AWS_ENDPOINT_URL=https://127.0.0.1:9297`, the emulator's `config` and `emulator_credentials` files, `AWS_REGION=us-east-1`, `NODE_EXTRA_CA_CERTS` set to its `ca.pem`, and the real AWS credential variables unset.
-3. `( . ~/.aws/emulator/9297.env && npm test -w api )`
+- [`docs/requirements.md`](docs/requirements.md): what the app does. The R and N numbers in code and tests refer to it, so update it when behavior changes.
+- [`docs/architecture.md`](docs/architecture.md): components, the request, upload and processing flows, data model, access model, search ranking, privacy and masking.
+- [`docs/development.md`](docs/development.md): local setup, the S3 (AWS Emulator) and search (Atlas Local) tests, schema and codegen, conventions.
+- [`docs/operations.md`](docs/operations.md): deploys, rollback, secrets, the queue and janitor, one-off data scripts, alarms.
+- [`docs/security.md`](docs/security.md): sign-in, roles, what API keys can't do, "Don't read contents", masking, what goes to Anthropic.
 
-The tests use only a loopback endpoint, so they can't reach real AWS.
+Tests that need the AWS Emulator or Atlas Local skip when those aren't running. Run both before calling API work done:
 
-## Search tests
+    ( . ~/.aws/emulator/9297.env && export ATLAS_LOCAL_URI="mongodb://127.0.0.1:27018/?directConnection=true" && npm test -w api )
 
-Search runs on Atlas Search, so its tests (including the relevance fixture in `api/src/search/relevance.fixture.ts`) need [MongoDB Atlas Local](https://hub.docker.com/r/mongodb/mongodb-atlas-local). They skip when it isn't running; CI always runs them.
-
-1. `docker run -d --name atlas-local -p 127.0.0.1:27018:27017 mongodb/mongodb-atlas-local:8`
-2. `ATLAS_LOCAL_URI="mongodb://127.0.0.1:27018/?directConnection=true" npm test -w api`
-
-The search index is defined in `api/src/search/index-definition.ts`. After changing it, apply it to production with `AWS_PROFILE=admin npm run search-index -w api`. A change to the query's boosts shows up in the query builder's snapshot: check it against the relevance fixture before accepting it.
-
+Production data changes go through a throwaway `api/scripts/*.tmp.ts` with a dry run first (see operations.md), and only with the user's go-ahead.

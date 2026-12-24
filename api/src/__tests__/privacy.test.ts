@@ -79,6 +79,24 @@ describe.skipIf(!hasEmulator)("Don't read contents (R56) and masking (R57)", () 
     expect(await item(id)).toMatchObject({ skipContents: false, contentsPrivate: true, contentsPrivateFrom: { name: "Taxes" }, hasText: false, description: null, processing: { status: "DONE", ai: "PRIVATE" } });
   });
 
+  it("can mark a file private as it starts uploading, so it's never read", async () => {
+    const d = await personal();
+    const body = returnPdf();
+    const t = (await c.ok("alice", BEGIN, { i: { driveId: d, name: "1040.pdf", size: body.length, skipContents: true } })).beginUpload;
+    expect(await doc(t.item.id)).toMatchObject({ skipContents: true, contentsPrivate: true });
+    expect((await fetch(t.url, { method: "PUT", body, headers: { "content-type": t.contentType } })).status).toBe(200);
+    await c.ok("alice", COMPLETE, { id: t.item.id });
+
+    expect(await processItem(deps, t.item.id)).toBe("done");
+    expect(calls).toEqual([]);
+    expect((await doc(t.item.id))!.extractedText).toBeUndefined();
+    expect(await item(t.item.id)).toMatchObject({ skipContents: true, contentsPrivate: true, hasText: false, processing: { status: "DONE", ai: "PRIVATE" } });
+
+    // Without it, a file follows its folder as before.
+    const other = await upload(d, undefined, "notes.pdf", returnPdf());
+    expect(await item(other)).toMatchObject({ skipContents: false, contentsPrivate: false });
+  });
+
   it("still makes thumbnails for private images, without AI", async () => {
     const d = await personal();
     const f = await mkdir(d, "IDs");

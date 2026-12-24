@@ -1,5 +1,5 @@
 /**
- * The relevance fixture (design: Testing): a small family library and the results each query
+ * The relevance fixture (docs/architecture.md: "Search"): a small family library and the results each query
  * must give. It checks the ranking (R41), typo and prefix matching (R42), filters (R44) and access
  * (R45) against real Atlas Search. When ranking changes, this decides whether it got better.
  */

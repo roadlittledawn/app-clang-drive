@@ -35,7 +35,7 @@ export class BadZipCursorError extends Error {}
 
 /**
  * One page of a folder zip (R21): every ready, untrashed file below the folder, in a fixed order,
- * with links to fetch each one. The browser builds the zip (design: Zip downloads).
+ * with links to fetch each one. The browser builds the zip (docs/architecture.md: "Downloads, previews and zips").
  */
 export async function zipManifestPage(
   items: ItemsRepository,

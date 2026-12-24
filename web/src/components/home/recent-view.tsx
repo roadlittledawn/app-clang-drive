@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { formatBytes, formatModified } from "@/lib/format";
 import { useMe } from "@/lib/hooks/drives";
 import { useRecent, type RecentItem } from "@/lib/hooks/home";
+import { refocusItem } from "@/lib/focus";
 
 /** Where a file lives, as far as the user can see it: "My Files / Taxes", or "Shared with me / …". */
 export function locationOf(item: Pick<RecentItem, "drive" | "path">): string {
@@ -103,6 +104,7 @@ export function RecentView() {
               >
                 <button
                   type="button"
+                  data-item-id={item.id}
                   onClick={() => setParams({ item: item.id, preview: undefined })}
                   onDoubleClick={() => setParams({ preview: item.id })}
                   aria-current={item.id === itemId ? "true" : undefined}
@@ -137,7 +139,10 @@ export function RecentView() {
         <DetailsPanel
           key={itemId}
           itemId={itemId}
-          onClose={() => setParams({ item: undefined })}
+          onClose={() => {
+            setParams({ item: undefined });
+            refocusItem(itemId);
+          }}
           onPreview={(item) => setParams({ preview: item.id })}
         />
       )}

@@ -8,6 +8,7 @@ import { NewDriveForm } from "@/components/drives/new-drive-form";
 import { initials, useDrives, type DriveSummary } from "@/lib/hooks/drives";
 import { driveHref, isActive, splitDrives } from "./nav";
 import { StorageSummary } from "./storage-summary";
+import { Wordmark } from "@/components/brand/wordmark";
 
 function NavLink({ href, icon, children }: { href: string; icon?: ReactNode; children: ReactNode }) {
   const pathname = usePathname();
@@ -72,8 +73,8 @@ export function Rail() {
 
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-6 px-3 py-5">
-      <Link href="/" className="px-3 font-display text-2xl italic leading-none tracking-tight text-ink">
-        Clang Drive
+      <Link href="/" className="px-3 text-[1.75rem]">
+        <Wordmark />
       </Link>
 
       <div className="flex flex-col gap-0.5">

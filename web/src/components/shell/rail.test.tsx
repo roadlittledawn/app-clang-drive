@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DriveSummary } from "@/lib/hooks/drives";
 import { Rail } from "./rail";
+import { expectAccessible } from "@/test/axe";
 
 const nav = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
@@ -49,6 +50,7 @@ describe("Rail", () => {
     expect(links.map((l) => l.textContent?.startsWith("Family") || l.textContent?.startsWith("Recipes"))).toEqual([true, true]);
     expect(links[0]).toHaveProperty("pathname", "/drive/s1");
     expect(links[1]).toHaveProperty("pathname", "/drive/s2");
+    await expectAccessible();
   });
 
   it("shows up to three member initials and a count for the rest", async () => {

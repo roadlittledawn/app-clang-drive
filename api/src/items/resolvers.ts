@@ -7,6 +7,8 @@ import { repos } from "../graphql/context.js";
 import { gqlError } from "../graphql/errors.js";
 import { cleanItemName } from "../graphql/validate.js";
 import { MAX_DEPTH, NameTakenError, type ItemDoc } from "./repository.js";
+import { heldByUpload, releaseAbandonedUploads } from "../files/held-names.js";
+import { ensureFolderPath } from "./folder-path.js";
 import { decodeCursor, encodeCursor, type SortField, type SortSpec } from "./sort.js";
 
 export const itemSchema = /* GraphQL */ `
@@ -21,6 +23,12 @@ export const itemSchema = /* GraphQL */ `
   extend type Mutation {
     "Creates a folder (editors). parentId null = the drive's root."
     createFolder(driveId: ID!, parentId: ID, name: String!): Item!
+    """
+    Makes sure the folders along path ("Trip/Day 1") exist under parentId, creating the missing
+    ones (editors), and returns the deepest. For a folder upload's empty folders; folders that
+    hold files are created by beginUpload's relativePath.
+    """
+    createFolderPath(driveId: ID!, parentId: ID, path: String!): Item!
   }
 
   enum ItemKind {
@@ -169,6 +177,8 @@ export const itemResolvers = {
       if (parent && parent.ancestors.length + 1 >= MAX_DEPTH) {
         throw gqlError("BAD_USER_INPUT", `Folders can be nested at most ${MAX_DEPTH} levels deep.`);
       }
+      const held = await releaseAbandonedUploads(ctx, drive._id, parent?._id ?? null, [name]);
+      if (held.length) throw heldByUpload(held);
       try {
         return await repos(ctx).items.createFolder({
           driveId: drive._id,
@@ -183,6 +193,19 @@ export const itemResolvers = {
         }
         throw err;
       }
+    },
+    createFolderPath: async (
+      _root: unknown,
+      args: { driveId: string; parentId?: string | null; path: string },
+      ctx: Ctx,
+    ): Promise<ItemDoc> => {
+      const { drive, folder: parent } = await loadPlace(ctx, args.driveId, args.parentId);
+      const role = await roleOn(ctx, drive, parent);
+      if (role === "none") throw notFound();
+      if (!can(role, "createFolder")) throw gqlError("FORBIDDEN", "You can view this folder but not add to it.");
+      const deepest = await ensureFolderPath(ctx, drive, parent, args.path);
+      if (!deepest) throw gqlError("BAD_USER_INPUT", "path must name at least one folder.");
+      return deepest;
     },
   },
 

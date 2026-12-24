@@ -4,6 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicView } from "./public-view";
+import { expectAccessible } from "@/test/axe";
 
 const zip = vi.hoisted(() => ({ zipPublicFolder: vi.fn(async () => {}) }));
 vi.mock("@/lib/zip/start", () => zip);
@@ -72,6 +73,7 @@ describe("PublicView (R34)", () => {
     expect(nav.push).toHaveBeenLastCalledWith("/s/tok?folder=n1", { scroll: false });
     await user.click(within(list).getByRole("button", { name: /^Beach\.jpg/ }));
     expect(nav.push).toHaveBeenLastCalledWith("/s/tok?preview=b1", { scroll: false });
+    await expectAccessible();
   });
 
   it("shows the path from the linked folder down, inside a subfolder", async () => {

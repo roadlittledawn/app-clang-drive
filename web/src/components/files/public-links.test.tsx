@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/graphql";
 import type { LinkEntry } from "@/lib/hooks/links";
 import { PublicLinks } from "./public-links";
+import { expectAccessible } from "@/test/axe";
 
 const api = vi.hoisted(() => ({ gql: vi.fn() }));
 vi.mock("@/lib/api/graphql", async (orig) => ({ ...(await orig<object>()), gql: api.gql }));
@@ -67,6 +68,7 @@ describe("PublicLinks", () => {
     expect(within(list).getByText(/Made by Alice/)).toBeTruthy();
     await user.click(within(list).getByRole("button", { name: /Turn off the link/ }));
     expect(calls).toEqual([{ op: "revoke", vars: { id: "l1" } }]);
+    await expectAccessible();
   });
 
   it("says why it couldn't make one", async () => {

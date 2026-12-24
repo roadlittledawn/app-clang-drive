@@ -50,6 +50,20 @@ const pairs: [fg: string, bg: string, min: number][] = [
   ["signal", "paper-raised", TEXT],
   ["rule-strong", "paper", UI],
   ["rule-strong", "paper-raised", UI],
+  // Selected rows and pressed toggles (accent-soft) hold text, muted dates and sizes included.
+  ["ink", "accent-soft", TEXT],
+  ["ink-muted", "accent-soft", TEXT],
+  // Hover and sunken fills.
+  ["accent", "paper-sunken", TEXT],
+  ["signal", "paper-sunken", TEXT],
+  ["rule-strong", "paper-sunken", UI],
+  // Errors on their soft fill.
+  ["signal", "signal-soft", TEXT],
+  ["ink", "signal-soft", TEXT],
+  // Switches: the track against the panel, the knob against the track, in both states.
+  ["accent", "paper-raised", UI],
+  ["ink-muted", "paper-sunken", UI],
+  ["on-accent", "accent", UI],
 ];
 
 describe("design tokens", () => {

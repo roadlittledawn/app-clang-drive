@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { locationHref, SearchResults, type Hit } from "./search-results";
+import { expectAccessible } from "@/test/axe";
 
 afterEach(cleanup);
 
@@ -35,7 +36,7 @@ describe("locationHref", () => {
 });
 
 describe("SearchResults", () => {
-  it("shows the name, where it lives, and the matching passage with the words marked", () => {
+  it("shows the name, where it lives, and the matching passage with the words marked", async () => {
     const parts = [
       { text: "Six apples, ", hit: false },
       { text: "cinnamon", hit: true },
@@ -47,5 +48,6 @@ describe("SearchResults", () => {
     expect(within(link).getByText("Family / Grandma's Recipes")).toBeTruthy();
     expect(within(link).getByText("cinnamon").tagName).toBe("MARK");
     expect(link.textContent).toContain("2.0 KB · Mom · Mar 4, 2019");
+    await expectAccessible();
   });
 });

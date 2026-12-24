@@ -6,7 +6,9 @@ import type { DriveDoc } from "../drives/repository.js";
 import { repos } from "../graphql/context.js";
 import { gqlError } from "../graphql/errors.js";
 import { cleanItemName } from "../graphql/validate.js";
-import { FileInTheWayError, MAX_DEPTH, NameTakenError, type ItemDoc } from "../items/repository.js";
+import { NameTakenError, type ItemDoc } from "../items/repository.js";
+import { ensureFolderPath } from "../items/folder-path.js";
+import { discardUpload, releaseAbandonedUploads } from "./held-names.js";
 import { categoryOf, cleanMimeType } from "./naming.js";
 import { itemFor } from "../items/organize.js";
 import { deliveryFor } from "./disposition.js";
@@ -15,11 +17,9 @@ import { BadZipCursorError, zipManifestPage } from "./zip.js";
 
 /** R17: up to 5 GB per file. */
 export const MAX_FILE_SIZE = 5 * 1024 ** 3;
-/** Larger files go multipart (design: Uploads). */
+/** Larger files go multipart (docs/architecture.md: "An upload"). */
 export const SINGLE_PUT_MAX = 64 * 1024 ** 2;
 export const PART_SIZE = 16 * 1024 ** 2;
-/** Folders in one relativePath. */
-export const MAX_FOLDERS_IN_PATH = 50;
 /** Part URLs per signParts call: the client asks in batches as it goes. */
 export const MAX_PARTS_PER_CALL = 100;
 
@@ -101,6 +101,11 @@ export const fileSchema = /* GraphQL */ `
     mimeType: String
     "Folder upload: the folders between parentId and the file, such as Trip/Day 1 (without the file's name)."
     relativePath: String
+    """
+    Turns "Don't read contents" on for this file from the start (R56), so nothing is read from it or
+    sent to AI, not even once. Leave it out to follow the folder it goes into.
+    """
+    skipContents: Boolean
   }
 
   enum UploadMethod {
@@ -185,13 +190,7 @@ async function loadUpload(ctx: Ctx, itemId: string): Promise<{ item: ItemDoc; dr
   return { item, drive };
 }
 
-/** Throws away an upload that can't complete: its bytes in S3 and its item. */
-async function discard(ctx: Ctx, item: ItemDoc): Promise<void> {
-  const store = files(ctx);
-  if (item.upload) await store.abortMultipart(item.s3Key!, item.upload.uploadId);
-  await store.delete(item.s3Key!);
-  await repos(ctx).items.deleteUploading(item._id);
-}
+const discard = discardUpload;
 
 export const fileResolvers = {
   Query: {
@@ -219,7 +218,16 @@ export const fileResolvers = {
       _root: unknown,
       {
         input,
-      }: { input: { driveId: string; parentId?: string | null; name: string; size: number; mimeType?: string | null; relativePath?: string | null } },
+      }: { input: {
+          driveId: string;
+          parentId?: string | null;
+          name: string;
+          size: number;
+          mimeType?: string | null;
+          relativePath?: string | null;
+          skipContents?: boolean | null;
+        };
+      },
       ctx: Ctx,
     ): Promise<Ticket> => {
       const { drives, items } = repos(ctx);
@@ -242,32 +250,10 @@ export const fileResolvers = {
       const mimeType = cleanMimeType(input.mimeType);
 
       // Folder upload: walk (and create) the folders under the parent.
-      const segments = (input.relativePath ?? "").split("/").filter((p) => p !== "");
-      if (segments.length > MAX_FOLDERS_IN_PATH) {
-        throw gqlError("BAD_USER_INPUT", `A folder upload can be at most ${MAX_FOLDERS_IN_PATH} folders deep.`);
-      }
-      const folderNames = segments.map((p) => cleanItemName(p, "Folder name"));
-      if ((parent?.ancestors.length ?? -1) + 1 + folderNames.length >= MAX_DEPTH) {
-        throw gqlError("BAD_USER_INPUT", `Folders can be nested at most ${MAX_DEPTH} levels deep.`);
-      }
-      for (const folderName of folderNames) {
-        try {
-          parent = await items.ensureFolder({
-            driveId: drive._id,
-            parent,
-            name: folderName,
-            userId: ctx.auth.userId,
-            userName: ctx.auth.name ?? ctx.auth.email,
-          });
-        } catch (err) {
-          if (err instanceof FileInTheWayError) {
-            throw gqlError("CONFLICT", `A file named "${folderName}" is where the folder "${err.path}" would go. Rename it, then try again.`, {
-              reason: "FILE_IN_THE_WAY",
-            });
-          }
-          throw err;
-        }
-      }
+      parent = await ensureFolderPath(ctx, drive, parent, input.relativePath);
+
+      // An abandoned upload of the same name gives it up, so this file isn't numbered "(1)" for nothing.
+      await releaseAbandonedUploads(ctx, drive._id, parent?._id ?? null, [name]);
 
       let item: ItemDoc;
       try {
@@ -281,6 +267,7 @@ export const fileResolvers = {
           category: categoryOf(name, mimeType),
           userId: ctx.auth.userId,
           userName: ctx.auth.name ?? ctx.auth.email,
+          skipContents: !!input.skipContents,
         });
       } catch (err) {
         if (err instanceof NameTakenError) throw gqlError("CONFLICT", `Too many files named "${name}" here.`, { reason: "NAME_TAKEN" });
@@ -323,6 +310,7 @@ export const fileResolvers = {
       }
       const store = files(ctx);
       const { uploadId } = item.upload;
+      await repos(ctx).items.touchUpload(item._id);
       return Promise.all(numbers.map(async (partNumber) => ({ partNumber, url: await store.presignPart(item.s3Key!, uploadId, partNumber) })));
     },
 

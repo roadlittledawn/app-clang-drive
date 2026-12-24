@@ -9,6 +9,7 @@ import { repos } from "../graphql/context.js";
 import { gqlError } from "../graphql/errors.js";
 import { cleanItemName, cleanName } from "../graphql/validate.js";
 import { parseDate } from "../search/syntax.js";
+import { heldByUpload, releaseAbandonedUploads } from "../files/held-names.js";
 import { MAX_DEPTH, NameTakenError, type ItemDoc, type MetadataChange } from "./repository.js";
 
 /** Renaming, moving and describing items (R18, R19, N9). */
@@ -19,12 +20,16 @@ export const organizeSchema = /* GraphQL */ `
   }
 
   extend type Mutation {
-    "Renames a file or folder (editors). A file's type follows its new extension."
+    """
+    Renames a file or folder (editors). A file's type follows its new extension. A name held by an
+    upload still in progress is refused (CONFLICT, NAME_HELD_BY_UPLOAD); one held by an upload idle
+    for over an hour is freed (the upload is discarded). The same goes for moves and new folders.
+    """
     renameItem(id: ID!, name: String!): Item!
     """
     Moves items into a folder (parentId) or the root of driveId (editors, on the items and the
     destination). Moves stay within a drive for now. Nothing moves if any name is already taken
-    there (CONFLICT, NAME_TAKEN) or a folder would go inside itself (MOVE_CYCLE).
+    there (CONFLICT, NAME_TAKEN, or NAME_HELD_BY_UPLOAD) or a folder would go inside itself (MOVE_CYCLE).
     """
     moveItems(ids: [ID!]!, driveId: ID!, parentId: ID): [Item!]!
     "Edits a file or folder's description, tags, people, place and date (editors). Fields left out don't change."
@@ -174,6 +179,8 @@ export const organizeResolvers = {
       if (name === item.name) return item;
       const fileFields =
         item.kind === "file" ? { ext: extensionOf(name), category: categoryOf(name, item.mimeType ?? "application/octet-stream") } : {};
+      const held = await releaseAbandonedUploads(ctx, item.driveId, item.parentId, [name]);
+      if (held.length) throw heldByUpload(held);
       try {
         return await repos(ctx).items.rename(item, name, ctx.auth.userId, fileFields);
       } catch (err) {
@@ -235,6 +242,8 @@ export const organizeResolvers = {
         else seen.set(key, i.name);
       }
       if (twice.length) throw nameTaken(twice);
+      const held = await releaseAbandonedUploads(ctx, drive._id, destParentId, toMove.map((i) => i.name));
+      if (held.length) throw heldByUpload(held);
       const taken = await items.namesTaken(drive._id, destParentId, toMove.map((i) => i.name), toMove.map((i) => i._id));
       if (taken.length) throw nameTaken(taken);
 

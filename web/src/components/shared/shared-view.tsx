@@ -12,6 +12,7 @@ import { LoadMore } from "@/components/ui/load-more";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatBytes, formatModified } from "@/lib/format";
 import { useSharedWithMe } from "@/lib/hooks/shares";
+import { refocusItem } from "@/lib/focus";
 
 /** Files and folders others shared with you, newest first, with who shared them and when (R31). */
 export function SharedView() {
@@ -98,6 +99,7 @@ export function SharedView() {
                 ) : (
                   <button
                     type="button"
+                    data-item-id={item.id}
                     onClick={() => setParams({ item: item.id, preview: undefined })}
                     onDoubleClick={() => setParams({ preview: item.id })}
                     aria-current={item.id === itemId ? "true" : undefined}
@@ -126,7 +128,10 @@ export function SharedView() {
         <DetailsPanel
           key={itemId}
           itemId={itemId}
-          onClose={() => setParams({ item: undefined })}
+          onClose={() => {
+            setParams({ item: undefined });
+            refocusItem(itemId);
+          }}
           onPreview={(item) => setParams({ preview: item.id })}
         />
       )}

@@ -46,7 +46,7 @@ export function TokenInput({
                 type="button"
                 onClick={() => onChange(values.filter((x) => x !== v))}
                 aria-label={`Remove ${v}`}
-                className="grid size-5 place-items-center rounded-full text-ink-muted hover:bg-rule hover:text-ink"
+                className="grid size-6 place-items-center rounded-full text-ink-muted hover:bg-rule hover:text-ink"
               >
                 <X size={12} aria-hidden />
               </button>

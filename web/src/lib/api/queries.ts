@@ -57,8 +57,17 @@ export const FolderQuery = graphql(`
         modifiedAt
         uploaderName
         skipContents
+        thumbnailUrl
       }
       nextCursor
+    }
+  }
+`);
+
+export const CreateFolderPathMutation = graphql(`
+  mutation CreateFolderPath($driveId: ID!, $parentId: ID, $path: String!) {
+    createFolderPath(driveId: $driveId, parentId: $parentId, path: $path) {
+      id
     }
   }
 `);

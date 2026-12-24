@@ -13,7 +13,7 @@
   --color-paper-raised: light-dark(oklch(95.2% 0.01 80), oklch(21% 0.01 70));
   --color-paper-sunken: light-dark(oklch(92.4% 0.012 80), oklch(25.5% 0.011 70));
   --color-rule: light-dark(oklch(88% 0.012 78), oklch(31% 0.011 70));
-  --color-rule-strong: light-dark(oklch(62% 0.014 75), oklch(52% 0.012 75));
+  --color-rule-strong: light-dark(oklch(59% 0.014 75), oklch(55% 0.012 75));
 
   /* Ink: text. */
   --color-ink: light-dark(oklch(23.5% 0.016 65), oklch(92.5% 0.012 82));
@@ -38,9 +38,10 @@
   --color-cat-media: light-dark(oklch(52% 0.08 310), oklch(70% 0.07 310));
   --color-cat-other: light-dark(oklch(55% 0.015 70), oklch(68% 0.012 70));
 
-  /* Type: Newsreader for display, Hanken Grotesk for UI and data. */
-  --font-display: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
-  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  /* Type: Schibsted Grotesk for headings and drive names (bold, tight), Atkinson Hyperlegible Next for
+     the interface and data. */
+  --font-display: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
 
   /* Fluid modular scale (~1.2 at small widths, ~1.25 wide). */
   --text-xs: clamp(0.75rem, 0.73rem + 0.08vw, 0.8rem);
@@ -59,6 +60,20 @@
   --radius-md: 6px;
 
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/*
+ * Arial resized to Atkinson Hyperlegible Next's metrics, so text doesn't move when the font arrives.
+ * Measured from the font file (units per em 1000, ascent 984, descent 316, no line gap; average
+ * English letter width within 0.1% of Arial's). Re-measure if the font is ever changed.
+ */
+@font-face {
+  font-family: "Atkinson Fallback";
+  src: local("Arial"), local("ArialMT"), local("Helvetica");
+  size-adjust: 99.97%;
+  ascent-override: 98.43%;
+  descent-override: 31.61%;
+  line-gap-override: 0%;
 }
 
 :root {
@@ -138,8 +153,70 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important; /* staggered reveals would otherwise sit invisible first */
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * The wordmark: '80s neon colors clipped to Monoton's letters, traveling left forever. One repeat
+ * of the spectrum is about one word wide (7.8em); moving by exactly one repeat loops seamlessly.
+ * Light paper gets deeper versions of the same colors. Reduce motion holds it still (the global
+ * rule above); forced-colors mode shows plain text.
+ */
+.wordmark {
+  font-family: var(--font-monoton), var(--font-display);
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    light-dark(#d0108c, #ff2bd6),
+    light-dark(#6b2bd9, #9b5cff),
+    light-dark(#0a72c9, #2de2ff),
+    light-dark(#0a8f5a, #b6ff3b),
+    light-dark(#c25700, #ffb02e),
+    light-dark(#d0108c, #ff2bd6)
+  );
+  background-size: 7.8em 100%;
+  background-repeat: repeat-x;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: wordmark-sheen 6s linear infinite;
+}
+
+@keyframes wordmark-sheen {
+  from {
+    background-position: 0 50%;
+  }
+  to {
+    background-position: -7.8em 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wordmark {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .wordmark {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+/* The heading face is set bold and tight wherever it's used; utilities (font-normal, tracking-*) still
+   override it, being in a later layer. */
+@layer components {
+  .font-display {
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
 }
 
@@ -154,6 +231,8 @@ body {
   & h2,
   & h3 {
     font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.02em;
     line-height: 1.2;
     margin-top: 1.4em;
   }

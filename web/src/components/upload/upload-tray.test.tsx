@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TransferError, type Transport, type UploadApi } from "@/lib/upload/engine";
 import { UploadManager } from "@/lib/upload/manager";
 import { summarize, UploadTray } from "./upload-tray";
+import { expectAccessible } from "@/test/axe";
 
 const dest = { driveId: "d1", parentId: null, folderName: "Letters" };
 const file = (name: string, size = 1000) => ({ name, size, type: "text/plain", slice: () => ({ size }) as Blob }) as File;
@@ -71,6 +72,7 @@ describe("UploadTray", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Close uploads" }));
     expect(screen.queryByRole("region", { name: "Uploads" })).toBeNull();
+    await expectAccessible();
   });
 
   it("explains a failure in signal red, announces it, and retries the file", async () => {

@@ -43,8 +43,23 @@ const SCHEMA = {
   additionalProperties: false,
 } as const;
 
+/**
+ * For input that's already text: no text field to fill. Asked for one, Claude sometimes copied the
+ * whole document into it and ran out of room (max_tokens).
+ */
+const TEXT_INPUT_SCHEMA = {
+  type: "object",
+  properties: { description: SCHEMA.properties.description, tags: SCHEMA.properties.tags },
+  required: ["description", "tags"],
+  additionalProperties: false,
+} as const;
+
+/** Output room for a text input's description and tags, thinking included; scanned pages need far more. */
+export const TEXT_MAX_TOKENS = 8000;
+export const OCR_MAX_TOKENS = 32_000;
+
 // Stable, so it's cached across calls (and the same for every file).
-const SYSTEM = `You catalog files for a private family archive: scanned childhood drawings, report cards, letters, photos, recipes, tax papers, school work, manuals and household documents. For each file you're given, return JSON with three fields.
+const SYSTEM = `You catalog files for a private family archive: scanned childhood drawings, report cards, letters, photos, recipes, tax papers, school work, manuals and household documents. For each file you're given, return JSON with the fields asked for.
 
 description: one or two plain sentences saying what the file is and what's notable in it, the way a family member would describe it to another. Mention who or what it's about, the kind of document, and a year or occasion when the file itself shows one. Don't start with "This image shows" or "This document is"; start with the subject ("A crayon drawing of…", "Third-grade report card from…", "Receipt for…"). Don't guess names that aren't written in the file. Never include account numbers, Social Security numbers, passwords or other secrets, even if they're visible.
 
@@ -80,9 +95,9 @@ export class ClaudeAi implements AiClient {
     const message = await this.client.messages
       .stream({
         model: this.model,
-        max_tokens: input.kind === "text" ? 4000 : 32_000,
+        max_tokens: input.kind === "text" ? TEXT_MAX_TOKENS : OCR_MAX_TOKENS,
         system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
-        output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
+        output_config: { effort: "low", format: { type: "json_schema", schema: input.kind === "text" ? TEXT_INPUT_SCHEMA : SCHEMA } },
         messages: [{ role: "user", content }],
       })
       .finalMessage();

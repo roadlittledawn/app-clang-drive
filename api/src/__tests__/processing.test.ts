@@ -131,6 +131,16 @@ describe.skipIf(!hasEmulator)("processing (R47, R51) against the AWS Emulator", 
     expect(errorCode(await c.as("alice", RETRY, { id }))).toBe("CONFLICT");
   });
 
+  it("lets an editor retry a file whose AI step failed", async () => {
+    const d = await personal("alice");
+    const id = await upload("alice", d, "Letter.pdf", pdfWithText(["Dear Grandma"]));
+    expect(await processItem(deps, id)).toBe("done");
+    expect((await c.ok("alice", ITEM, { id })).item.processing).toMatchObject({ status: "DONE", canRetry: false });
+    await db.collection("items").updateOne({ _id: new ObjectId(id) }, { $set: { "processing.ai": "failed" } });
+    expect((await c.ok("alice", ITEM, { id })).item.processing).toMatchObject({ status: "DONE", canRetry: true });
+    expect((await c.ok("alice", RETRY, { id })).retryProcessing.processing).toEqual({ status: "PENDING" });
+  });
+
   it("puts a file back in the queue on a passing error, and fails it on the last delivery", async () => {
     const d = await personal("alice");
     const id = await upload("alice", d, "Notes.txt", new TextEncoder().encode("hello"));

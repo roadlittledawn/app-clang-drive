@@ -7,6 +7,7 @@ import { daysLeftLabel } from "@/lib/hooks/trash";
 import { ToastProvider } from "@/components/toast/toast-provider";
 import { ToastStack } from "@/components/toast/toast-stack";
 import { TrashView } from "./trash-view";
+import { expectAccessible } from "@/test/axe";
 
 const nav = vi.hoisted(() => ({ replace: vi.fn(), search: "" }));
 vi.mock("next/navigation", () => ({
@@ -89,6 +90,7 @@ describe("TrashView (R9, R24–R27)", () => {
     expect(old!.textContent).toContain("Deleted by you");
     expect(within(old!).getByText("2 days left").className).toContain("text-signal");
     expect(api.calls.find(([n]) => n === "Trash")![1]).toMatchObject({ driveId: "p1" });
+    await expectAccessible();
   });
 
   it("switches drives through the URL", async () => {

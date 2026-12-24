@@ -4,6 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SharedView } from "./shared-view";
+import { expectAccessible } from "@/test/axe";
 
 const nav = vi.hoisted(() => ({ replace: vi.fn(), search: "" }));
 vi.mock("next/navigation", () => ({
@@ -55,6 +56,7 @@ describe("SharedView (R31)", () => {
     expect(within(rows[0]!).getByRole("link").getAttribute("href")).toBe("/drive/d1/folder/p1");
     expect(rows[1]!.textContent).toMatch(/Dad shared .* · Viewer/);
     expect(rows[1]!.textContent).toContain("2.0 KB");
+    await expectAccessible();
   });
 
   it("opens a file's details on click and its preview on double-click", async () => {

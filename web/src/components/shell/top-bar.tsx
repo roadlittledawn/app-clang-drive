@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { searchHref } from "@/lib/search/syntax";
 import { AccountMenu } from "./account-menu";
+import { Wordmark } from "@/components/brand/wordmark";
 
 const isTyping = (el: Element | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
@@ -14,7 +15,8 @@ const isTyping = (el: Element | null) =>
 export const SEARCH_DEBOUNCE_MS = 250;
 
 /**
- * Search dominates the bar; "/" focuses it from anywhere. Results update as you type: the first
+ * Search dominates the bar; "/" focuses it from anywhere. On phones search has its own tab in the
+ * bottom bar, so the field shows only on the search page, in a row under the bar. Results update as you type: the first
  * keystrokes open the search page, later ones replace its query (so Back leaves search in one step).
  */
 export function TopBar() {
@@ -28,6 +30,11 @@ export function TopBar() {
   /** The query this bar last sent, so its own navigation doesn't overwrite newer typing. */
   const [sent, setSent] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // Arriving on an empty search page (the phone's Search tab): ready to type.
+  useEffect(() => {
+    if (onSearch && !input.current?.value) input.current?.focus();
+  }, [onSearch]);
 
   // Follow the URL when something else changes it: a filter chip, Back, leaving search.
   const [seenQ, setSeenQ] = useState(urlQ);
@@ -62,13 +69,16 @@ export function TopBar() {
   }, []);
 
   return (
-    <header className="flex h-16 items-center gap-3 border-b border-rule px-gutter">
-      <Link href="/" className="font-display text-xl italic leading-none md:hidden">
-        Clang Drive
-      </Link>
+    <header className="flex flex-wrap items-center gap-x-3 border-b border-rule px-gutter md:h-16 md:flex-nowrap">
+      <div className="flex h-16 items-center md:hidden">
+        <Link href="/" className="text-2xl">
+          <Wordmark />
+        </Link>
+      </div>
       <form
+        id="global-search-form"
         role="search"
-        className="relative min-w-0 flex-1 md:max-w-2xl"
+        className={`${onSearch ? "block" : "hidden"} relative order-last w-full pb-3 md:order-none md:block md:w-auto md:max-w-2xl md:min-w-0 md:flex-1 md:pb-0`}
         onSubmit={(e) => {
           e.preventDefault();
           go(value);
@@ -77,7 +87,11 @@ export function TopBar() {
         <label htmlFor="global-search" className="sr-only">
           Search files and folders
         </label>
-        <Search size={17} aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-muted" />
+        <Search
+          size={17}
+          aria-hidden
+          className="pointer-events-none absolute top-5 left-3 -translate-y-1/2 text-ink-muted md:top-1/2"
+        />
         <input
           ref={input}
           id="global-search"
@@ -102,7 +116,9 @@ export function TopBar() {
           /
         </kbd>
       </form>
-      <AccountMenu />
+      <div className="ml-auto">
+        <AccountMenu />
+      </div>
     </header>
   );
 }

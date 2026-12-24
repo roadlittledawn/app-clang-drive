@@ -20,7 +20,7 @@ export interface ParsedQuery {
   ignored: string[];
 }
 
-/** type: values people type, to categories (design: items.category). */
+/** type: values people type, to categories (docs/architecture.md: "Data model"). */
 const TYPES: Record<string, string> = {
   image: "image", images: "image", photo: "image", photos: "image", picture: "image", pictures: "image", jpg: "image", png: "image",
   pdf: "pdf", pdfs: "pdf",

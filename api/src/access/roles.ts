@@ -1,5 +1,5 @@
 /**
- * The access model (design: "Access model", N1). Pure functions, no I/O: resolvers load the drive,
+ * The access model (docs/architecture.md: "Access model", N1). Pure functions, no I/O: resolvers load the drive,
  * the item and the caller's shares, then ask `effectiveRole` and `can` before doing anything.
  */
 
@@ -82,7 +82,7 @@ export const ACTIONS = [
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
-/** Minimum role per action (design table). Drive administration needs a shared drive's manager. */
+/** Minimum role per action (the table in docs/architecture.md). Drive administration needs a shared drive's manager. */
 const MIN_ROLE: Record<Action, Role> = {
   list: "viewer",
   preview: "viewer",

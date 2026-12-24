@@ -26,6 +26,8 @@ export interface PlannedFile {
   mtimeMs: number;
   /** For files from a folder: the folders between the destination and the file ("Trip/Day 1"). */
   relativePath: string | null;
+  /** "Don't read contents" (R56): set on the file as it starts uploading, so nothing is read from it or sent to AI. */
+  skipContents: boolean;
 }
 
 export interface UploadPlan {
@@ -57,6 +59,8 @@ export interface PlanItem {
    * don't exist yet are created when the files upload, never before. Omit for the destination itself.
    */
   folder?: string | null;
+  /** Upload it (every file, for a folder) with "Don't read contents" on (R56). */
+  skipContents?: boolean;
 }
 
 /** "2019 / W2s/" → "2019/W2s"; null for none. Throws on "..", "." or backslashes. */
@@ -84,7 +88,7 @@ export async function planUpload(items: PlanItem[], dest: { driveId: string; par
     if (files.length > MAX_FILES) throw new Error(`That's more than ${MAX_FILES} files. Upload fewer at a time (for example, one folder inside it at a time).`);
   };
 
-  async function walk(dir: string, rel: string) {
+  async function walk(dir: string, rel: string, skipContents: boolean) {
     const entries = await readdir(dir, { withFileTypes: true });
     entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const e of entries) {
@@ -92,10 +96,10 @@ export async function planUpload(items: PlanItem[], dest: { driveId: string; par
       if (hidden(e.name)) {
         skipped.push(full);
       } else if (e.isDirectory()) {
-        await walk(full, `${rel}/${e.name}`);
+        await walk(full, `${rel}/${e.name}`, skipContents);
       } else if (e.isFile()) {
         const s = await stat(full);
-        add({ path: full, name: e.name, size: s.size, mtimeMs: s.mtimeMs, relativePath: rel });
+        add({ path: full, name: e.name, size: s.size, mtimeMs: s.mtimeMs, relativePath: rel, skipContents });
       } else {
         // Links and devices are left out: a link could point anywhere.
         skipped.push(full);
@@ -103,7 +107,8 @@ export async function planUpload(items: PlanItem[], dest: { driveId: string; par
     }
   }
 
-  for (const { path: raw, folder: rawFolder } of items) {
+  for (const { path: raw, folder: rawFolder, skipContents: skipRaw } of items) {
+    const skipContents = !!skipRaw;
     const path = nodePath.resolve(expand(raw.trim()));
     const folder = cleanFolder(rawFolder);
     let s;
@@ -113,8 +118,8 @@ export async function planUpload(items: PlanItem[], dest: { driveId: string; par
       throw new Error(`Couldn't find ${path}.`);
     }
     // A folder keeps its name and goes inside `folder`; so does a file.
-    if (s.isDirectory()) await walk(path, folder ? `${folder}/${nodePath.basename(path)}` : nodePath.basename(path));
-    else if (s.isFile()) add({ path, name: nodePath.basename(path), size: s.size, mtimeMs: s.mtimeMs, relativePath: folder });
+    if (s.isDirectory()) await walk(path, folder ? `${folder}/${nodePath.basename(path)}` : nodePath.basename(path), skipContents);
+    else if (s.isFile()) add({ path, name: nodePath.basename(path), size: s.size, mtimeMs: s.mtimeMs, relativePath: folder, skipContents });
     else throw new Error(`${path} isn't a file or a folder.`);
   }
   if (!files.length) throw new Error("There's nothing to upload there (folders are walked for files; hidden files are left out).");
@@ -189,7 +194,7 @@ async function uploadOne(plan: UploadPlan, file: PlannedFile, deps: UploadDeps) 
   const sleep = deps.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const { beginUpload: ticket } = await deps.gql<{ beginUpload: Ticket }>(
     `mutation ($i: BeginUploadInput!) { beginUpload(input: $i) { item { id name path { name } } method url contentType partSize partCount } }`,
-    { i: { driveId: plan.driveId, parentId: plan.parentId, relativePath: file.relativePath, name: file.name, size: file.size, mimeType: mimeOf(file.name) } },
+    { i: { driveId: plan.driveId, parentId: plan.parentId, relativePath: file.relativePath, name: file.name, size: file.size, mimeType: mimeOf(file.name), ...(file.skipContents ? { skipContents: true } : {}) } },
   );
   const itemId = ticket.item.id;
 

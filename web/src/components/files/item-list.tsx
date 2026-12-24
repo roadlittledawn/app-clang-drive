@@ -61,7 +61,7 @@ function SortHeader({ field, sort, onSort, className = "" }: { field: SortField;
       type="button"
       onClick={() => onSort(field)}
       aria-label={`Sort by ${SORT_LABELS[field]}${active ? `, ${sort.direction === "ASC" ? "ascending" : "descending"}` : ""}`}
-      className={`inline-flex items-center gap-1 label-caps hover:text-ink ${active ? "text-ink" : ""} ${className}`}
+      className={`inline-flex min-h-6 items-center gap-1 label-caps hover:text-ink ${active ? "text-ink" : ""} ${className}`}
     >
       {SORT_LABELS[field]}
       {active && <Arrow size={12} aria-hidden />}
@@ -210,9 +210,7 @@ export function ItemList({
               i,
               `group flex h-full flex-col gap-2 rounded-md border border-rule p-3 outline-offset-2 hover:border-rule-strong hover:bg-paper-raised focus-visible:bg-paper-raised data-highlighted:border-accent data-highlighted:bg-accent-soft ${reveal(i)}`,
               <>
-                <span className="grid aspect-[4/3] place-items-center rounded-sm bg-paper-sunken">
-                  <ItemIcon kind={item.kind} category={item.category} size={34} />
-                </span>
+                <GridPreview item={item} />
                 <span className="line-clamp-2 text-sm font-medium break-words">
                   {item.name}
                   {item.skipContents && <PrivateMark className="ml-1.5 inline align-[-2px]" />}
@@ -277,5 +275,24 @@ export function ItemList({
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * A grid card's picture: the image's thumbnail, cropped to fill the card, or the type icon when
+ * there's none yet (still processing, not an image) or it fails to load.
+ */
+function GridPreview({ item }: { item: ListItem }) {
+  const [failed, setFailed] = useState<string>();
+  const src = item.thumbnailUrl && item.thumbnailUrl !== failed ? item.thumbnailUrl : undefined;
+  return (
+    <span className="grid aspect-[4/3] place-items-center overflow-hidden rounded-sm bg-paper-sunken">
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link: nothing to optimize
+        <img src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setFailed(src)} className="size-full object-cover" />
+      ) : (
+        <ItemIcon kind={item.kind} category={item.category} size={34} />
+      )}
+    </span>
   );
 }

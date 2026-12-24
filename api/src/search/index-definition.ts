@@ -1,4 +1,4 @@
-/** The Atlas Search index on `items` (design: Search). Applied by `npm run search-index -w api`. */
+/** The Atlas Search index on `items` (docs/architecture.md: "Search"). Applied by `npm run search-index -w api`. */
 export const SEARCH_INDEX = "items_search";
 
 /**

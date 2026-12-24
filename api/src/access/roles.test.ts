@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ACTIONS, can, effectiveRole, type Action, type DriveAccess, type Role } from "./roles.js";
 
 /**
- * The full role × action matrix, written out by hand from the design's table (not derived from the
+ * The full role × action matrix, written out by hand from the table in docs/architecture.md (not derived from the
  * code under test), so any change to who-can-do-what shows up here.
  */
 const ALLOWED: Record<Role, Action[]> = {

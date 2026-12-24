@@ -1,6 +1,6 @@
 import { strFromU8, unzipSync } from "fflate";
 
-/** What the processor does with a file, by its category and type (design: Processing pipeline). */
+/** What the processor does with a file, by its category and type (docs/architecture.md: "A processing run"). */
 export type Route = { kind: "text" } | { kind: "pdf" } | { kind: "office"; format: OfficeFormat } | { kind: "image" } | { kind: "skip"; reason: string };
 export type OfficeFormat = "docx" | "pptx" | "xlsx" | "odf";
 

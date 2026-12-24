@@ -47,7 +47,7 @@ describe("tools (R52–R54)", () => {
     const { client } = await connect(vi.fn());
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ["create_folder", "get_download_url", "get_file", "list_drives", "list_folder", "move_items", "recent_files", "rename_item", "search_files", "update_metadata", "upload_files"].sort(),
+      ["create_folder", "get_download_url", "get_file", "list_drives", "list_folder", "move_items", "recent_files", "rename_item", "search_files", "set_dont_read_contents", "update_metadata", "upload_files"].sort(),
     );
     for (const t of tools) expect(t.annotations?.destructiveHint ?? false, t.name).toBe(false);
   });
@@ -140,6 +140,14 @@ describe("tools (R52–R54)", () => {
     expect(gql.mock.calls.at(-1)![1]).toEqual({ d: "d1", ids: ["f1"], p: "p3" });
     expect((await call("update_metadata", { id: "f1", description: "Report cards", tags: [] })).json().description).toBe("Report cards");
     expect(gql.mock.calls.at(-1)![1]).toEqual({ id: "f1", i: { description: "Report cards", tags: [] } });
+  });
+
+  it("turns on Don't read contents for items already uploaded, and never off (R56)", async () => {
+    const gql = vi.fn(async (_query: string, vars?: Record<string, unknown>) => ({ setSkipContents: item({ id: vars!.id, contentsPrivate: true }) }));
+    const { call } = await connect(gql as unknown as Gql);
+    const done = (await call("set_dont_read_contents", { ids: ["f1", "f2"] })).json();
+    expect(done.map((d: { id: string; dont_read_contents: boolean }) => [d.id, d.dont_read_contents])).toEqual([["f1", true], ["f2", true]]);
+    for (const [query] of gql.mock.calls) expect(query).toContain("skip: true");
   });
 
   it("turns API errors into tool errors Claude can read", async () => {

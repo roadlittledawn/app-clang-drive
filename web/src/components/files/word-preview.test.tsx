@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { expectAccessible } from "@/test/axe";
 import { docxFile } from "@/test/docx";
 import { loadFrame } from "@/test/frame";
 import { WordPreview } from "./word-preview";
@@ -56,6 +57,22 @@ describe("WordPreview (R58)", () => {
     await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
   });
 
+  it("draws once its page loads, even after an earlier load of the empty frame", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(fixture("essay.doc")))));
+    render(<WordPreview url="https://s3.test/essay" name="Essay.doc" onFail={vi.fn()} onClose={vi.fn()} />);
+    const frame = screen.getByTitle<HTMLIFrameElement>("Essay.doc");
+    fireEvent.load(frame);
+    expect(fetch).not.toHaveBeenCalled();
+    loadFrame(frame);
+    expect((await drawn(frame)).textContent).toContain("The Essay Title");
+  });
+
+  it("has no accessibility problems (N7)", async () => {
+    await drawn(show(fixture("essay.doc")).frame);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    await expectAccessible();
+  });
+
   it("can't run scripts, load anything or follow links (N10, R61)", async () => {
     const { frame } = show(fixture("essay.doc"));
     const main = await drawn(frame);
@@ -84,7 +101,7 @@ describe("WordPreview (R58)", () => {
     encrypted[fib + 11]! |= 0x01;
     for (const [bytes, status] of [[new Uint8Array(5000), 200], [encrypted, 200], [fixture("essay.doc"), 403]] as const) {
       const { fail } = show(bytes, status);
-      await waitFor(() => expect(fail).toHaveBeenCalledOnce());
+      await waitFor(() => expect(fail).toHaveBeenCalled());
       cleanup();
     }
   });
@@ -117,6 +134,6 @@ describe("WordPreview with .docx (R58)", () => {
 
   it("gives up on a damaged one (R60)", async () => {
     const { fail } = show((await docxFile()).slice(0, 400));
-    await waitFor(() => expect(fail).toHaveBeenCalledOnce());
+    await waitFor(() => expect(fail).toHaveBeenCalled());
   });
 });

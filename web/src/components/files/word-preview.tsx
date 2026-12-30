@@ -20,12 +20,21 @@ body{margin:0;background:#fff;color:#111}
 /* A file that doesn't say its page size or margins. */
 section.docx:not([style*="width"]){width:100%}
 section.docx:not([style*="padding"]){padding:24px!important}
+img{max-width:100%!important}
+/* Phones: the text wraps to the screen instead of the paper, and a wide table scrolls by itself (N8). */
+@media (max-width:700px){
+  .msdoc-root{padding:16px!important}
+  .docx-wrapper{display:block!important}
+  .docx-wrapper>section.docx{width:auto!important;min-height:0!important;padding:20px 16px!important;overflow-wrap:anywhere}
+  .docx-wrapper table{display:block;max-width:100%;overflow-x:auto;overflow-wrap:normal}
+}
 </style></head><body><main></main></body></html>`;
 
 /** A Word file, read and drawn in the browser (R58). The app draws into the frame; nothing in it can run. */
 export function WordPreview({ url, name, onFail, onClose }: { url: string; name: string; onFail: () => void; onClose: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [frameReady, setFrameReady] = useState(false);
+  // Counted, not a flag: an empty frame can report a load before its page does.
+  const [loads, setLoads] = useState(0);
   const [drawn, setDrawn] = useState(false);
   const fail = useEffectEvent(onFail);
   const close = useEffectEvent(onClose);
@@ -34,7 +43,7 @@ export function WordPreview({ url, name, onFail, onClose }: { url: string; name:
     const el = frame.current;
     const doc = el?.contentDocument;
     const main = doc?.querySelector("main");
-    if (!frameReady || !el || !doc || !main) return;
+    if (!loads || !el || !doc || !main) return;
     const stop = new AbortController();
 
     // Keys pressed inside a frame don't reach the page around it: hand them to the preview.
@@ -62,12 +71,12 @@ export function WordPreview({ url, name, onFail, onClose }: { url: string; name:
       stop.abort();
       doc.removeEventListener("keydown", onKeyDown);
     };
-  }, [url, frameReady]);
+  }, [url, loads]);
 
   return (
     <div className="relative h-full w-full max-w-4xl">
       {/* Covered while it loads, never hidden: Safari can ignore the scroll wheel over a frame that was hidden at first. */}
-      <iframe ref={frame} title={name} sandbox="allow-same-origin" srcDoc={FRAME} onLoad={() => setFrameReady(true)} className="h-full w-full rounded-sm bg-white" />
+      <iframe ref={frame} title={name} sandbox="allow-same-origin" srcDoc={FRAME} onLoad={() => setLoads((n) => n + 1)} className="h-full w-full rounded-sm bg-white" />
       {!drawn && <p className="absolute inset-0 grid place-items-center rounded-sm bg-white text-[oklch(45%_0.01_70)]">Loading…</p>}
     </div>
   );

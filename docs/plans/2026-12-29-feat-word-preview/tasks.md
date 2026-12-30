@@ -27,7 +27,7 @@ The feature itself is web app only, with no API, schema or infrastructure change
   - Change: add `docx-preview`, loaded only for `.docx`, rendering into the same frame; add `docx` to `previewKind`; tests for headings, a table, an embedded image, a link and a damaged file
   - Verify: `npm test -w web` and the other repo checks; manual: open a `.docx` with a table and an image in the local app, signed in and through a public link
 
-- [ ] **4. fix(web): fit Word previews to phone screens (N8)**
+- [x] **4. fix(web): fit Word previews to phone screens (N8)**
   - Covers: N7, N8
   - Change: page margins and widths shrink on narrow screens, text wraps, and wide tables scroll on their own; add an accessibility check
   - Verify: `npm test -w web`; manual: the local app at phone width, in light and dark mode

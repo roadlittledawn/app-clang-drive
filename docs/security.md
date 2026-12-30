@@ -15,6 +15,7 @@ Who can reach what in Clang Drive, and where family files go. The access rules i
 - **The bucket is private,** with Block Public Access on, SSE-S3 encryption and versioning. Only the three Lambdas' roles can reach it. There are no IAM users or access keys.
 - Browsers get presigned URLs only. Downloads last 15 minutes (zip links 1 hour), and each upload URL covers one object (N2).
 - **No file is ever served from the app's own origin.** HTML and SVG are always downloads, never shown inline, so a file can't run script as the app.
+- **Word previews** are drawn by the app's own code into an iframe with `sandbox="allow-same-origin"` and no `allow-scripts`, whose own Content-Security-Policy allows only images and fonts embedded in the file. So nothing in a document can run, or load from the network. Links lose their address. **Never add `allow-scripts`:** together with `allow-same-origin` it would let a document run code as the app. The cost is that in Safari, Esc and the arrow keys stop working after a click inside the document.
 - **Public links** use a 256-bit random token. Only its SHA-256 is stored, so the link is shown once. Each link has an expiry of at most a year, and can be revoked.
   - A link reaches only its item and what's inside it, never the trash.
   - Each IP is rate-limited to 300 requests in 5 minutes, and 20 bad tokens in 10 minutes. The API stage as a whole is throttled at 25 requests a second (bursts of 50).

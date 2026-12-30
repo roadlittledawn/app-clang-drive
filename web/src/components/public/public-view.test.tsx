@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicView } from "./public-view";
 import { expectAccessible } from "@/test/axe";
+import { docxFile } from "@/test/docx";
+import { loadFrame } from "@/test/frame";
 
 const zip = vi.hoisted(() => ({ zipPublicFolder: vi.fn(async () => {}) }));
 vi.mock("@/lib/zip/start", () => zip);
@@ -115,6 +117,21 @@ describe("PublicView (R34)", () => {
     await user.click(screen.getByRole("button", { name: "Download" }));
     expect(requested).toContain("/url/b1");
     expect(clicks).toEqual(["https://s3.example/beach"]);
+  });
+
+  it("previews a linked Word file without signing in (R59)", async () => {
+    routes = {
+      "": { status: 200, body: { item: { ...item("w1", "Letter.docx"), ext: "docx", category: "document" }, expiresAt: EXPIRES } },
+      "/url/w1?inline=1": { status: 200, body: { url: "https://s3.example/letter", expiresAt: EXPIRES, inline: false, contentType: "" } },
+    };
+    const api = globalThis.fetch;
+    const bytes = await docxFile();
+    vi.stubGlobal("fetch", vi.fn((url: string) => (url === "https://s3.example/letter" ? Promise.resolve(new Response(bytes)) : api(url))));
+    renderView();
+    await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Letter.docx");
+    loadFrame(frame);
+    await waitFor(() => expect(frame.contentDocument!.querySelector("main")!.textContent).toContain("Dear Grandma"), { timeout: 5000 });
   });
 
   it("says the link isn't available when it's expired or revoked", async () => {

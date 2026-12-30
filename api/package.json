@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/dev.ts",
+    "dev": "node scripts/dev-run.mjs src/dev.ts",
+    "dev:local": "node scripts/dev-run.mjs scripts/dev-local.ts",
     "build": "node scripts/bundle.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",

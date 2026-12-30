@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:local": "NEXT_PUBLIC_API_URL=http://drive.localtest.me:4100 NEXT_PUBLIC_AUTH_BASE_URL=http://auth.localtest.me:4000 next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -12,8 +13,10 @@
     "codegen": "graphql-codegen --config codegen.ts"
   },
   "dependencies": {
+    "@file-viewer/doc": "3.4.4",
     "@tanstack/react-query": "^5.108.9",
     "client-zip": "^2.6.0",
+    "docx-preview": "0.4.1",
     "jose": "^6.3.1",
     "lucide-react": "^1.95.0",
     "next": "16.5.3",

@@ -7,8 +7,9 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type Synth
 import { formatBytes } from "@/lib/format";
 import { downloadFile, previewUrlKey, useFileSource, usePreviewUrl } from "@/lib/hooks/download";
 import { typeLabel } from "@/lib/items/labels";
-import { previewKind } from "@/lib/items/preview";
+import { previewKind, tooBigToPreview } from "@/lib/items/preview";
 import { ItemIcon } from "./item-icon";
+import { WordPreview } from "./word-preview";
 
 const MarkdownView = dynamic(() => import("./markdown-view"), { loading: () => <p className="text-ink-muted">Loading…</p> });
 
@@ -24,7 +25,7 @@ export interface PreviewItem {
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : "Something went wrong.");
 
 /**
- * A file, full screen (R22): images, PDFs, video, audio, text and markdown in the browser; other
+ * A file, full screen (R22): images, PDFs, video, audio, text, markdown and Word files in the browser; other
  * types offer a download (R20). ← and → step through the folder's files; Esc closes.
  */
 export function FilePreview({
@@ -119,7 +120,11 @@ export function FilePreview({
         </p>
       )}
       <div className="flex min-h-0 flex-1 items-center justify-center px-2 pb-2 sm:px-6 sm:pb-6">
-        {kind ? <PreviewBody key={item.id} item={item} kind={kind} onDownload={download} /> : <NoPreview item={item} onDownload={download} />}
+        {kind ? (
+          <PreviewBody key={item.id} item={item} kind={kind} onDownload={download} onClose={onClose} />
+        ) : (
+          <NoPreview item={item} onDownload={download} reason={tooBigToPreview(item) ? "This file is too big to preview" : undefined} />
+        )}
       </div>
     </dialog>
   );
@@ -143,7 +148,17 @@ function NoPreview({ item, onDownload, reason }: { item: PreviewItem; onDownload
   );
 }
 
-function PreviewBody({ item, kind, onDownload }: { item: PreviewItem; kind: NonNullable<ReturnType<typeof previewKind>>; onDownload: () => void }) {
+function PreviewBody({
+  item,
+  kind,
+  onDownload,
+  onClose,
+}: {
+  item: PreviewItem;
+  kind: NonNullable<ReturnType<typeof previewKind>>;
+  onDownload: () => void;
+  onClose: () => void;
+}) {
   const client = useQueryClient();
   const source = useFileSource();
   const link = usePreviewUrl(item.id);
@@ -153,7 +168,10 @@ function PreviewBody({ item, kind, onDownload }: { item: PreviewItem; kind: NonN
 
   if (link.isPending) return <p className="opacity-70">Loading…</p>;
   if (link.isError) return <NoPreview item={item} onDownload={onDownload} reason={`Couldn't load it: ${messageOf(link.error)}`} />;
-  if (failed) return <NoPreview item={item} onDownload={onDownload} reason="This browser can't show this file" />;
+  if (failed) {
+    const reason = kind === "word" ? "Couldn't read this file. It may be damaged or password-protected." : "This browser can't show this file";
+    return <NoPreview item={item} onDownload={onDownload} reason={reason} />;
+  }
   const url = link.data.url;
 
   // A link lapses after 15 minutes; a long video asks for more bytes later. Get a fresh link once
@@ -201,6 +219,8 @@ function PreviewBody({ item, kind, onDownload }: { item: PreviewItem; kind: NonN
     case "text":
     case "markdown":
       return <TextPreview url={url} markdown={kind === "markdown"} onFail={() => setFailed(true)} />;
+    case "word":
+      return <WordPreview url={url} name={item.name} onFail={() => setFailed(true)} onClose={onClose} />;
   }
 }
 

@@ -41,6 +41,7 @@ Each time:
 - **Files go through a small HTTP forwarder** on `127.0.0.1:9298`. Browsers don't trust the emulator's certificate, which changes at every start, and the emulator refuses browser requests to presigned URLs ([aws-emulator#51](https://github.com/aws/aws-emulator/issues/51)). So CORS on file requests is the forwarder's here, not the bucket's.
 - **The emulator forgets its files when it stops**, but Atlas Local keeps the items. After restarting the emulator, restart `dev:api:local` and upload again; older files are listed but won't open.
 - **Uploads aren't processed:** no text, thumbnails or AI.
+- **Copy buttons don't work:** browsers allow the clipboard only on `https` and `localhost`.
 
 ## Checks
 

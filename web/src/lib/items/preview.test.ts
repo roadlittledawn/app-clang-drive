@@ -4,11 +4,11 @@ import { previewKind, TEXT_PREVIEW_MAX, tooBigToPreview, WORD_PREVIEW_MAX } from
 describe("previewKind (R22)", () => {
   it("previews images, PDFs, video, audio, text, markdown and Word files", () => {
     const k = (ext: string, size = 10) => previewKind({ kind: "FILE", ext, size });
-    expect([k("JPG"), k("pdf"), k("mov"), k("m4a"), k("txt"), k("md"), k("DOC")]).toEqual(["image", "pdf", "video", "audio", "text", "markdown", "word"]);
+    expect([k("JPG"), k("pdf"), k("mov"), k("m4a"), k("txt"), k("md"), k("DOC"), k("docx")]).toEqual(["image", "pdf", "video", "audio", "text", "markdown", "word", "word"]);
   });
 
   it("offers a download for everything else, big text files and folders", () => {
-    expect(previewKind({ kind: "FILE", ext: "docx", size: 10 })).toBeNull();
+    expect(previewKind({ kind: "FILE", ext: "xlsx", size: 10 })).toBeNull();
     expect(previewKind({ kind: "FILE", ext: "svg", size: 10 })).toBeNull();
     expect(previewKind({ kind: "FILE", ext: "html", size: 10 })).toBeNull();
     expect(previewKind({ kind: "FILE", ext: "txt", size: TEXT_PREVIEW_MAX + 1 })).toBeNull();

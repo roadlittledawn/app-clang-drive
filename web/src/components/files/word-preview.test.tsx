@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { docxFile } from "@/test/docx";
 import { loadFrame } from "@/test/frame";
 import { WordPreview } from "./word-preview";
 
@@ -86,5 +87,36 @@ describe("WordPreview (R58)", () => {
       await waitFor(() => expect(fail).toHaveBeenCalledOnce());
       cleanup();
     }
+  });
+});
+
+describe("WordPreview with .docx (R58)", () => {
+  it("shows its text, formatting, table and embedded image", async () => {
+    const main = await drawn(show(await docxFile()).frame);
+    const span = (text: string) => [...main.querySelectorAll("span")].find((s) => s.textContent === text)!;
+    expect(main.querySelector("p.docx_heading1")!.textContent).toBe("Dear Grandma");
+    expect(span("bold words").style.fontWeight).toBe("bold");
+    expect([...main.querySelectorAll("td")].map((td) => td.textContent)).toEqual(["Apples", "12"]);
+    expect([...main.querySelectorAll("img")].map((i) => i.src.slice(0, 22))).toContain("data:image/png;base64,");
+  });
+
+  it("draws Word's symbol-font bullets as plain characters", async () => {
+    const main = await drawn(show(await docxFile()).frame);
+    const bullets = [...main.querySelectorAll("style")].flatMap((s) => [...s.textContent!.matchAll(/content: "(.)\\9"/g)].map((m) => m[1]));
+    expect(bullets).toEqual(["•", "▪", "✓", "•", "o"]);
+    expect(main.textContent).toContain("Done ✓");
+    expect(main.textContent).not.toMatch(/[\uf000-\uf0ff]/);
+  });
+
+  it("shows no embedded web pages, outside images or working links (N10, R61)", async () => {
+    const main = await drawn(show(await docxFile()).frame);
+    expect(main.textContent).toContain("a link");
+    expect(main.querySelector("[href], iframe, script")).toBeNull();
+    expect(main.innerHTML).not.toMatch(/evil\.test|javascript:/);
+  });
+
+  it("gives up on a damaged one (R60)", async () => {
+    const { fail } = show((await docxFile()).slice(0, 400));
+    await waitFor(() => expect(fail).toHaveBeenCalledOnce());
   });
 });

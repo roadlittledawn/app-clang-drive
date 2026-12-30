@@ -22,7 +22,7 @@ The feature itself is web app only, with no API, schema or infrastructure change
   - Change: add `@file-viewer/doc` at an exact version; a sandboxed `WordPreview` component, loaded on demand; a `word` kind for `doc` in `previewKind`, with the 20 MB cap; a download message for files that can't be read; tests for the frame's sandbox and CSP, links, Esc and arrow keys, size cap and damaged files
   - Verify: `npm test -w web` and the other repo checks; manual: upload 5 or so real `.doc` files to the local app and open them, including one with a list. **If they don't read well, stop and choose again.**
 
-- [ ] **3. feat(web): preview .docx files (R22, R58)**
+- [x] **3. feat(web): preview .docx files (R22, R58)**
   - Covers: R22, R58, R59, R60, R61, N10, N11, N12
   - Change: add `docx-preview`, loaded only for `.docx`, rendering into the same frame; add `docx` to `previewKind`; tests for headings, a table, an embedded image, a link and a damaged file
   - Verify: `npm test -w web` and the other repo checks; manual: open a `.docx` with a table and an image in the local app, signed in and through a public link

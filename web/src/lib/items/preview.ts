@@ -8,7 +8,7 @@ const BY_EXT: Record<string, PreviewKind> = {
   mp3: "audio", m4a: "audio", aac: "audio", wav: "audio", flac: "audio", ogg: "audio", oga: "audio",
   txt: "text", csv: "text", log: "text", json: "text",
   md: "markdown", markdown: "markdown",
-  doc: "word",
+  doc: "word", docx: "word",
 };
 
 /** Text previews read the whole file, so only up to 1 MB. */

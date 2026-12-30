@@ -10,7 +10,17 @@ import { mountWord } from "@/lib/items/word";
 const FRAME = `<!doctype html><html lang=""><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; font-src data: blob:; style-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>:root{color-scheme:light}body{margin:0;background:#fff;color:#111}</style></head><body><main></main></body></html>`;
+<style>
+:root{color-scheme:light}
+body{margin:0;background:#fff;color:#111}
+/* docx-preview draws pages on a gray desk. Here they're one white sheet, as for .doc files. */
+.docx-wrapper{background:none!important;padding:0!important}
+.docx-wrapper>section.docx{box-shadow:none!important;margin:0 auto!important}
+.docx-wrapper>section.docx+section.docx{border-top:1px dashed #cbd5e1}
+/* A file that doesn't say its page size or margins. */
+section.docx:not([style*="width"]){width:100%}
+section.docx:not([style*="padding"]){padding:24px!important}
+</style></head><body><main></main></body></html>`;
 
 /** A Word file, read and drawn in the browser (R58). The app draws into the frame; nothing in it can run. */
 export function WordPreview({ url, name, onFail, onClose }: { url: string; name: string; onFail: () => void; onClose: () => void }) {

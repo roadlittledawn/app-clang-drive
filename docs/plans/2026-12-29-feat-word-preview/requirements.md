@@ -17,7 +17,7 @@ Word files (`.docx`, `.doc`) show "No preview for this kind of file", so reading
 | Where it renders | In the browser, when the file is opened | No conversion, stored copies, schedule or backfill. The server never opens the file, so "Don't read contents" (R56) still holds. |
 | Turned down | Converting to PDF at upload with LibreOffice | Closer to Word's layout, but needs a container Lambda, stored PDFs and a backfill, and clashes with R56 |
 | `.docx` library | `docx-preview` | Widely used, Apache-2.0, about 51 KB gzipped |
-| `.doc` library | `@file-viewer/doc`, pinned to an exact version | The only free, browser-only `.doc` renderer tried. It handled a synthetic file well, apart from a list that collapsed onto one line. It's young (June 2026, one maintainer), so it's tried on real files first. |
+| `.doc` library | `@file-viewer/doc`, pinned to an exact version | The only free, browser-only `.doc` renderer tried. It handled a synthetic file well, apart from a list that collapsed onto one line. It's young (June 2026, one maintainer), so it was tried on five real files first, and the user was happy with them. |
 | If the `.doc` library isn't good enough | Stop and choose again (plain text is the likely fallback) | Most of the affected files are `.doc` |
 | `.doc` text in search | Separate plan | Keeps this change to the web app |
 
@@ -43,10 +43,6 @@ Word files (`.docx`, `.doc`) show "No preview for this kind of file", so reading
 - Thumbnails of Word files
 - Previews of `.rtf`, `.odt`, Pages, Excel or PowerPoint files
 - Searching the text inside `.doc` files, and AI descriptions and tags for them (separate plan)
-
-## Open questions
-
-- Does `@file-viewer/doc` render the real `.doc` files well enough, lists especially? The first task answers this, with the user judging a few of their own files.
 
 ## Success criteria
 

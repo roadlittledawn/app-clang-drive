@@ -11,6 +11,8 @@ export async function expectAccessible(root: Element = document.body): Promise<v
   const faked = vi.isFakeTimers();
   if (faked) vi.useRealTimers();
   const result = await axe.run(root, {
+    // axe can't reach into frames in jsdom. The frame element itself is still checked.
+    iframes: false,
     runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] },
     rules: {
       "color-contrast": { enabled: false },

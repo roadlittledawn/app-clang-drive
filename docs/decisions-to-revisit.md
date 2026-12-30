@@ -44,3 +44,17 @@ When Claude edits a description, tags, people, place or date through the MCP ser
 **Upgrading the library:** it's young (first release November 2025, one maintainer, frequent releases), and it reads every document, so upgrade on purpose: read the changes, run `redact.test.ts`, and dry-run it against stored text before deploying. Its webhooks, audit and server modules can send data out; only the core detector is imported.
 
 **To revisit:** Amazon Comprehend's PII detection (`DetectPiiEntities`) finds names, addresses and unlabelled numbers using context, with no new vendor, since the data is already in AWS. It costs per character and adds a call per file.
+
+## Old Word files are drawn by a young library
+
+**Decided:** 2026-12-29, with Word previews.
+
+`.doc` previews use [`@file-viewer/doc`](https://www.npmjs.com/package/@file-viewer/doc) (MIT, pinned to an exact version).
+
+**Why:** it was the only free library we tried that draws the old binary format in the browser with its formatting, and it read the family's real files well.
+
+**The risk:** it dates from June 2026 and has one maintainer, and it parses files other people made. The preview's frame is what contains it: whatever it draws can't run or load anything ([security.md](security.md#files-and-links)). The parser itself runs in the app's page, so a bad release could do harm there.
+
+**Upgrading it, or `docx-preview`:** do it on purpose. Read the changes, check that it makes no network calls of its own, run `word-preview.test.tsx`, and open a few real files, in Safari too. `web/src/lib/items/word.ts` fixes up what the libraries draw (bullets, line breaks, links), and the styles in `word-preview.tsx` rely on their class names.
+
+**To replace it:** `word-extractor` reads the text of `.doc` files without formatting. Converting to PDF at upload is the heavier option (see [architecture.md](architecture.md#why-its-built-this-way)).

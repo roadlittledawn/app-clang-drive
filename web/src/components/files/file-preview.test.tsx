@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { docxFile } from "@/test/docx";
+import { loadFrame } from "@/test/frame";
 import { FilePreview, type PreviewItem } from "./file-preview";
 
 const api = vi.hoisted(() => ({ gql: vi.fn() }));
@@ -88,6 +90,35 @@ describe("FilePreview (R20, R22)", () => {
     expect(await screen.findByRole("heading", { name: "Recipes" })).toBeTruthy();
     expect(screen.getByText("pie").tagName).toBe("LI");
     expect(document.querySelector(".markdown script")).toBeNull();
+  });
+
+  it("shows a Word file, whatever its extension says, and works by keyboard inside it (R58, N7)", async () => {
+    const bytes = await docxFile();
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(bytes))));
+    const onNavigate = vi.fn();
+    const onClose = vi.fn();
+    // A .docx named .doc, second in the folder.
+    const letter = file("b", "Letter.doc", "doc");
+    show(letter, { onNavigate, onClose });
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Letter.doc");
+    loadFrame(frame);
+    const main = frame.contentDocument!.querySelector("main")!;
+    await waitFor(() => expect(main.textContent).toContain("Dear Grandma"));
+    fireEvent.keyDown(main, { key: "ArrowRight" });
+    expect(onNavigate).toHaveBeenLastCalledWith("c");
+    fireEvent.keyDown(main, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("offers a download when a Word file can't be read or is too big (R60)", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("not a Word file"))));
+    show(file("w", "Broken.doc", "doc"));
+    loadFrame(await screen.findByTitle<HTMLIFrameElement>("Broken.doc"));
+    expect(await screen.findByText(/may be damaged or password-protected/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Download" })).toHaveLength(2);
+    cleanup();
+    show(file("w", "Huge.doc", "doc", 21 * 1024 * 1024));
+    expect(screen.getByText("This file is too big to preview")).toBeTruthy();
   });
 
   it("closes with the close button", async () => {

@@ -84,7 +84,8 @@ sequenceDiagram
 ### Downloads, previews and zips
 
 - `downloadUrl` returns a 15-minute presigned GET with the file's name and type. HTML and SVG are always sent as attachments, never shown inline.
-- Previews use the browser's own `<img>`, `<video>`, `<audio>` and PDF viewer, plus text and markdown up to 1 MB. Grids and lists show the processor's thumbnails.
+- Previews use the browser's own `<img>`, `<video>`, `<audio>` and PDF viewer, plus text and markdown up to 1 MB, and Word files up to 20 MB. Grids and lists show the processor's thumbnails.
+- **Word files are drawn in the browser** (`web/src/lib/items/word.ts`): `docx-preview` for `.docx` and `@file-viewer/doc` for `.doc`, picked by the file's first bytes, not its name. They draw into a frame that can't run script or load anything ([security.md](security.md#files-and-links)). Nothing is converted or stored, so files set to "Don't read contents" preview too.
 - **Zips are built in the browser** (`client-zip`). Lambda can't stream a large zip. `zipManifest` returns pages of `{ path, size, url }` with 1-hour links, and the browser fetches each file into the zip. With the File System Access API it streams to disk; elsewhere it buffers. The cap is 5,000 files, plus 4 GB streaming or 1 GB buffered. Public links use the same flow.
 
 ### A processing run
@@ -197,6 +198,7 @@ Choices made during planning, with what was turned down. The requirements' [Deci
 - **Not an always-on server or Fargate.** They mean paying for idle time, a box to patch, and $5–40 a month. At family traffic, Lambda's compute costs about nothing.
 - **Processing is queued by the API after `completeUpload`, not triggered by S3 events.** S3 events fire before the API has checked the upload. The queue carries a verified item id and comes with retries and a dead-letter queue.
 - **Claude for OCR, not Textract.** One Claude call returns the text, a description and tags. Textract costs more per page and returns only text, so it would still need a second call.
+- **Word files are drawn in the browser, not converted to PDF at upload.** Converting with LibreOffice would look closer to Word, but needs a container Lambda, stored PDFs and a backfill, and the server would have to open files set to "Don't read contents".
 - **Search is Atlas Search, not Postgres full-text** or a separate engine. It gives fuzzy matching, autocomplete and per-field boosts on the database we already have, and one index fits the Free tier.
 - **Search ranking uses fixed boosts checked by a fixture**, not tuning by feel or ML. The boosts encode R41's order (name, then details, then file text). The relevance fixture keeps a change from quietly breaking it.
 - **Access is checked at query time**, not stored as reader lists on each item. Sharing a big folder would otherwise rewrite every item under it.

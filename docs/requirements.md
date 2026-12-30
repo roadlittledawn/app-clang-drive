@@ -1,6 +1,6 @@
 # Clang Drive: Requirements
 
-What Clang Drive does, as built in v1 (December 2026). The code and tests cite these numbers (R1–R57 for features, N1–N9 for qualities). Origin: roadlittledawn/childhood-archive#1. How it's built is in [architecture.md](architecture.md).
+What Clang Drive does, as built in v1 (December 2026). The code and tests cite these numbers (R1–R61 for features, N1–N12 for qualities). Origin: roadlittledawn/childhood-archive#1. How it's built is in [architecture.md](architecture.md).
 
 When a change adds or alters behavior, update the requirement here in the same PR, and add new ones at the end of their section with the next free number.
 
@@ -63,8 +63,12 @@ Settled during planning, with the reason. Don't reopen these without one.
 - **R19.** Users with edit rights can edit a file's description and tags.
 - **R20.** Anyone with access can download a file.
 - **R21.** Anyone with access can download a folder as a zip.
-- **R22.** Images, PDFs, video, audio and plain text or markdown preview in the browser. Other types offer a download.
+- **R22.** Images, PDFs, video, audio, plain text or markdown, and Word files (`.docx`, `.doc`) preview in the browser. Other types offer a download. *(Word files added 2026-12-29)*
 - **R23.** Each file shows its details: name, type, size, owner/uploader, location, created and modified dates, last editor, description, tags, and who it's shared with.
+- **R58.** A Word preview shows the document's text with its basic formatting: headings, bold and italics, alignment, lists, tables and embedded images. Page breaks and fonts may differ from Word. *(added 2026-12-29)*
+- **R59.** Word previews work everywhere other previews do: folders, Recent, Shared with me and public links. *(added 2026-12-29)*
+- **R60.** A Word file that is over 20 MB, damaged or password-protected shows a short message and a Download button. *(added 2026-12-29)*
+- **R61.** Links inside a previewed Word file can't be followed. *(added 2026-12-29)*
 
 ### Trash
 
@@ -129,6 +133,9 @@ Settled during planning, with the reason. Don't reopen these without one.
 - **N7. Accessibility:** core flows (browse, upload, share, search) work by keyboard and meet WCAG 2.2 AA contrast.
 - **N8. Responsive:** browsing, preview, search and sharing work on a phone browser.
 - **N9. Data model:** file metadata can hold the childhood-archive `catalog/*.yaml` fields (date, people, place, description), so a later import maps cleanly.
+- **N10. Security:** nothing in a previewed Word file can run script, reach the app's page or session, or load anything from the network.
+- **N11. Privacy:** previewing a Word file sends its contents to no one. The browser gets them straight from S3, as for other previews.
+- **N12. Performance:** the Word libraries load only when a Word file is opened.
 
 ## Out of scope
 
@@ -152,6 +159,8 @@ Not done in v1, or done partly. Pick these up as new work.
 - **Moves between drives:** moves stay within one drive (from My Files into a shared drive, for example, isn't possible).
 - **Environments:** production plus local only. Netlify previews on `*.netlify.app` can't receive the sign-in cookie. Add a `dev` stack (`api.dev.drive.`) if one is needed.
 - **MCP uploads** leave out empty folders. The web app creates them (`createFolderPath`).
+- **Old Word files (`.doc`):** they preview, but the processor doesn't read them, so their text isn't searchable and they get no AI description or tags. `word-extractor` read a test file correctly. Existing files would need queuing again.
+- **Previews of `.rtf`, `.odt`, Pages, Excel and PowerPoint files:** these offer a download.
 - **Video and audio:** no thumbnails or transcripts yet. HEIC files are skipped by the processor, so they get no thumbnail or text.
 
 ## Success criteria

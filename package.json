@@ -13,6 +13,8 @@
   "scripts": {
     "dev": "npm run dev -w web",
     "dev:api": "npm run dev -w api",
+    "dev:local": "npm run dev:local -w web",
+    "dev:api:local": "npm run dev:local -w api",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",

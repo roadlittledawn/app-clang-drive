@@ -14,8 +14,33 @@ npm run dev                    # web on http://localhost:3000
 ```
 
 - **Without `MONGODB_URI`** the API starts and answers `/health` and `hello`, but nothing that needs data. Point it at Atlas Local (below) for a working API.
-- **Signing in locally (untried):** the production `ca_access` cookie is set on `.clintonlangosch.com`, so it never reaches `localhost`. To click through the app signed in, run clang-auth locally and set `AUTH_BASE_URL` and `NEXT_PUBLIC_AUTH_BASE_URL` to `http://auth.localtest.me:4000`. Open the app at `http://drive.localtest.me:3000`, and add that origin to `CORS_ORIGINS`. So far, UI work has been checked with component tests and on the Netlify deploy.
+- **To use the app signed in,** run it all locally (next section). The production `ca_access` cookie is set on `.clintonlangosch.com`, so it never reaches `localhost`.
 - **Without `FILES_BUCKET`**, uploads and downloads fail. Without `PROCESSING_QUEUE_URL`, uploads finish but aren't processed.
+
+## Run the whole app locally
+
+Signed in, with uploads and previews, and nothing from production: clang-auth's local mode, Atlas Local and the AWS Emulator. It needs Docker, and Rust for clang-auth.
+
+Once:
+
+1. Set up clang-auth's local mode (the quickstart in the README of `service-clang-auth-claude`).
+2. With clang-auth running, register this app and give its dev user access. In that repo:
+
+   ```sh
+   cargo run -q -p clang-auth-cli -- app create drive --name "Clang Drive" --origin http://drive.localtest.me:3000
+   cargo run -q -p clang-auth-cli -- grant set dev@localtest.me drive --role user
+   ```
+
+Each time:
+
+1. Start Atlas Local and the AWS Emulator ([below](#s3-tests-aws-emulator)), and clang-auth (`make dev` in its repo).
+2. `npm run dev:api:local`, then `npm run dev:local` in a second terminal.
+3. Open <http://drive.localtest.me:3000> and sign in as `dev@localtest.me` / `devpassword123`.
+
+- `dev:api:local` (`api/scripts/dev-local.ts`) uses fixed local addresses and only the emulator's credentials, whatever the shell or `.env.local` says. It creates the bucket, its CORS rules, the indexes and the search index.
+- **Files go through a small HTTP forwarder** on `127.0.0.1:9298`. Browsers don't trust the emulator's certificate, which changes at every start, and the emulator refuses browser requests to presigned URLs ([aws-emulator#51](https://github.com/aws/aws-emulator/issues/51)). So CORS on file requests is the forwarder's here, not the bucket's.
+- **The emulator forgets its files when it stops**, but Atlas Local keeps the items. After restarting the emulator, restart `dev:api:local` and upload again; older files are listed but won't open.
+- **Uploads aren't processed:** no text, thumbnails or AI.
 
 ## Checks
 

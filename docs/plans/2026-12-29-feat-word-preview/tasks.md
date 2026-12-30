@@ -4,7 +4,7 @@ Plan: [requirements](requirements.md)
 
 ## Approach
 
-The feature itself is web app only, with no API, schema or infrastructure changes (task 1 makes one small local-only change in the API): the link the API already returns can be fetched, even for types it sends as attachments.
+The feature itself is web app only, with no API, schema or infrastructure changes: the link the API already returns can be fetched, even for types it sends as attachments.
 
 - **Isolation (N10).** The document is shown in an iframe with `sandbox="allow-same-origin"` and no `allow-scripts`. The app's code renders into it from outside; nothing inside can run. The frame's own CSP is `default-src 'none'`, with inline styles and `data:`/`blob:` images and fonts allowed, so nothing loads from the network. Links lose their `href`.
 - **Keyboard.** Key presses inside an iframe don't reach the page around it, so the frame passes Esc and ← → on to the preview.
@@ -12,10 +12,9 @@ The feature itself is web app only, with no API, schema or infrastructure change
 
 ## Tasks
 
-- [ ] **1. chore(dev): run the app locally, signed in**
+- [x] **1. chore(dev): run the app locally, signed in**
   - Covers: groundwork for checking R22, R58–R61 and N8
-  - Change: a script that creates the local bucket with CORS for `http://drive.localtest.me:3000`; path-style S3 URLs when `AWS_ENDPOINT_URL` is a loopback address; allow that host in Next's dev server if it's needed; `.env.example`; replace "Signing in locally (untried)" in `docs/development.md` with steps that work, including registering a `drive` app and grant for clang-auth's dev user
-  - Unknown: whether the browser accepts the emulator's self-signed HTTPS certificate for uploads and downloads
+  - Change: `npm run dev:api:local` and `dev:local`; a dev script that sets up the bucket and indexes, and forwards file requests to the emulator over plain HTTP, since browsers don't trust its certificate and it refuses their requests (aws-emulator#51); run the API's dev scripts bundled, which also fixes `npm run dev:api` (it crashed on two copies of graphql); allow `drive.localtest.me` in Next's dev server; steps in `docs/development.md`
   - Verify: repo checks; manual: sign in at `http://drive.localtest.me:3000`, upload a `.txt` file and preview it
 
 - [ ] **2. feat(web): preview .doc files (R22, R58)**

@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Development only: the local app's address (docs/development.md).
+  allowedDevOrigins: ["drive.localtest.me"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

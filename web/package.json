@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:local": "NEXT_PUBLIC_API_URL=http://drive.localtest.me:4100 NEXT_PUBLIC_AUTH_BASE_URL=http://auth.localtest.me:4000 next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
